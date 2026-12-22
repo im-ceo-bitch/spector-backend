@@ -64,6 +64,7 @@ pub fn router(app: App, timeout: Duration) -> Router {
         .route("/v1/events", get(list).post(append))
         .merge(crate::telemetry::routes())
         .merge(crate::fleet::routes())
+        .merge(crate::trip::routes())
         .merge(crate::traffic::routes())
         .merge(crate::eta::routes())
         .fallback(|| async {

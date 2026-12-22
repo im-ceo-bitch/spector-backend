@@ -107,3 +107,6 @@ examples, lifecycle/CAS, paging, candidate schema, error behavior and
 server-to-server auth. Capability `hybrid_fleet_rest_v1` is enabled by
 the server's PostgreSQL fleet adapter, independently of the optional
 traffic graph. Existing paths remain unchanged.
+
+## Trip lifecycle v1
+See [TRIP.md](TRIP.md) for five private REST operations, explicit command schemas, optimistic revisions, replay, journal pagination and active claims. GET /v1/info and additive gRPC info runtime_mode advertise the deployment environment.

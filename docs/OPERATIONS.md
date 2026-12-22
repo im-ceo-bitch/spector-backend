@@ -103,3 +103,6 @@ with row locks; measure lock duration and batch/operator workflows on a
 representative database before national operation. Retain closed shifts
 under an approved policy; no automatic fleet retention job is configured.
 Do not run test scripts against production. See [FLEET.md](FLEET.md).
+
+## Block 12
+Migration 0005 adds trip and journal tables, active-claim indexes and runtime identity. Local MacBook Compose is preferred for Sandbox. Back up existing DB before migration and verify lock budget for the new session identity constraint. Operator must reconcile lost/expired shifts with release/cancel/abort. Do not auto-relabel DBs. See TRIP.md and MACBOOK_SANDBOX.md.

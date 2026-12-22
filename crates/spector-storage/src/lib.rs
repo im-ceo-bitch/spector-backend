@@ -2,10 +2,12 @@
 mod fleet;
 mod telemetry;
 mod traffic;
+mod trip;
 use async_trait::async_trait;
 use serde_json::Value;
 use spector_core::{
-    AppendOutcome, DomainError, Event, EventPage, EventQuery, EventStore, NewEvent, TenantId,
+    AppendOutcome, DomainError, Event, EventPage, EventQuery, EventStore, NewEvent, RuntimeMode,
+    TenantId,
 };
 use sqlx::{postgres::PgPoolOptions, FromRow, PgPool};
 use std::time::Duration;
@@ -74,6 +76,41 @@ impl PostgresStore {
             .await
             .map_err(|_| InitError::Connection)?;
         Ok(Self { pool })
+    }
+    /// Persist an environment marker once. A mode mismatch fails closed before
+    /// serving requests. Production requires an empty or already marked DB.
+    pub async fn bind_runtime_mode(&self, mode: RuntimeMode) -> Result<(), DomainError> {
+        let mut tx = self.pool.begin().await.map_err(db_error)?;
+        // Coordinate first initialization even when two replicas start together.
+        sqlx::query("LOCK TABLE spector_runtime_identity IN EXCLUSIVE MODE")
+            .execute(&mut *tx)
+            .await
+            .map_err(db_error)?;
+        let previous: Option<String> =
+            sqlx::query_scalar("SELECT mode FROM spector_runtime_identity WHERE singleton=true")
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db_error)?;
+        match previous {
+            Some(previous) if previous != mode.as_str() => return Err(DomainError::Conflict),
+            Some(_) => {}
+            None => {
+                if mode == RuntimeMode::Production {
+                    let populated:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM spector_events) OR EXISTS(SELECT 1 FROM spector_fleet_registry) OR EXISTS(SELECT 1 FROM spector_telemetry_samples) OR EXISTS(SELECT 1 FROM spector_trips) OR EXISTS(SELECT 1 FROM spector_telemetry_vehicles) OR EXISTS(SELECT 1 FROM spector_traffic_snapshots) OR EXISTS(SELECT 1 FROM spector_tenant_sequences)")
+                        .fetch_one(&mut *tx).await.map_err(db_error)?;
+                    if populated {
+                        return Err(DomainError::Conflict);
+                    }
+                }
+                sqlx::query("INSERT INTO spector_runtime_identity(singleton,mode) VALUES(true,$1)")
+                    .bind(mode.as_str())
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(db_error)?;
+            }
+        }
+        tx.commit().await.map_err(db_error)?;
+        Ok(())
     }
     pub async fn migrate(&self) -> Result<(), InitError> {
         MIGRATOR

@@ -13,6 +13,7 @@ message InfoResponse {
   string version = 2;
   string api_version = 3;
   repeated string capabilities = 4;
+  string runtime_mode = 5;
 }
 message ReadyRequest {}
 message ReadyResponse { bool ready = 1; }

@@ -5,6 +5,7 @@ pub mod grpc;
 pub mod http;
 mod telemetry;
 mod traffic;
+mod trip;
 // Tonic generates public RPC methods returning tonic::Status by value.
 #[allow(clippy::result_large_err)]
 pub mod proto {
@@ -14,7 +15,8 @@ pub mod proto {
 use serde::Serialize;
 use spector_config::AuthRegistry;
 use spector_core::{
-    AppendOutcome, DomainError, EventPage, EventQuery, EventStore, NewEvent, Principal, API_VERSION,
+    AppendOutcome, DomainError, EventPage, EventQuery, EventStore, NewEvent, Principal,
+    RuntimeMode, API_VERSION,
 };
 use spector_eta::EtaEngine;
 use spector_fleet::FleetStore;
@@ -23,6 +25,7 @@ use spector_telemetry::{
     TelemetryStore,
 };
 use spector_traffic::{TrafficGraph, TrafficReport, TrafficStore};
+use spector_trip::TripStore;
 use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
@@ -32,6 +35,8 @@ pub struct App {
     store: Arc<dyn EventStore>,
     telemetry: Option<Arc<dyn TelemetryStore>>,
     fleet: Option<Arc<dyn FleetStore>>,
+    trip: Option<Arc<dyn TripStore>>,
+    runtime_mode: RuntimeMode,
     traffic: Option<(Arc<TrafficGraph>, Arc<dyn TrafficStore>)>,
     eta: Option<Arc<EtaEngine>>,
     eta_permits: Arc<Semaphore>,
@@ -46,6 +51,7 @@ pub struct Info {
     pub version: &'static str,
     pub api_version: &'static str,
     pub capabilities: Vec<&'static str>,
+    pub runtime_mode: RuntimeMode,
 }
 
 pub fn info() -> Info {
@@ -53,6 +59,7 @@ pub fn info() -> Info {
         name: "spector-backend",
         version: env!("CARGO_PKG_VERSION"),
         api_version: API_VERSION,
+        runtime_mode: RuntimeMode::Sandbox,
         capabilities: vec!["tenant_credentials", "event_journal", "rest_v1", "grpc_v1"],
     }
 }
@@ -68,6 +75,8 @@ impl App {
             store,
             telemetry: None,
             fleet: None,
+            trip: None,
+            runtime_mode: RuntimeMode::Sandbox,
             traffic: None,
             eta: None,
             eta_permits: Arc::new(Semaphore::new(concurrency_limit.min(4))),
@@ -78,6 +87,14 @@ impl App {
     }
     pub fn with_fleet(mut self, store: Arc<dyn FleetStore>) -> Self {
         self.fleet = Some(store);
+        self
+    }
+    pub fn with_runtime_mode(mut self, mode: RuntimeMode) -> Self {
+        self.runtime_mode = mode;
+        self
+    }
+    pub fn with_trip(mut self, store: Arc<dyn TripStore>) -> Self {
+        self.trip = Some(store);
         self
     }
     pub fn with_telemetry(mut self, store: Arc<dyn TelemetryStore>) -> Self {
@@ -94,6 +111,10 @@ impl App {
     }
     pub fn info(&self) -> Info {
         let mut result = info();
+        result.runtime_mode = self.runtime_mode;
+        if self.trip.is_some() {
+            result.capabilities.push("trip_lifecycle_rest_v1");
+        }
         if self.fleet.is_some() {
             result.capabilities.push("hybrid_fleet_rest_v1");
         }
@@ -243,6 +264,12 @@ impl App {
     pub async fn ready(&self) -> Result<(), DomainError> {
         tokio::time::timeout(Duration::from_secs(2), async {
             self.store.ready().await?;
+            if let Some(store) = &self.trip {
+                store
+                    .trip_ready()
+                    .await
+                    .map_err(|_| DomainError::Unavailable)?;
+            }
             if let Some(store) = &self.fleet {
                 store
                     .fleet_ready()

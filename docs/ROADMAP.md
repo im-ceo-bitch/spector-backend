@@ -12,7 +12,7 @@ The approved sequence is:
 09 Traffic Intelligence Engine — conservative directional probe aggregation, graph-pinned rolling snapshots and authenticated edge-cost reads delivered
 10 ETA Engine — directional traffic-aware route selection, bounded point-to-point and GPS-to-pickup plus passenger journey estimates delivered
 11 Hybrid Fleet Engine — durable hybrid registry, exclusive expiring sessions and authenticated GPS-qualified supply candidates delivered
-12 Trip Lifecycle Engine
+12 Trip Lifecycle Engine — deterministic state machine, atomic supply claims, idempotent commands and journal
 13 Dispatch Engine
 14 Pricing & Fare Engine
 15 Demand Intelligence Engine
@@ -31,3 +31,5 @@ Block 02 entry conditions: core builds, unit and real PostgreSQL tests pass,
 both public transports run, CI is configured, archive is verified. Later map
 imports will initially target Saudi Arabia and use open sources; actual map
 quality, closures, traffic, pickup points and business gains require validation.
+
+Commercial priority: complete 13 Dispatch and 14 Pricing, then prioritize 18 Sandbox and 19 Benchmark for the Saudi operator demonstration. Preserve other roadmap numbers; remaining functionality is not claimed delivered.

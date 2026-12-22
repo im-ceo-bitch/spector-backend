@@ -8,6 +8,7 @@ build = "build.rs"
 
 [dependencies]
 spector-fleet.workspace = true
+spector-trip.workspace = true
 spector-eta.workspace = true
 spector-traffic.workspace = true
 axum.workspace = true

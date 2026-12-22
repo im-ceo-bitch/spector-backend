@@ -122,3 +122,6 @@ active sessions and enabled identities in one SQL statement; exact
 distance/filters are checked in Rust. The result's session revision is
 a concurrency input for later dispatch, not an assignment. No new
 external service or dependency.
+
+## Block 12
+Pure Trip lifecycle; transactional SQLx adapter locks trip then provider/driver/vehicle/session (never the reverse). One atomic state update + active supply reservation + immutable ordered journal. Fleet queries exclude assigned supply. Deployment database mode prevents accidental Sandbox/Production reuse.

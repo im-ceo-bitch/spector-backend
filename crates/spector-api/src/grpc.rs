@@ -76,6 +76,7 @@ impl CoreService for GrpcCore {
             version: i.version.into(),
             api_version: i.api_version.into(),
             capabilities: i.capabilities.iter().map(|s| (*s).into()).collect(),
+            runtime_mode: i.runtime_mode.as_str().into(),
         }))
     }
 

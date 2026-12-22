@@ -10,6 +10,35 @@ pub const API_VERSION: &str = "v1";
 pub const MAX_PAYLOAD_BYTES: usize = 64 * 1024;
 pub const MAX_PAGE_SIZE: u32 = 100;
 
+/// Deployment identity, not a client-controlled per-request switch.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RuntimeMode {
+    #[default]
+    Sandbox,
+    Production,
+}
+impl RuntimeMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Sandbox => "sandbox",
+            Self::Production => "production",
+        }
+    }
+}
+impl std::str::FromStr for RuntimeMode {
+    type Err = DomainError;
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "sandbox" => Ok(Self::Sandbox),
+            "production" => Ok(Self::Production),
+            _ => Err(DomainError::Invalid(
+                "runtime mode must be sandbox or production",
+            )),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct TenantId(Uuid);

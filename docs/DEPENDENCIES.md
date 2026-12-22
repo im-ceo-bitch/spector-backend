@@ -123,3 +123,6 @@ partial unique indexes for concurrency invariants, Serde/UUID/thiserror
 for contracts, and the existing telemetry bounds and GeoRust GeographicLib
 distance implementation. Only mobility-specific state and eligibility
 rules are new Rust code.
+
+## Block 12
+Reuse Fleet candidate quality/ranking and GeoRust WGS84 distance, SQLx/PostgreSQL locks, foreign keys and partial indexes, Tokio/Axum, Serde, UUID and thiserror. No new third-party crates.

@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use spector_api::{grpc::GrpcCore, http, App};
 use spector_config::Config;
-use spector_core::{EventStore, TenantId};
+use spector_core::{EventStore, RuntimeMode, TenantId};
 use spector_eta::EtaEngine;
 use spector_storage::PostgresStore;
 use spector_traffic::TrafficGraph;
@@ -21,6 +21,11 @@ async fn main() -> Result<()> {
         )
         .json()
         .init();
+    let runtime_mode: RuntimeMode = match std::env::var("SPECTOR_RUNTIME_MODE") {
+        Ok(value) => value.parse()?,
+        Err(std::env::VarError::NotPresent) => RuntimeMode::Sandbox,
+        Err(_) => anyhow::bail!("invalid SPECTOR_RUNTIME_MODE"),
+    };
     let args: Vec<_> = std::env::args().skip(1).collect();
     if let [mode, tenant, graph] = args.as_slice() {
         if mode == "--build-traffic" {
@@ -28,6 +33,10 @@ async fn main() -> Result<()> {
             let graph = TrafficGraph::load(Path::new(graph))?;
             let url = std::env::var("DATABASE_URL").context("DATABASE_URL required")?;
             let store = PostgresStore::connect(&url, 2).await?;
+            store
+                .bind_runtime_mode(runtime_mode)
+                .await
+                .context("database runtime identity mismatch or unavailable")?;
             let as_of = spector_telemetry::now_ms();
             let records = store.traffic_records(tenant, as_of).await?;
             let snapshot =
@@ -75,6 +84,9 @@ async fn main() -> Result<()> {
         store.migrate().await?;
     }
     store.ready().await?;
+    store.bind_runtime_mode(runtime_mode).await.context(
+        "database runtime identity mismatch, nonempty unmarked production database or unavailable",
+    )?;
     if let Some((days, limit)) = prune {
         let result = store.prune_telemetry(days, limit).await?;
         tracing::info!(
@@ -106,7 +118,9 @@ async fn main() -> Result<()> {
         config.request_timeout,
     )
     .with_telemetry(store.clone())
-    .with_fleet(store.clone());
+    .with_fleet(store.clone())
+    .with_trip(store.clone())
+    .with_runtime_mode(runtime_mode);
     if let Some(path) = std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH") {
         let graph =
             Arc::new(TrafficGraph::load(Path::new(&path)).context("load pinned traffic graph")?);

@@ -238,6 +238,76 @@ impl CandidateRow {
     }
 }
 
+/// Lock the same provider/driver/vehicle/session hierarchy used for fleet
+/// writes. Return a fresh, exact eligibility decision inside the caller's
+/// transaction. Existing ranking/accuracy/age policy is reused.
+pub(crate) async fn locked_trip_candidate(
+    conn: &mut PgConnection,
+    tenant: Uuid,
+    id: Uuid,
+    revision: i64,
+    query: CandidateQuery,
+) -> Result<(Candidate, i64), FleetError> {
+    let initial = session(conn, tenant, id, false)
+        .await?
+        .ok_or(FleetError::NotFound)?;
+    if !parents(conn, tenant, initial.identity, Lock::Share).await? {
+        return Err(FleetError::Disabled);
+    }
+    let locked = session(conn, tenant, id, true)
+        .await?
+        .ok_or(FleetError::NotFound)?;
+    if locked.revision != revision {
+        return Err(FleetError::Conflict);
+    }
+    let now = clock(conn).await?;
+    if !locked.is_available(now) {
+        return Err(FleetError::Inactive);
+    }
+    let row = sqlx::query_as::<_, CandidateRow>("SELECT s.*,p.provider_kind,v.service_class,v.passenger_seats,v.wheelchair_accessible,t.lon,t.lat,t.recorded_at_ms,t.received_at_ms,t.accuracy_m
+        FROM spector_fleet_sessions s
+        JOIN spector_fleet_registry p ON p.tenant_id=s.tenant_id AND p.id=s.fleet_id
+        JOIN spector_fleet_registry v ON v.tenant_id=s.tenant_id AND v.id=s.vehicle_id
+        JOIN spector_telemetry_vehicles tv ON tv.tenant_id=s.tenant_id AND tv.vehicle_id=s.vehicle_id
+        JOIN spector_telemetry_samples t ON t.tenant_id=tv.tenant_id AND t.vehicle_id=tv.vehicle_id AND t.sample_id=tv.latest_sample_id
+        WHERE s.tenant_id=$1 AND s.id=$2 AND t.disposition='published'")
+        .bind(tenant).bind(id).fetch_optional(&mut *conn).await.map_err(error)?
+        .ok_or(FleetError::Inactive)?;
+    let candidate = rank_candidates(query, now, vec![row.input()?])?
+        .candidates
+        .into_iter()
+        .next()
+        .ok_or(FleetError::Inactive)?;
+    Ok((candidate, now))
+}
+
+/// Before pickup, require a still-live shift. Pausing offers is allowed for
+/// an already assigned driver. Closing/expiry/disable requires operator
+/// release or cancellation, not silent resurrection of the assignment.
+pub(crate) async fn locked_trip_live_session(
+    conn: &mut PgConnection,
+    tenant: Uuid,
+    id: Uuid,
+) -> Result<i64, FleetError> {
+    let initial = session(conn, tenant, id, false)
+        .await?
+        .ok_or(FleetError::NotFound)?;
+    if !parents(conn, tenant, initial.identity, Lock::Share).await? {
+        return Err(FleetError::Disabled);
+    }
+    let locked = session(conn, tenant, id, true)
+        .await?
+        .ok_or(FleetError::NotFound)?;
+    let now = clock(conn).await?;
+    if locked.state == SessionState::Closed
+        || locked.updated_at_ms > now
+        || locked.lease_until_ms <= now
+    {
+        return Err(FleetError::Inactive);
+    }
+    Ok(now)
+}
+
 #[async_trait]
 impl FleetStore for PostgresStore {
     async fn register(
@@ -483,6 +553,9 @@ impl FleetStore for PostgresStore {
              AND tv.latest_position <@ box(point($4,$5),point($6,$7))
              AND s.state='available' AND s.lease_until_ms>$3 AND s.updated_at_ms<=$3
              AND p.enabled AND d.enabled AND v.enabled AND t.disposition='published' AND t.received_at_ms<=$3 AND t.accuracy_m<=$8
+             AND NOT EXISTS (SELECT 1 FROM spector_trips tr WHERE tr.tenant_id=s.tenant_id
+               AND tr.state IN ('assigned','accepted','arrived','in_progress')
+               AND (tr.driver_id=s.driver_id OR tr.vehicle_id=s.vehicle_id))
              AND ($9::uuid IS NULL OR s.fleet_id=$9) AND ($10::text IS NULL OR p.provider_kind=$10)
              AND ($11::text IS NULL OR v.service_class=$11) AND v.passenger_seats >= $12 AND (NOT $13 OR v.wheelchair_accessible)
              LIMIT $14")

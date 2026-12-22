@@ -1,4 +1,6 @@
-# Spector Backend update 01–11: deployment handoff
+# Spector Backend — optional Cloudflare deployment handoff
+
+**Updated Block 12 strategy:** use the local MacBook Sandbox first (see MACBOOK_SANDBOX.md). Cloudflare Containers deployment remains optional and needs a real reachable PostgreSQL instance; the Mac-local database URL must not be used in GitHub Secrets for cloud deployment. The historical Block 11 handoff checks below describe the supplied repo workflows, not a new remote deployment.
 
 This source-only cumulative update targets the repository snapshot
 `spector-backend-main.zip` supplied on 2026-12-22. The archive contains all
