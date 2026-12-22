@@ -404,3 +404,135 @@ async fn mode_and_command_revision_race() {
         2
     );
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL in TEST_DATABASE_URL"]
+async fn dispatch_atomic_replay_no_match_stale_supply_and_race() {
+    use spector_dispatch::{
+        DispatchError, DispatchRequest, DispatchStore, Disposition, Plan, RankedCandidate, POLICY,
+        SCHEMA,
+    };
+    use spector_eta::{EstimateBasis, PickupQuote};
+    use spector_traffic::SnapshotStatus;
+    let url = std::env::var("TEST_DATABASE_URL").unwrap();
+    let s = PostgresStore::connect(&url, 12).await.unwrap();
+    s.migrate().await.unwrap();
+    s.dispatch_ready().await.unwrap();
+    let t = tenant();
+    let other = tenant();
+    let shift = setup(&s, t).await;
+    fix(&s, t, shift.vehicle_id, 100).await;
+    let a = s.create_trip(t, request()).await.unwrap().trip;
+    let b = s.create_trip(t, request()).await.unwrap().trip;
+    async fn prepared(s: &PostgresStore, t: TenantId, trip: &Trip) -> Plan {
+        let request = DispatchRequest {
+            dispatch_id: id(),
+            expected_revision: trip.revision,
+            graph_sha256: "a".repeat(64),
+            radius_m: 1000,
+            candidate_limit: 8,
+            max_pickup_seconds: 900,
+            avoid_tolls: false,
+        };
+        let result = s.candidates(t, request.query(trip).unwrap()).await.unwrap();
+        let ranked: Vec<_> = result
+            .candidates
+            .into_iter()
+            .map(|c| RankedCandidate {
+                session_id: c.session_id,
+                session_revision: c.session_revision,
+                fleet_id: c.fleet_id,
+                driver_id: c.driver_id,
+                vehicle_id: c.vehicle_id,
+                coordinate: c.coordinate,
+                fix_recorded_at_ms: c.fix_recorded_at_ms,
+                accuracy_m: c.accuracy_m,
+                geodesic_distance_m: c.distance_m,
+                quote: PickupQuote {
+                    pickup_seconds: 10,
+                    pickup_distance_m: 20.,
+                    passenger_seconds: 100,
+                    passenger_distance_m: 200.,
+                    pickup_basis: EstimateBasis::StaticBaseline,
+                    passenger_basis: EstimateBasis::StaticBaseline,
+                },
+            })
+            .collect();
+        Plan {
+            schema_version: SCHEMA,
+            policy: POLICY.into(),
+            trip_id: trip.request.id,
+            request,
+            evaluated_at_ms: result.evaluated_at_ms,
+            traffic_status: SnapshotStatus::Missing,
+            traffic_as_of_ms: None,
+            considered: ranked.len(),
+            unreachable: 0,
+            above_pickup_limit: 0,
+            disposition: if ranked.is_empty() {
+                Disposition::NoEligibleSupply
+            } else {
+                Disposition::Ranked
+            },
+            ranked,
+        }
+    }
+    let stale = prepared(&s, t, &a).await;
+    fix(&s, t, shift.vehicle_id, 0).await;
+    assert!(matches!(
+        s.dispatch_commit(t, &stale, Some(0)).await,
+        Err(DispatchError::SupplyChanged)
+    ));
+    assert!(s
+        .dispatch_lookup(t, a.request.id, stale.request.dispatch_id)
+        .await
+        .unwrap()
+        .is_none());
+    let (pa, pb) = (prepared(&s, t, &a).await, prepared(&s, t, &b).await);
+    let (x, y) = tokio::join!(
+        s.dispatch_commit(t, &pa, Some(0)),
+        s.dispatch_commit(t, &pb, Some(0))
+    );
+    let (winner, loser, plan) = match (x, y) {
+        (Ok(w), Err(DispatchError::SupplyChanged)) => (w, b, &pa),
+        (Err(DispatchError::SupplyChanged), Ok(w)) => (w, a, &pb),
+        v => panic!("dispatch claim exclusivity failed: {v:?}"),
+    };
+    assert_eq!(winner.decision.trip.state, TripState::Assigned);
+    assert_eq!(winner.decision.trip.revision, 2);
+    assert!(!winner.replayed);
+    let mut mismatch = plan.clone();
+    mismatch.request.radius_m += 1;
+    assert!(matches!(
+        s.dispatch_commit(t, &mismatch, Some(0)).await,
+        Err(DispatchError::Conflict)
+    ));
+    assert!(s
+        .dispatch_lookup(other, plan.trip_id, plan.request.dispatch_id)
+        .await
+        .unwrap()
+        .is_none());
+    let replay = s.dispatch_commit(t, plan, Some(0)).await.unwrap();
+    assert!(replay.replayed);
+    assert_eq!(replay.decision, winner.decision);
+    let journal = s
+        .trip_journal(
+            t,
+            plan.trip_id,
+            JournalQuery {
+                after_revision: 0,
+                limit: 10,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(journal.items.len(), 2);
+    assert_eq!(journal.items[1].command, winner.decision.command);
+    let empty = prepared(&s, t, &loser).await;
+    assert!(empty.ranked.is_empty());
+    let no_match = s.dispatch_commit(t, &empty, None).await.unwrap();
+    assert_eq!(no_match.decision.trip.state, TripState::Requested);
+    assert_eq!(no_match.decision.trip.revision, 1);
+    assert!(no_match.decision.command.is_none());
+    assert!(s.dispatch_commit(t, &empty, None).await.unwrap().replayed);
+}

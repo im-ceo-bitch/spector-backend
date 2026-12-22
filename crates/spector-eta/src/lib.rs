@@ -77,7 +77,7 @@ pub struct EstimateContext {
     pub snapshot_status: SnapshotStatus,
     pub traffic_snapshot: Option<SnapshotMeta>,
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EstimateBasis {
     NoRoadTravel,
@@ -122,6 +122,33 @@ pub struct RideEta {
     pub passenger: LegEstimate,
     pub pickup_wait_seconds: u32,
     pub total_elapsed_seconds: u64,
+}
+
+/// A compact, route-pair-verified quote for dispatch. Geometry is deliberately
+/// not retained in a candidate batch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PickupQuote {
+    pub pickup_seconds: u64,
+    pub pickup_distance_m: f64,
+    pub passenger_seconds: u64,
+    pub passenger_distance_m: f64,
+    pub pickup_basis: EstimateBasis,
+    pub passenger_basis: EstimateBasis,
+}
+pub const MAX_DISPATCH_ORIGINS: usize = 12;
+#[derive(Debug, Clone)]
+pub struct PickupBatchRequest {
+    pub graph_sha256: String,
+    pub origins: Vec<Coordinate>,
+    pub pickup: Coordinate,
+    pub destination: Coordinate,
+    pub avoid_tolls: bool,
+}
+#[derive(Debug, Clone)]
+pub struct PickupBatch {
+    pub context: EstimateContext,
+    /// Exactly one cell per origin. None means no connected legal route pair.
+    pub quotes: Vec<Option<PickupQuote>>,
 }
 
 /// Prepared once per verified graph. Arc ownership shares the road graph with
@@ -253,6 +280,53 @@ impl EtaEngine {
             leg,
         })
     }
+    /// Share a single traffic generation and prepared router across the batch.
+    /// Route-pair snapping checks pickup continuity and passenger reachability.
+    /// On a work-budget failure discard the entire batch, never rank a subset.
+    pub fn pickup_batch(
+        &self,
+        request: PickupBatchRequest,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<PickupBatch, EtaError> {
+        self.validate_sha(&request.graph_sha256)?;
+        validate_coordinate(request.pickup)?;
+        validate_coordinate(request.destination)?;
+        if request.origins.len() > MAX_DISPATCH_ORIGINS {
+            return Err(EtaError::Invalid("dispatch origin limit exceeded"));
+        }
+        let evaluation = self.evaluation(generation, now_ms)?;
+        let mut quotes = Vec::with_capacity(request.origins.len());
+        let second = road_request(request.pickup, request.destination, request.avoid_tolls);
+        for origin in request.origins {
+            validate_coordinate(origin)?;
+            let first = road_request(origin, request.pickup, request.avoid_tolls);
+            match self
+                .router
+                .route_pair(first, second, LIMITS, evaluation.overlay.as_ref())
+            {
+                Ok((a, b)) => {
+                    let a = leg(a, evaluation.overlay.as_ref(), now_ms)?;
+                    let b = leg(b, evaluation.overlay.as_ref(), a.estimated_arrival_at_ms)?;
+                    quotes.push(Some(PickupQuote {
+                        pickup_seconds: a.driving_seconds,
+                        pickup_distance_m: a.route.distance_m,
+                        passenger_seconds: b.driving_seconds,
+                        passenger_distance_m: b.route.distance_m,
+                        pickup_basis: a.coverage.basis,
+                        passenger_basis: b.coverage.basis,
+                    }));
+                }
+                Err(RouteError::NoSnap(_) | RouteError::NoRoute) => quotes.push(None),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(PickupBatch {
+            context: evaluation.context,
+            quotes,
+        })
+    }
+
     pub fn ride(
         &self,
         request: RideEtaRequest,

@@ -1,9 +1,27 @@
 # Local Spector Sandbox on a MacBook
 
-This is our preferred zero additional hosting-cost development path. Use
+For an Intel MacBook with 8 GB RAM, prefer native Rust and native PostgreSQL;
+Docker Compose is an optional alternative. See HYBRID_INFRASTRUCTURE.md. Use
 the same native Rust engine and a local PostgreSQL 17, not a rewrite for
 D1 or Supabase. Hardware, energy and network costs are not included.
 
+## Preferred native macOS approach
+Install a compatible PostgreSQL 17 server and Rust toolchain locally using
+your supported macOS package/install method. Create a **dedicated** local
+sandbox database and a restricted database credential with schema migration
+rights; bind PostgreSQL to loopback, never to a public address. Build within
+available RAM:
+```sh
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 cargo build --release --locked -p spector-server
+# Set DATABASE_URL and SPECTOR_API_KEYS_JSON in the private shell environment.
+# Set SPECTOR_TRAFFIC_GRAPH_PATH to a verified regional graph for dispatch.
+bash scripts/run-native-sandbox.sh
+```
+The helper validates the local DB URL, sets sandbox mode and loopback
+listeners. Native setup and real hardware benchmark have not been performed.
+Never use a production database here.
+
+## Optional Docker Compose
 Start with Docker Engine/Compose v2 installed on the Mac. Open the source
 repository in Terminal (the archive is an update to the repo). Generate
 local secrets once; the helper refuses to overwrite an existing .env.

@@ -224,3 +224,34 @@ fn zero_road_time_is_explicit_and_unroutable_is_not_zero() -> Result<()> {
     assert!(matches!(e.route(no, None, NOW), Err(EtaError::NoRoute)));
     Ok(())
 }
+
+#[test]
+fn pickup_batch_shares_route_pair_and_excludes_unsnappable_origin() -> Result<()> {
+    let (g, engine) = prepared()?;
+    let s = snapshot(&g)?;
+    let id = Uuid::new_v4();
+    let ride = engine.ride(
+        ride_request(&engine, id),
+        Some(Location::at(record(id, NOW - 1000, 46.6702), NOW)),
+        Some(s.clone()),
+        NOW,
+    )?;
+    let batch = engine.pickup_batch(
+        PickupBatchRequest {
+            graph_sha256: engine.graph_sha().into(),
+            origins: vec![c(46.6702, 24.7), c(46.8, 24.8)],
+            pickup: c(46.6705, 24.7),
+            destination: c(46.6718, 24.7),
+            avoid_tolls: false,
+        },
+        Some(s),
+        NOW,
+    )?;
+    let q = batch.quotes[0].as_ref().unwrap();
+    assert_eq!(q.pickup_seconds, ride.pickup.driving_seconds);
+    assert_eq!(q.passenger_seconds, ride.passenger.driving_seconds);
+    assert_eq!(q.pickup_basis, ride.pickup.coverage.basis);
+    assert!(batch.quotes[1].is_none());
+    assert_eq!(batch.context.snapshot_status, SnapshotStatus::Fresh);
+    Ok(())
+}

@@ -1,10 +1,10 @@
 # Spector Backend — optional Cloudflare deployment handoff
 
-**Updated Block 12 strategy:** use the local MacBook Sandbox first (see MACBOOK_SANDBOX.md). Cloudflare Containers deployment remains optional and needs a real reachable PostgreSQL instance; the Mac-local database URL must not be used in GitHub Secrets for cloud deployment. The historical Block 11 handoff checks below describe the supplied repo workflows, not a new remote deployment.
+**Updated Block 13 strategy:** use the local MacBook Sandbox first (see MACBOOK_SANDBOX.md). Use free Cloudflare ingress/static assets and bounded data services per HYBRID_INFRASTRUCTURE.md. Cloudflare Containers deployment remains optional and needs a real reachable PostgreSQL instance; the Mac-local database URL must not be used in GitHub Secrets for cloud deployment. The historical Block 11 handoff checks below describe the supplied repo workflows, not a new remote deployment.
 
 This source-only cumulative update targets the repository snapshot
-`spector-backend-main.zip` supplied on 2026-12-22. The archive contains all
-production source of blocks 01–11, migrations 0001–0004, native Rust
+`spector-backend-main.zip` supplied on 2026-12-22. The cumulative archive contains all
+production source of blocks 01–13, migrations 0001–0006, native Rust
 Dockerfile, Cargo workspace/lockfile, examples and validation documents.
 
 ## Applying the archive
@@ -17,9 +17,10 @@ directly into the repository, removes the ZIP and commits the result.
 Do not upload older overlapping update archives at the same time.
 
 The existing Apply and Deploy workflows are not replaced. Because Apply
-protects .github/workflows, the earlier standalone ci.yml is not included
-in this delivery. If you want to activate that separate CI pipeline later,
-install it explicitly; this source update cannot install protected workflows.
+protects .github/workflows, the included standalone ci.yml is a reference;
+install it explicitly if needed. This source update cannot install protected
+workflows. Disable or make the existing Containers deploy manual before
+applying this archive if using the hybrid free-tier path.
 
 The existing Deploy workflow triggers after Apply completes successfully.
 Its source-verification step checks Cargo.toml, Cargo.lock, Dockerfile,

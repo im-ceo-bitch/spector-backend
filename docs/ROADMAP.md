@@ -13,7 +13,7 @@ The approved sequence is:
 10 ETA Engine — directional traffic-aware route selection, bounded point-to-point and GPS-to-pickup plus passenger journey estimates delivered
 11 Hybrid Fleet Engine — durable hybrid registry, exclusive expiring sessions and authenticated GPS-qualified supply candidates delivered
 12 Trip Lifecycle Engine — deterministic state machine, atomic supply claims, idempotent commands and journal
-13 Dispatch Engine
+13 Dispatch Engine — traffic-aware route-pair ranking, atomic idempotent dispatch, bounded fallback, pure optimal batch matching
 14 Pricing & Fare Engine
 15 Demand Intelligence Engine
 16 Airport & Regional Mobility

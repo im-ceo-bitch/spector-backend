@@ -1,4 +1,5 @@
 //! Durable PostgreSQL event journal, scoped by authenticated tenant.
+mod dispatch;
 mod fleet;
 mod telemetry;
 mod traffic;

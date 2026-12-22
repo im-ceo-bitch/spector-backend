@@ -12,7 +12,7 @@ use spector_trip::*;
 use sqlx::{types::Json, FromRow, PgConnection};
 use uuid::Uuid;
 
-fn error(e: sqlx::Error) -> TripError {
+pub(crate) fn error(e: sqlx::Error) -> TripError {
     if let Some(db) = e.as_database_error() {
         match db.code().as_deref() {
             Some("23505") => return TripError::Conflict,
@@ -110,13 +110,13 @@ impl JournalRow {
         }
     }
 }
-async fn clock(conn: &mut PgConnection) -> Result<i64, TripError> {
+pub(crate) async fn clock(conn: &mut PgConnection) -> Result<i64, TripError> {
     sqlx::query_scalar("SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint")
         .fetch_one(conn)
         .await
         .map_err(error)
 }
-async fn load(
+pub(crate) async fn load(
     conn: &mut PgConnection,
     tenant: Uuid,
     id: Uuid,
@@ -136,7 +136,7 @@ async fn load(
         .ok_or(TripError::NotFound)?
         .trip()
 }
-async fn journal(
+pub(crate) async fn journal(
     conn: &mut PgConnection,
     tenant: Uuid,
     trip: &Trip,
@@ -146,6 +146,23 @@ async fn journal(
        VALUES($1,$2,$3,$4,$5,$6,$7)")
         .bind(tenant).bind(trip.request.id).bind(trip.revision).bind(command.map(|c|c.command_id))
         .bind(command.map(Json)).bind(Json(trip)).bind(trip.updated_at_ms).execute(conn).await.map_err(error)?;
+    Ok(())
+}
+/// Write an already validated domain transition and its journal entry in the
+/// caller's transaction. The caller must hold the locked current trip row.
+pub(crate) async fn persist_transition(
+    conn: &mut PgConnection,
+    tenant: Uuid,
+    next: &Trip,
+    command: &Command,
+) -> Result<(), TripError> {
+    let a = next.assignment;
+    sqlx::query("UPDATE spector_trips SET state=$3,revision=$4,session_id=$5,session_revision=$6,fleet_id=$7,driver_id=$8,vehicle_id=$9,terminal_reason=$10,updated_at_ms=$11 WHERE tenant_id=$1 AND id=$2")
+            .bind(tenant).bind(next.request.id).bind(next.state.as_str()).bind(next.revision)
+            .bind(a.map(|a|a.session_id)).bind(a.map(|a|a.session_revision)).bind(a.map(|a|a.fleet_id))
+            .bind(a.map(|a|a.driver_id)).bind(a.map(|a|a.vehicle_id)).bind(next.terminal_reason.map(CancellationReason::as_str)).bind(next.updated_at_ms)
+            .execute(&mut *conn).await.map_err(error)?;
+    journal(conn, tenant, next, Some(command)).await?;
     Ok(())
 }
 fn valid_id(id: Uuid) -> Result<(), TripError> {
@@ -273,13 +290,7 @@ impl TripStore for PostgresStore {
             (None, clock(&mut tx).await?)
         };
         let next = trip.transition(&command, now, eligible)?;
-        let a = next.assignment;
-        sqlx::query("UPDATE spector_trips SET state=$3,revision=$4,session_id=$5,session_revision=$6,fleet_id=$7,driver_id=$8,vehicle_id=$9,terminal_reason=$10,updated_at_ms=$11 WHERE tenant_id=$1 AND id=$2")
-            .bind(t).bind(id).bind(next.state.as_str()).bind(next.revision)
-            .bind(a.map(|a|a.session_id)).bind(a.map(|a|a.session_revision)).bind(a.map(|a|a.fleet_id))
-            .bind(a.map(|a|a.driver_id)).bind(a.map(|a|a.vehicle_id)).bind(next.terminal_reason.map(CancellationReason::as_str)).bind(now)
-            .execute(&mut *tx).await.map_err(error)?;
-        journal(&mut tx, t, &next, Some(&command)).await?;
+        persist_transition(&mut tx, t, &next, &command).await?;
         tx.commit().await.map_err(error)?;
         Ok(CommandOutcome {
             trip: next,

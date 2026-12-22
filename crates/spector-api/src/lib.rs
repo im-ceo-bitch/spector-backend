@@ -1,4 +1,5 @@
 //! Versioned HTTP and gRPC transports over the same application service.
+mod dispatch;
 mod eta;
 mod fleet;
 pub mod grpc;
@@ -18,6 +19,7 @@ use spector_core::{
     AppendOutcome, DomainError, EventPage, EventQuery, EventStore, NewEvent, Principal,
     RuntimeMode, API_VERSION,
 };
+use spector_dispatch::DispatchStore;
 use spector_eta::EtaEngine;
 use spector_fleet::FleetStore;
 use spector_telemetry::{
@@ -36,6 +38,7 @@ pub struct App {
     telemetry: Option<Arc<dyn TelemetryStore>>,
     fleet: Option<Arc<dyn FleetStore>>,
     trip: Option<Arc<dyn TripStore>>,
+    dispatch: Option<Arc<dyn DispatchStore>>,
     runtime_mode: RuntimeMode,
     traffic: Option<(Arc<TrafficGraph>, Arc<dyn TrafficStore>)>,
     eta: Option<Arc<EtaEngine>>,
@@ -76,6 +79,7 @@ impl App {
             telemetry: None,
             fleet: None,
             trip: None,
+            dispatch: None,
             runtime_mode: RuntimeMode::Sandbox,
             traffic: None,
             eta: None,
@@ -91,6 +95,10 @@ impl App {
     }
     pub fn with_runtime_mode(mut self, mode: RuntimeMode) -> Self {
         self.runtime_mode = mode;
+        self
+    }
+    pub fn with_dispatch(mut self, store: Arc<dyn DispatchStore>) -> Self {
+        self.dispatch = Some(store);
         self
     }
     pub fn with_trip(mut self, store: Arc<dyn TripStore>) -> Self {
@@ -112,6 +120,14 @@ impl App {
     pub fn info(&self) -> Info {
         let mut result = info();
         result.runtime_mode = self.runtime_mode;
+        if self.dispatch.is_some()
+            && self.fleet.is_some()
+            && self.trip.is_some()
+            && self.eta.is_some()
+            && self.traffic.is_some()
+        {
+            result.capabilities.push("dispatch_rest_v1");
+        }
         if self.trip.is_some() {
             result.capabilities.push("trip_lifecycle_rest_v1");
         }
@@ -264,6 +280,12 @@ impl App {
     pub async fn ready(&self) -> Result<(), DomainError> {
         tokio::time::timeout(Duration::from_secs(2), async {
             self.store.ready().await?;
+            if let Some(store) = &self.dispatch {
+                store
+                    .dispatch_ready()
+                    .await
+                    .map_err(|_| DomainError::Unavailable)?;
+            }
             if let Some(store) = &self.trip {
                 store
                     .trip_ready()

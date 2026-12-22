@@ -65,6 +65,7 @@ pub fn router(app: App, timeout: Duration) -> Router {
         .merge(crate::telemetry::routes())
         .merge(crate::fleet::routes())
         .merge(crate::trip::routes())
+        .merge(crate::dispatch::routes())
         .merge(crate::traffic::routes())
         .merge(crate::eta::routes())
         .fallback(|| async {

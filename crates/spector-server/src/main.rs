@@ -120,6 +120,7 @@ async fn main() -> Result<()> {
     .with_telemetry(store.clone())
     .with_fleet(store.clone())
     .with_trip(store.clone())
+    .with_dispatch(store.clone())
     .with_runtime_mode(runtime_mode);
     if let Some(path) = std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH") {
         let graph =

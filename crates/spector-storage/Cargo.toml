@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+spector-dispatch.workspace = true
 spector-fleet.workspace = true
 spector-trip.workspace = true
 spector-traffic.workspace = true
@@ -20,6 +21,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+spector-eta.workspace = true
 tokio.workspace = true
 spector-map-data = { path = "../spector-map-data", version = "0.2.0" }
 spector-road-graph = { path = "../spector-road-graph", version = "0.3.0" }

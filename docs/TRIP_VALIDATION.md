@@ -39,3 +39,9 @@ cargo deny check
 See the CI workflow and scripts/trip-smoke.sh for the authenticated
 end-to-end contract check. MacBook deployment and genuine capacity
 benchmarks have not been executed by this delivery.
+
+## Subsequent validation during Block 13
+The Block 12 full Rust workspace test run finished with 86 passing tests,
+including ignored tests using real PostgreSQL. Executable startup, traffic,
+fleet and trip HTTP smoke scripts passed. Prior packaging status above is
+retained for traceability.
