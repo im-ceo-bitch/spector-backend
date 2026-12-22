@@ -1,0 +1,256 @@
+name: Deploy Spector Backend to Cloudflare
+
+on:
+  workflow_run:
+    workflows: ["Apply Spector Backend ZIP update"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spector-backend-cloudflare-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout applied main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Verify backend source and applied ZIP
+        run: |
+          set -euo pipefail
+          test -f Cargo.toml
+          test -f Cargo.lock
+          test -f Dockerfile
+          test -f crates/spector-server/src/main.rs
+          shopt -s nullglob
+          archives=(spector-backend-stage-*.zip spector-backend-update-*.zip)
+          if (( ${#archives[@]} )); then
+            echo "::error::Unapplied Spector ZIP found. Run the Apply workflow first."
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Prepare Cloudflare Container gateway
+        run: |
+          set -euo pipefail
+          # The Spector server remains native Rust; this gateway only routes HTTP.
+          # Generated files live in the runner checkout and are never committed.
+          mkdir -p .spector-cloudflare
+          cat > .spector-cloudflare/gateway.mjs <<'JS'
+          import { DurableObject } from "cloudflare:workers";
+
+          export class SpectorContainer extends DurableObject {
+            starting;
+
+            async ensureReady() {
+              const container = this.ctx.container;
+              if (!container.running) {
+                if (!this.env.DATABASE_URL || !this.env.SPECTOR_API_KEYS_JSON) {
+                  throw new Error("Spector runtime secrets are missing");
+                }
+                container.start({
+                  image: container.images.base,
+                  instance: "basic",
+                  enableInternet: true,
+                  env: {
+                    DATABASE_URL: this.env.DATABASE_URL,
+                    SPECTOR_API_KEYS_JSON: this.env.SPECTOR_API_KEYS_JSON,
+                    SPECTOR_HTTP_ADDR: "0.0.0.0:8080",
+                    SPECTOR_GRPC_ADDR: "127.0.0.1:50051",
+                    SPECTOR_ALLOW_INSECURE_BIND: "true",
+                    SPECTOR_AUTO_MIGRATE: "true",
+                  },
+                });
+              }
+              await container.setInactivityTimeout(300_000);
+              const port = container.getTcpPort(8080);
+              for (let attempt = 0; attempt < 100; attempt++) {
+                try {
+                  const response = await port.fetch("http://container/health/ready", {
+                    signal: AbortSignal.timeout(1000),
+                  });
+                  const ready = response.ok;
+                  await response.body?.cancel();
+                  if (ready) return;
+                } catch {
+                  // A container may need several attempts to start.
+                }
+                await scheduler.wait(500);
+              }
+              throw new Error("Spector container readiness timeout");
+            }
+
+            async fetch(request) {
+              try {
+                this.starting ??= this.ensureReady().finally(() => {
+                  this.starting = undefined;
+                });
+                await this.starting;
+                const url = new URL(request.url);
+                url.protocol = "http:";
+                url.host = "container";
+                const forwarded = new Request(url, request);
+                forwarded.headers.delete("host");
+                return await this.ctx.container.getTcpPort(8080).fetch(forwarded);
+              } catch {
+                return new Response("Spector backend unavailable", { status: 503 });
+              }
+            }
+          }
+
+          export default {
+            fetch(request, _env, ctx) {
+              return ctx.exports.SpectorContainer.getByName("core").fetch(request);
+            },
+          };
+          JS
+          cat > cloudflare.config.ts <<'TS'
+          import { bindings, defineConfig, defineContainer, exports } from "cf/config";
+          import * as entrypoint from "./.spector-cloudflare/gateway.mjs" with { type: "cf-worker" };
+
+          const backend = defineContainer({
+            name: "spector-backend",
+            schedulingPolicy: "durable-object",
+            images: { base: { dockerfile: "./Dockerfile" } },
+          });
+
+          export default defineConfig({
+            worker: {
+              name: "spector-backend",
+              entrypoint,
+              compatibilityDate: "2026-12-22",
+              workersDev: true,
+              previewUrls: false,
+              observability: { enabled: true },
+              env: {
+                DATABASE_URL: bindings.secret(),
+                SPECTOR_API_KEYS_JSON: bindings.secret(),
+              },
+              exports: {
+                SpectorContainer: exports.durableObject({
+                  storage: "sqlite",
+                  container: backend,
+                }),
+              },
+            },
+            containers: [backend],
+          });
+          TS
+          cat > vite.config.ts <<'TS'
+          import { cloudflare } from "@cloudflare/vite-plugin";
+          import { defineConfig } from "vite";
+          export default defineConfig({ plugins: [cloudflare()] });
+          TS
+          if [ ! -f package.json ]; then
+            printf '%s\n' '{"name":"spector-cloudflare-deploy","private":true,"type":"module"}' > package.json
+          fi
+          # Exclude deployment-only files, dependencies and all credential files
+          # from the Docker build context.
+          cat >> .dockerignore <<'EOF'
+
+          node_modules
+          .cloudflare
+          .spector-cloudflare
+          .dev.vars*
+          .env*
+          .github
+          dist
+          EOF
+          npm install --no-audit --no-fund --save-dev --save-exact cf vite@8 @cloudflare/vite-plugin@2
+
+      - name: Deploy directly to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SPECTOR_API_KEYS_JSON: ${{ secrets.SPECTOR_API_KEYS_JSON }}
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DATABASE_URL SPECTOR_API_KEYS_JSON; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub secret: $name"
+              exit 1
+            fi
+          done
+          # Keep runtime credentials outside the Docker context and logs.
+          export SECRET_FILE="$(mktemp "$RUNNER_TEMP/spector-secrets.XXXXXX.json")"
+          trap 'rm -f "$SECRET_FILE"' EXIT
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.parse import urlsplit, parse_qs
+          from uuid import UUID
+          import re
+
+          database = os.environ["DATABASE_URL"]
+          try:
+              uri = urlsplit(database)
+              assert uri.scheme in ("postgres", "postgresql") and uri.hostname
+              assert parse_qs(uri.query).get("sslmode", [""])[0] in ("require", "verify-ca", "verify-full")
+          except Exception:
+              raise SystemExit("DATABASE_URL must be a reachable PostgreSQL URL with sslmode=require or stronger") from None
+
+          try:
+              credentials = json.loads(os.environ["SPECTOR_API_KEYS_JSON"])
+              assert isinstance(credentials, list) and 1 <= len(credentials) <= 256
+              seen = set()
+              for item in credentials:
+                  assert set(item) == {"tenant_id", "token", "scope"}
+                  assert UUID(item["tenant_id"]).int != 0
+                  assert item["scope"] in ("read_only", "read_write")
+                  token = item["token"]
+                  assert re.fullmatch(r"[A-Za-z0-9_-]{32,128}", token) and token not in seen
+                  seen.add(token)
+          except Exception:
+              raise SystemExit("Invalid SPECTOR_API_KEYS_JSON; use the credential schema in Spector README") from None
+
+          with open(os.environ["SECRET_FILE"], "w") as out:
+              json.dump({"DATABASE_URL": database,
+                         "SPECTOR_API_KEYS_JSON": os.environ["SPECTOR_API_KEYS_JSON"]}, out)
+          PY
+          chmod 600 "$SECRET_FILE"
+          docker info >/dev/null
+          npx --no-install cf deploy --secrets-file "$SECRET_FILE" --message "Spector $(git rev-parse --short HEAD)"
+
+      - name: Verify deployed HTTP readiness
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          SUBDOMAIN="$(curl -fsS --max-time 30 \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
+            | jq -er '.result.subdomain | select(type == "string" and length > 0)')"
+          [[ "$SUBDOMAIN" =~ ^[a-zA-Z0-9-]+$ ]]
+          URL="https://spector-backend.$SUBDOMAIN.workers.dev"
+          for attempt in {1..24}; do
+            if curl -fsS --max-time 90 "$URL/health/ready" >/dev/null; then
+              echo "Spector Backend ready: $URL"
+              echo "Spector Backend: $URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Cloudflare deployment returned but Spector readiness failed."
+          exit 1
