@@ -1,0 +1,36 @@
+# Local development only. Public exposure requires a TLS gateway and production credentials.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: spector
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/dev-env.py first}
+      POSTGRES_DB: spector
+    volumes:
+      - spector_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spector -d spector"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  backend:
+    build: .
+    environment:
+      DATABASE_URL: postgres://spector:${POSTGRES_PASSWORD}@db:5432/spector
+      SPECTOR_API_KEYS_JSON: ${SPECTOR_API_KEYS_JSON:?run scripts/dev-env.py first}
+      SPECTOR_HTTP_ADDR: 0.0.0.0:8080
+      SPECTOR_GRPC_ADDR: 0.0.0.0:50051
+      SPECTOR_ALLOW_INSECURE_BIND: "true"
+      SPECTOR_AUTO_MIGRATE: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:50051:50051"
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  spector_db:

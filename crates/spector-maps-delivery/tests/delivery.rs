@@ -1,0 +1,284 @@
+use anyhow::Result;
+use axum::{
+    body::{to_bytes, Body},
+    http::{Request, StatusCode},
+};
+use geo::{Area, Geometry, Validation};
+use geozero::{
+    mvt::{Message, Tile},
+    ToGeo,
+};
+use pmtiles::TileCoord;
+use spector_map_data::Catalog;
+use spector_maps_delivery::{
+    model::Options,
+    pack::{self, Pack},
+    service,
+};
+use spector_road_graph::{model::BuildLimits, RoadGraph};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Read,
+    path::PathBuf,
+};
+use tower::ServiceExt;
+
+fn fixture() -> Result<(
+    tempfile::TempDir,
+    spector_map_data::Snapshot,
+    RoadGraph,
+    spector_geocoding::model::Artifact,
+)> {
+    let d = tempfile::tempdir()?;
+    let catalog = Catalog::new(d.path().join("catalog"));
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/maps-delivery/manifest.json");
+    catalog.sync(&manifest, true)?;
+    let snapshot = catalog.open("saudi-maps-delivery-synthetic", Some("v1"))?;
+    let graph = RoadGraph::new(spector_road_graph::build(
+        &snapshot,
+        "osm",
+        BuildLimits::default(),
+    )?)?;
+    let gazetteer = spector_geocoding::build(&snapshot, "osm", &graph)?;
+    Ok((d, snapshot, graph, gazetteer))
+}
+fn props<'a>(
+    l: &'a geozero::mvt::tile::Layer,
+    f: &geozero::mvt::tile::Feature,
+) -> BTreeMap<&'a str, &'a geozero::mvt::tile::Value> {
+    assert_eq!(f.tags.len() % 2, 0);
+    f.tags
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|i| (l.keys[i[0] as usize].as_str(), &l.values[i[1] as usize]))
+        .collect()
+}
+fn coord(lon: f64, lat: f64, z: u8) -> TileCoord {
+    let t = tile_grid::tms()
+        .lookup("WebMercatorQuad")
+        .unwrap()
+        .tile(lon, lat, z)
+        .unwrap();
+    TileCoord::new(z, t.x as u32, t.y as u32).unwrap()
+}
+#[test]
+fn roundtrip_layers_labels_holes_and_deterministic_pack() -> Result<()> {
+    let (d, s, g, a) = fixture()?;
+    let path = d.path().join("map.pmtiles");
+    let (m, sha) = pack::build(&s, &g, &a, &path, Options::default())?;
+    assert!(m.stats.skipped_invalid_geometry >= 1);
+    let p = Pack::open(&path, &sha)?;
+    let (m2, sha2) = pack::build(
+        &s,
+        &g,
+        &a,
+        &d.path().join("other.pmtiles"),
+        Options::default(),
+    )?;
+    assert_eq!(sha, sha2);
+    assert_eq!(m.stats.written_tiles, m2.stats.written_tiles);
+    assert!(pack::build(&s, &g, &a, &path, Options::default()).is_err());
+    let [w, s, e, n] = m.bounds;
+    let grid = tile_grid::tms().lookup("WebMercatorQuad")?;
+    let left = grid.tile(w, n, 17)?;
+    let right = grid.tile(e, s, 17)?;
+    let mut seen = BTreeSet::new();
+    let mut hotel = 0;
+    let mut holes = 0;
+    let mut footway = false;
+    for x in left.x..=right.x {
+        for y in left.y..=right.y {
+            let c = TileCoord::new(17, x as u32, y as u32)?;
+            let Some(raw) = p.tile(c, false)? else {
+                continue;
+            };
+            let compressed = p.tile(c, true)?.unwrap();
+            let mut decoded = Vec::new();
+            flate2::read::GzDecoder::new(&compressed[..]).read_to_end(&mut decoded)?;
+            assert_eq!(raw, decoded);
+            let t = Tile::decode(&raw[..])?;
+            for l in &t.layers {
+                seen.insert(l.name.clone());
+                assert_eq!(l.version, 2);
+                assert_eq!(l.extent, Some(4096));
+                for f in &l.features {
+                    let p = props(l, f);
+                    let id = p["osm_id"].string_value.as_deref().unwrap();
+                    assert!(!p
+                        .keys()
+                        .any(|s| s.contains("address") || s.contains("addr")));
+                    assert_ne!(id, "node:29");
+                    if id == "node:10" {
+                        hotel += 1;
+                        assert_eq!(
+                            p["name_ar"].string_value.as_deref(),
+                            Some("فندق أجياد التجريبي")
+                        );
+                    }
+                    if id == "way:213" {
+                        footway = true;
+                        assert_eq!(p["taxi_graph_member"].bool_value, Some(false));
+                    }
+                    if l.name == "buildings" && id == "relation:300" {
+                        let geom = f.to_geo()?;
+                        let polygons = match geom {
+                            Geometry::Polygon(p) => vec![p],
+                            Geometry::MultiPolygon(p) => p.0,
+                            _ => panic!("expected polygon"),
+                        };
+                        for polygon in polygons {
+                            assert!(polygon.is_valid());
+                            assert!(polygon.signed_area() > 0.);
+                            holes += polygon.interiors().len();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(hotel, 1, "points must have one owner at each zoom");
+    assert!(holes > 0, "multipolygon hole must survive tile encoding");
+    assert!(footway);
+    assert_eq!(
+        seen,
+        BTreeSet::from_iter(
+            [
+                "roads",
+                "water",
+                "waterways",
+                "landuse",
+                "buildings",
+                "places"
+            ]
+            .map(str::to_owned)
+        )
+    );
+    let low = Tile::decode(&p.tile(coord(46.671, 24.70005, 8), false)?.unwrap()[..])?;
+    assert!(!low.layers.iter().any(|l| l.name == "buildings"));
+    assert!(Pack::open(&path, &"0".repeat(64)).is_err());
+    Ok(())
+}
+#[test]
+fn rejects_mismatched_sources_and_limits() -> Result<()> {
+    let (d, s, g, mut a) = fixture()?;
+    assert!(pack::build(
+        &s,
+        &g,
+        &a,
+        &d.path().join("limited"),
+        Options {
+            max_tiles: 1,
+            ..Options::default()
+        }
+    )
+    .is_err());
+    a.graph_sha256 = "0".repeat(64);
+    assert!(pack::build(&s, &g, &a, &d.path().join("mismatch"), Options::default()).is_err());
+    assert!(!d.path().join("mismatch").exists());
+    Ok(())
+}
+#[tokio::test]
+async fn http_cache_gzip_coordinates_style_and_version() -> Result<()> {
+    let (d, s, g, a) = fixture()?;
+    let path = d.path().join("map.pmtiles");
+    let (_, sha) = pack::build(&s, &g, &a, &path, Options::default())?;
+    let app = service::router(
+        Pack::open(&path, &sha)?,
+        "http://127.0.0.1:8081",
+        Some("https://fonts.example.test/{fontstack}/{range}.pbf".into()),
+        2,
+    )?;
+    let c = coord(46.671, 24.70005, 17);
+    let url = format!("/maps/{sha}/tiles/{}/{}/{}.pbf", c.z(), c.x(), c.y());
+    let get = |uri: &str| Request::builder().uri(uri);
+    let r = app.clone().oneshot(get(&url).body(Body::empty())?).await?;
+    assert_eq!(r.status(), 200);
+    assert_eq!(
+        r.headers()["content-type"],
+        "application/vnd.mapbox-vector-tile"
+    );
+    assert!(r.headers().get_all("vary").iter().any(|v| v
+        .to_str()
+        .unwrap()
+        .to_ascii_lowercase()
+        .contains("accept-encoding")));
+    assert!(r.headers()["cache-control"].to_str()?.contains("immutable"));
+    let etag = r.headers()["etag"].clone();
+    let raw = to_bytes(r.into_body(), 3 * 1024 * 1024).await?;
+    let r = app
+        .clone()
+        .oneshot(
+            get(&url)
+                .header("Accept-Encoding", "gzip")
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(r.headers()["content-encoding"], "gzip");
+    assert_ne!(r.headers()["etag"], etag);
+    let body = to_bytes(r.into_body(), 3 * 1024 * 1024).await?;
+    let mut decoded = Vec::new();
+    flate2::read::GzDecoder::new(&body[..]).read_to_end(&mut decoded)?;
+    assert_eq!(decoded, raw);
+    let r = app
+        .clone()
+        .oneshot(
+            get(&url)
+                .header("If-None-Match", format!("W/{}", etag.to_str()?))
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(r.status(), StatusCode::NOT_MODIFIED);
+    let r = app
+        .clone()
+        .oneshot(
+            get(&url)
+                .header("Accept-Encoding", "gzip;q=0,identity;q=0")
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(r.status(), 406);
+    for (uri, status) in [
+        (format!("/maps/{sha}/tiles/17/999999/0.pbf"), 400),
+        (format!("/maps/{sha}/tiles/7/0/0.pbf"), 404),
+        (format!("/maps/{sha}/tiles/17/0/0.pbf"), 204),
+        (url.replace(&sha, &"0".repeat(64)), 404),
+    ] {
+        let r = app.clone().oneshot(get(&uri).body(Body::empty())?).await?;
+        assert_eq!(r.status().as_u16(), status, "{uri}");
+    }
+    for path in [
+        "/maps/current.json".to_string(),
+        format!("/maps/{sha}/tilejson.json"),
+        format!("/maps/{sha}/style-ar.json"),
+        format!("/maps/{sha}/style-en.json"),
+    ] {
+        let r = app.clone().oneshot(get(&path).body(Body::empty())?).await?;
+        assert_eq!(r.status(), 200);
+        let v: serde_json::Value =
+            serde_json::from_slice(&to_bytes(r.into_body(), 1024 * 1024).await?)?;
+        if path.ends_with("tilejson.json") {
+            assert!(v["tiles"][0].as_str().unwrap().contains(&sha));
+            assert!(v["attribution"].is_string());
+        }
+        if path.ends_with("style-ar.json") {
+            assert_eq!(v["version"], 8);
+            assert!(v["glyphs"].is_string());
+            assert!(v.to_string().contains("name_ar"));
+        }
+    }
+    let r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("HEAD")
+                .uri(url)
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(r.status(), 200);
+    assert!(to_bytes(r.into_body(), 1024).await?.is_empty());
+    assert!(service::router(Pack::open(&path, &sha)?, "http://example.test", None, 1).is_err());
+    Ok(())
+}

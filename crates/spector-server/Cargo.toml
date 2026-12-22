@@ -1,0 +1,36 @@
+[package]
+name = "spector-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "spector-backend"
+path = "src/main.rs"
+
+[dependencies]
+spector-eta.workspace = true
+spector-traffic.workspace = true
+spector-telemetry.workspace = true
+uuid.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+spector-api.workspace = true
+spector-config.workspace = true
+spector-core.workspace = true
+spector-storage.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic.workspace = true
+tonic-health.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tower.workspace = true

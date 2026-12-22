@@ -1,0 +1,37 @@
+[package]
+name = "spector-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+spector-fleet.workspace = true
+spector-eta.workspace = true
+spector-traffic.workspace = true
+axum.workspace = true
+time.workspace = true
+prost.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+spector-core.workspace = true
+spector-telemetry.workspace = true
+spector-config.workspace = true
+tokio.workspace = true
+tonic.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[build-dependencies]
+tonic-build = "0.12"
+protoc-bin-vendored = "3"
+
+[dev-dependencies]
+async-trait.workspace = true
+tower.workspace = true
+tokio-stream = { version = "0.1", features = ["net"] }
+
+[lints]
+workspace = true

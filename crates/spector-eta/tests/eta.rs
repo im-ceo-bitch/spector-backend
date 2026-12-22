@@ -1,0 +1,226 @@
+use anyhow::Result;
+use spector_core::TenantId;
+use spector_eta::*;
+use spector_map_data::Catalog;
+use spector_road_graph::{build, model::BuildLimits, RoadGraph};
+use spector_telemetry::{classify, Coordinate, Disposition, Fix, Location, Record, FRESH_MS};
+use spector_traffic::{SnapshotSlice, SnapshotStatus, TrafficGraph, TTL_MS};
+use std::{path::PathBuf, sync::Arc};
+use uuid::Uuid;
+const NOW: i64 = 1_800_000_000_000;
+fn c(lon: f64, lat: f64) -> Coordinate {
+    Coordinate { lon, lat }
+}
+fn prepared() -> Result<(Arc<TrafficGraph>, EtaEngine)> {
+    let temp = tempfile::tempdir()?;
+    let catalog = Catalog::new(temp.path());
+    catalog.sync(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/road-graph/manifest.json"),
+        true,
+    )?;
+    let g = Arc::new(TrafficGraph::new(RoadGraph::new(build(
+        &catalog.open("saudi-synthetic", Some("v1"))?,
+        "osm",
+        BuildLimits::default(),
+    )?)?)?);
+    let engine = EtaEngine::new(g.clone())?;
+    Ok((g, engine))
+}
+fn record(id: Uuid, t: i64, lon: f64) -> Record {
+    classify(
+        id,
+        Fix {
+            sample_id: Uuid::new_v4(),
+            recorded_at_ms: t,
+            coordinate: c(lon, 24.7),
+            accuracy_m: 3.,
+            speed_mps: None,
+            heading_deg: None,
+        },
+        t + 100,
+        None,
+    )
+}
+fn snapshot(g: &TrafficGraph) -> Result<SnapshotSlice> {
+    let mut rows = vec![];
+    for _ in 0..3 {
+        let id = Uuid::new_v4();
+        rows.push(record(id, NOW - 21_000, 46.6702));
+        rows.push(record(id, NOW - 1_000, 46.6708));
+    }
+    let s = g.build(TenantId::new(Uuid::new_v4())?, NOW, rows)?;
+    assert_eq!(s.meta().observed_edges, 1);
+    Ok(SnapshotSlice {
+        meta: s.meta().clone(),
+        observations: s.observations().clone(),
+    })
+}
+fn request(engine: &EtaEngine, a: f64, b: f64) -> RouteEtaRequest {
+    RouteEtaRequest {
+        graph_sha256: engine.graph_sha().into(),
+        origin: c(a, 24.7),
+        destination: c(b, 24.7),
+        avoid_tolls: false,
+    }
+}
+fn ride_request(engine: &EtaEngine, id: Uuid) -> RideEtaRequest {
+    RideEtaRequest {
+        graph_sha256: engine.graph_sha().into(),
+        vehicle_id: id,
+        pickup: c(46.6705, 24.7),
+        destination: c(46.6718, 24.7),
+        pickup_wait_seconds: 30,
+        avoid_tolls: false,
+    }
+}
+#[test]
+fn partial_edge_eta_and_snapshot_statuses() -> Result<()> {
+    let (g, e) = prepared()?;
+    let s = snapshot(&g)?;
+    let r = e.route(request(&e, 46.6702, 46.6708), Some(s.clone()), NOW)?;
+    assert_eq!(r.context.snapshot_status, SnapshotStatus::Fresh);
+    assert_eq!(r.leg.coverage.basis, EstimateBasis::FleetProbes);
+    assert_eq!(r.leg.coverage.observed_distance_ratio, Some(1.));
+    assert!(r.leg.driving_seconds >= 20 && r.leg.driving_seconds <= 21);
+    assert!(r.leg.baseline_driving_seconds < r.leg.driving_seconds);
+    assert_eq!(
+        r.leg.estimated_arrival_at_ms,
+        NOW + 1000 * r.leg.driving_seconds as i64
+    );
+    for (now, status) in [
+        (NOW - 1, SnapshotStatus::NotYetValid),
+        (NOW + TTL_MS, SnapshotStatus::Expired),
+    ] {
+        let r = e.route(request(&e, 46.6702, 46.6708), Some(s.clone()), now)?;
+        assert_eq!(r.context.snapshot_status, status);
+        assert_eq!(r.leg.coverage.basis, EstimateBasis::StaticBaseline);
+        assert_eq!(r.leg.driving_seconds, r.leg.baseline_driving_seconds);
+    }
+    let r = e.route(request(&e, 46.6702, 46.6708), None, NOW)?;
+    assert_eq!(r.context.snapshot_status, SnapshotStatus::Missing);
+    assert_eq!(r.leg.coverage.observed_distance_ratio, Some(0.));
+    Ok(())
+}
+#[test]
+fn ride_pins_pickup_and_uses_one_generation_with_correct_time_chain() -> Result<()> {
+    let (g, e) = prepared()?;
+    let s = snapshot(&g)?;
+    let v = Uuid::new_v4();
+    let loc = Location::at(record(v, NOW - 1000, 46.6702), NOW);
+    let r = e.ride(ride_request(&e, v), Some(loc), Some(s), NOW)?;
+    assert_eq!(r.vehicle_id, v);
+    assert_eq!(r.vehicle_fix_age_ms, 1000);
+    assert_eq!(r.pickup.coverage.basis, EstimateBasis::FleetProbes);
+    assert_eq!(r.passenger.coverage.basis, EstimateBasis::Mixed);
+    assert!(r.passenger.coverage.observed_distance_ratio.unwrap() > 0.);
+    assert!(r.passenger.coverage.observed_distance_ratio.unwrap() < 1.);
+    assert_eq!(r.pickup.route.graph_sha256, r.passenger.route.graph_sha256);
+    assert_eq!(
+        r.pickup.route.destination_snap.coordinate,
+        r.passenger.route.origin_snap.coordinate
+    );
+    assert_eq!(
+        r.pickup.route.destination_snap.edge_id,
+        r.passenger.route.origin_snap.edge_id
+    );
+    assert_eq!(
+        r.pickup.route.destination_snap.fraction,
+        r.passenger.route.origin_snap.fraction
+    );
+    assert_eq!(
+        r.passenger.estimated_departure_at_ms,
+        r.pickup.estimated_arrival_at_ms + 30_000
+    );
+    assert_eq!(
+        r.passenger.estimated_arrival_at_ms,
+        NOW + r.total_elapsed_seconds as i64 * 1000
+    );
+    assert_eq!(
+        r.total_elapsed_seconds,
+        r.pickup.driving_seconds + 30 + r.passenger.driving_seconds
+    );
+    Ok(())
+}
+#[test]
+fn refuses_missing_stale_future_low_quality_and_wrong_vehicle() -> Result<()> {
+    let (_, e) = prepared()?;
+    let id = Uuid::new_v4();
+    assert!(matches!(
+        e.ride(ride_request(&e, id), None, None, NOW),
+        Err(EtaError::VehicleUnavailable)
+    ));
+    let stale = record(id, NOW - FRESH_MS - 1, 46.6702);
+    let future = record(id, NOW + 100, 46.6702);
+    let wrong = record(Uuid::new_v4(), NOW - 1000, 46.6702);
+    let mut bad = record(id, NOW - 1000, 46.6702);
+    bad.fix.accuracy_m = 26.;
+    let mut rejected = record(id, NOW - 1000, 46.6702);
+    rejected.disposition = Disposition::LowAccuracy;
+    for r in [stale, future, wrong, bad, rejected] {
+        assert!(matches!(
+            e.ride(ride_request(&e, id), Some(Location::at(r, NOW)), None, NOW),
+            Err(EtaError::VehicleUnavailable)
+        ));
+    }
+    let mut invalid = ride_request(&e, id);
+    invalid.pickup_wait_seconds = 601;
+    assert!(matches!(
+        e.validate_ride(&invalid),
+        Err(EtaError::Invalid(_))
+    ));
+    Ok(())
+}
+#[test]
+fn malformed_and_incomplete_generation_not_silently_used() -> Result<()> {
+    let (g, e) = prepared()?;
+    let s = snapshot(&g)?;
+    let mut wrong = s.clone();
+    wrong.meta.graph_sha256 = "0".repeat(64);
+    assert!(matches!(
+        e.route(request(&e, 46.6702, 46.6708), Some(wrong), NOW),
+        Err(EtaError::Internal)
+    ));
+    let mut incomplete = s.clone();
+    incomplete.observations.clear();
+    assert!(matches!(
+        e.route(request(&e, 46.6702, 46.6708), Some(incomplete), NOW),
+        Err(EtaError::Internal)
+    ));
+    let mut bogus = s.clone();
+    bogus
+        .observations
+        .values_mut()
+        .next()
+        .unwrap()
+        .distinct_vehicles = 2;
+    assert!(matches!(
+        e.route(request(&e, 46.6702, 46.6708), Some(bogus), NOW),
+        Err(EtaError::Internal)
+    ));
+    let mut unknown = s;
+    let (_, observation) = unknown.observations.pop_first().unwrap();
+    unknown.observations.insert(u32::MAX, observation);
+    assert!(matches!(
+        e.route(request(&e, 46.6702, 46.6708), Some(unknown), NOW),
+        Err(EtaError::Internal)
+    ));
+    Ok(())
+}
+#[test]
+fn zero_road_time_is_explicit_and_unroutable_is_not_zero() -> Result<()> {
+    let (_, e) = prepared()?;
+    let r = e.route(request(&e, 46.6705, 46.6705), None, NOW)?;
+    assert_eq!(r.leg.driving_seconds, 0);
+    assert_eq!(r.leg.coverage.basis, EstimateBasis::NoRoadTravel);
+    assert_eq!(r.leg.coverage.observed_distance_ratio, None);
+    let mut invalid = request(&e, 46.6702, 46.6708);
+    invalid.graph_sha256 = "wrong".into();
+    assert!(matches!(
+        e.route(invalid, None, NOW),
+        Err(EtaError::Invalid(_))
+    ));
+    let mut no = request(&e, 46.6702, 46.6708);
+    no.destination = c(47., 25.);
+    assert!(matches!(e.route(no, None, NOW), Err(EtaError::NoRoute)));
+    Ok(())
+}

@@ -1,0 +1,9 @@
+/target/
+.env
+.env.*
+!.env.example
+*.log
+/coverage/
+/data/
+/secrets/
+.DS_Store

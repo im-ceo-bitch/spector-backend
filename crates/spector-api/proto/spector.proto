@@ -1,0 +1,39 @@
+syntax = "proto3";
+package spector.core.v1;
+
+service CoreService {
+  rpc GetInfo(InfoRequest) returns (InfoResponse);
+  rpc CheckReady(ReadyRequest) returns (ReadyResponse);
+  rpc AppendEvent(AppendEventRequest) returns (AppendEventResponse);
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
+}
+message InfoRequest {}
+message InfoResponse {
+  string name = 1;
+  string version = 2;
+  string api_version = 3;
+  repeated string capabilities = 4;
+}
+message ReadyRequest {}
+message ReadyResponse { bool ready = 1; }
+message AppendEventRequest {
+  string kind = 1;
+  string idempotency_key = 2;
+  string payload_json = 3;
+}
+message Event {
+  string tenant_id = 1;
+  int64 sequence = 2;
+  string event_id = 3;
+  string occurred_at = 4;
+  string kind = 5;
+  string idempotency_key = 6;
+  string payload_json = 7;
+}
+message AppendEventResponse { Event event = 1; bool created = 2; }
+message ListEventsRequest { int64 after = 1; optional uint32 limit = 2; }
+message ListEventsResponse {
+  repeated Event events = 1;
+  int64 next_after = 2;
+  bool has_more = 3;
+}

@@ -1,0 +1,35 @@
+[package]
+name = "spector-maps-delivery"
+version = "0.7.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+spector-map-data = { path = "../spector-map-data", version = "0.2.0" }
+spector-road-graph = { path = "../spector-road-graph", version = "0.3.0" }
+spector-geocoding = { path = "../spector-geocoding", version = "0.6.0" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+axum.workspace = true
+tokio.workspace = true
+tower-http = { workspace = true, features = ["cors"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+geo = { version = "0.31", default-features = false }
+rstar = "0.12.2"
+geozero = { version = "0.15.1", default-features = false, features = ["with-geo", "with-mvt"] }
+tile-grid = { version = "0.6.2", default-features = false }
+pmtiles = { version = "0.28.1", default-features = false, features = ["write"] }
+tempfile = "3"
+url = "2"
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+flate2 = "1"
+
+[lints]
+workspace = true

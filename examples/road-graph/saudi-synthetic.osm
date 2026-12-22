@@ -1,0 +1,264 @@
+<?xml version='1.0' encoding='utf-8'?>
+<osm version="0.6" generator="Spector synthetic road-graph fixture">
+  <node id="1" lon="46.67" lat="24.7" version="1" />
+  <node id="2" lon="46.671" lat="24.7" version="1">
+    <tag k="highway" v="traffic_signals" />
+  </node>
+  <node id="3" lon="46.672" lat="24.7" version="1" />
+  <node id="4" lon="46.671" lat="24.701" version="1" />
+  <node id="5" lon="46.671" lat="24.699" version="1" />
+  <node id="6" lon="46.673" lat="24.7" version="1" />
+  <node id="7" lon="46.672" lat="24.701" version="1">
+    <tag k="barrier" v="bollard" />
+  </node>
+  <node id="8" lon="46.672" lat="24.702" version="1" />
+  <node id="9" lon="46.673" lat="24.701" version="1" />
+  <node id="10" lon="46.671" lat="24.6995" version="1" />
+  <node id="11" lon="46.671" lat="24.7005" version="1" />
+  <node id="12" lon="46.674" lat="24.701" version="1" />
+  <node id="13" lon="46.675" lat="24.701" version="1" />
+  <node id="14" lon="46.676" lat="24.701" version="1" />
+  <node id="15" lon="46.677" lat="24.701" version="1" />
+  <node id="16" lon="46.678" lat="24.701" version="1" />
+  <node id="17" lon="46.679" lat="24.701" version="1" />
+  <node id="18" lon="46.68" lat="24.701" version="1" />
+  <node id="19" lon="46.681" lat="24.701" version="1" />
+  <node id="20" lon="46.682" lat="24.701" version="1" />
+  <node id="21" lon="46.683" lat="24.701" version="1" />
+  <node id="22" lon="46.684" lat="24.701" version="1" />
+  <node id="23" lon="46.685" lat="24.701" version="1" />
+  <node id="24" lon="46.686" lat="24.701" version="1" />
+  <node id="25" lon="46.675" lat="24.703" version="1" />
+  <node id="26" lon="46.676" lat="24.703" version="1" />
+  <node id="27" lon="46.677" lat="24.703" version="1" />
+  <node id="28" lon="46.676" lat="24.704" version="1" />
+  <node id="29" lon="46.674" lat="24.703" version="1" />
+  <node id="30" lon="46.687" lat="24.701" version="1" />
+  <node id="31" lon="46.688" lat="24.701" version="1" />
+  <way id="100" version="1">
+    <nd ref="1" />
+    <nd ref="2" />
+    <tag k="highway" v="primary" />
+    <tag k="oneway" v="yes" />
+    <tag k="name" v="Synthetic Main" />
+    <tag k="name:ar" v="طريق تجريبي" />
+    <tag k="name:en" v="Synthetic Main" />
+    <tag k="maxspeed" v="80" />
+    <tag k="lanes" v="2" />
+    <tag k="ref" v="T100" />
+  </way>
+  <way id="101" version="1">
+    <nd ref="2" />
+    <nd ref="3" />
+    <tag k="highway" v="secondary" />
+    <tag k="maxspeed:forward" v="50" />
+    <tag k="maxspeed:backward" v="30 mph" />
+  </way>
+  <way id="102" version="1">
+    <nd ref="2" />
+    <nd ref="4" />
+    <tag k="highway" v="residential" />
+  </way>
+  <way id="103" version="1">
+    <nd ref="2" />
+    <nd ref="5" />
+    <tag k="highway" v="tertiary" />
+    <tag k="oneway" v="-1" />
+  </way>
+  <way id="104" version="1">
+    <nd ref="3" />
+    <nd ref="6" />
+    <tag k="highway" v="service" />
+    <tag k="access" v="private" />
+    <tag k="taxi" v="yes" />
+    <tag k="taxi:backward" v="no" />
+  </way>
+  <way id="105" version="1">
+    <nd ref="3" />
+    <nd ref="7" />
+    <nd ref="8" />
+    <tag k="highway" v="residential" />
+  </way>
+  <way id="106" version="1">
+    <nd ref="6" />
+    <nd ref="9" />
+    <tag k="highway" v="residential" />
+    <tag k="access:conditional" v="no @ (Mo-Fr 06:00-10:00)" />
+  </way>
+  <way id="107" version="1">
+    <nd ref="4" />
+    <nd ref="9" />
+    <tag k="highway" v="footway" />
+  </way>
+  <way id="108" version="1">
+    <nd ref="10" />
+    <nd ref="11" />
+    <tag k="highway" v="secondary" />
+    <tag k="bridge" v="yes" />
+    <tag k="layer" v="1" />
+  </way>
+  <way id="109" version="1">
+    <nd ref="8" />
+    <nd ref="12" />
+    <tag k="highway" v="residential" />
+    <tag k="access" v="destination" />
+  </way>
+  <way id="110" version="1">
+    <nd ref="12" />
+    <nd ref="999" />
+    <tag k="highway" v="residential" />
+  </way>
+  <way id="111" version="1">
+    <nd ref="12" />
+    <nd ref="13" />
+    <nd ref="14" />
+    <nd ref="12" />
+    <tag k="highway" v="primary" />
+    <tag k="junction" v="roundabout" />
+  </way>
+  <way id="112" version="1">
+    <nd ref="14" />
+    <nd ref="15" />
+    <tag k="highway" v="motorway_link" />
+  </way>
+  <way id="113" version="1">
+    <nd ref="15" />
+    <nd ref="16" />
+    <tag k="highway" v="motorway" />
+    <tag k="oneway" v="no" />
+  </way>
+  <way id="114" version="1">
+    <nd ref="16" />
+    <nd ref="17" />
+    <tag k="highway" v="service" />
+    <tag k="oneway" v="reversible" />
+  </way>
+  <way id="115" version="1">
+    <nd ref="17" />
+    <nd ref="18" />
+    <tag k="highway" v="residential" />
+    <tag k="motor_vehicle" v="no" />
+  </way>
+  <way id="120" version="1">
+    <nd ref="19" />
+    <nd ref="20" />
+    <tag k="highway" v="primary" />
+  </way>
+  <way id="121" version="1">
+    <nd ref="20" />
+    <nd ref="21" />
+    <tag k="highway" v="primary" />
+  </way>
+  <way id="122" version="1">
+    <nd ref="21" />
+    <nd ref="22" />
+    <tag k="highway" v="primary" />
+  </way>
+  <way id="125" version="1">
+    <nd ref="22" />
+    <nd ref="23" />
+    <tag k="highway" v="primary" />
+  </way>
+  <way id="126" version="1">
+    <nd ref="23" />
+    <nd ref="24" />
+    <tag k="highway" v="primary" />
+  </way>
+  <way id="130" version="1">
+    <nd ref="25" />
+    <nd ref="26" />
+    <tag k="highway" v="residential" />
+  </way>
+  <way id="131" version="1">
+    <nd ref="29" />
+    <nd ref="26" />
+    <tag k="highway" v="residential" />
+  </way>
+  <way id="132" version="1">
+    <nd ref="26" />
+    <nd ref="27" />
+    <tag k="highway" v="residential" />
+  </way>
+  <way id="133" version="1">
+    <nd ref="26" />
+    <nd ref="28" />
+    <tag k="highway" v="residential" />
+  </way>
+  <way id="140" version="1">
+    <nd ref="30" />
+    <nd ref="31" />
+    <tag k="highway" v="residential" />
+  </way>
+  <relation id="900" version="1">
+    <member type="way" ref="100" role="from" />
+    <member type="node" ref="2" role="via" />
+    <member type="way" ref="102" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="no_left_turn" />
+  </relation>
+  <relation id="901" version="1">
+    <member type="way" ref="103" role="from" />
+    <member type="node" ref="2" role="via" />
+    <member type="way" ref="101" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="only_right_turn" />
+  </relation>
+  <relation id="902" version="1">
+    <member type="way" ref="100" role="from" />
+    <member type="node" ref="2" role="via" />
+    <member type="way" ref="101" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="no_right_turn" />
+    <tag k="except" v="taxi" />
+  </relation>
+  <relation id="903" version="1">
+    <member type="way" ref="101" role="from" />
+    <member type="node" ref="3" role="via" />
+    <member type="way" ref="101" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="no_u_turn" />
+  </relation>
+  <relation id="904" version="1">
+    <member type="way" ref="120" role="from" />
+    <member type="way" ref="121" role="via" />
+    <member type="way" ref="122" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="no_left_turn" />
+  </relation>
+  <relation id="905" version="1">
+    <member type="way" ref="125" role="from" />
+    <member type="node" ref="23" role="via" />
+    <member type="way" ref="126" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction:conditional" v="no_right_turn @ (Mo-Fr 06:00-10:00)" />
+  </relation>
+  <relation id="906" version="1">
+    <member type="way" ref="130" role="from" />
+    <member type="way" ref="131" role="from" />
+    <member type="node" ref="26" role="via" />
+    <member type="way" ref="132" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="no_entry" />
+  </relation>
+  <relation id="907" version="1">
+    <member type="way" ref="133" role="from" />
+    <member type="node" ref="26" role="via" />
+    <member type="way" ref="132" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction:hgv" v="no_right_turn" />
+  </relation>
+  <relation id="908" version="1">
+    <member type="way" ref="140" role="from" />
+    <member type="node" ref="999" role="via" />
+    <member type="way" ref="140" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="no_u_turn" />
+  </relation>
+  <relation id="909" version="1">
+    <member type="way" ref="113" role="from" />
+    <member type="node" ref="16" role="via" />
+    <member type="way" ref="114" role="to" />
+    <tag k="type" v="restriction" />
+    <tag k="restriction" v="only_straight_on" />
+  </relation>
+</osm>

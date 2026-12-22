@@ -1,0 +1,1016 @@
+use crate::model::*;
+use pathfinding::prelude::astar;
+use spector_road_graph::{
+    model::{Coordinate, Edge},
+    storage, RoadGraph, Snap,
+};
+use std::{
+    collections::{BTreeMap, HashMap},
+    ops::Deref,
+    sync::Arc,
+};
+use thiserror::Error;
+
+mod matrix;
+pub use matrix::{PreparedTargets, TargetCell, TargetMetrics, TargetRow};
+
+const MAX_RADIUS_M: f64 = 500.0;
+const SPATIAL_LIMIT: usize = 100;
+const END_EPSILON: f64 = 1e-9;
+
+#[derive(Debug, Error)]
+pub enum RouteError {
+    #[error("invalid route request: {0}")]
+    InvalidRequest(&'static str),
+    #[error("no eligible road candidate near {0}")]
+    NoSnap(&'static str),
+    #[error("spatial query failed: {0}")]
+    Spatial(#[source] anyhow::Error),
+    #[error("no route between the retained directed snap candidates under the selected policy")]
+    NoRoute,
+    #[error("route search budget exhausted; result not returned")]
+    SearchBudget,
+    #[error("route output exceeds segment budget")]
+    OutputBudget,
+    #[error("graph fingerprint failed: {0}")]
+    Fingerprint(#[source] anyhow::Error),
+    #[error("internal graph/search invariant violated: {0}")]
+    Invariant(&'static str),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum State {
+    Start,
+    Begin(usize),
+    After(u32),
+    Finish(usize),
+    Goal(usize),
+}
+#[derive(Clone, Copy)]
+struct Metrics {
+    distance_m: f64,
+    time_s: f64,
+}
+impl Metrics {
+    fn new(from: Coordinate, to: Coordinate, speed_kmh: f64) -> Self {
+        let distance_m = from.distance_m(to);
+        Self {
+            distance_m,
+            time_s: distance_m * 3.6 / speed_kmh,
+        }
+    }
+    fn cost(self, objective: Objective) -> u64 {
+        match objective {
+            Objective::Shortest => (self.distance_m * 1000.0).ceil() as u64,
+            Objective::Fastest => (self.time_s * 1000.0).ceil() as u64,
+        }
+    }
+}
+#[derive(Clone, Copy)]
+struct Piece {
+    edge: u32,
+    from_fraction: f64,
+    to_fraction: f64,
+    from: Coordinate,
+    to: Coordinate,
+    metrics: Metrics,
+}
+/// A destination may be reached at the present node without traversing its snapped edge.
+#[derive(Clone, Copy)]
+enum Finish {
+    Here,
+    Traverse(Piece),
+}
+struct Budget {
+    limits: SearchLimits,
+    stats: SearchStats,
+    failure: Option<RouteError>,
+}
+impl Budget {
+    fn new(limits: SearchLimits, origins: usize, destinations: usize) -> Self {
+        Self {
+            limits,
+            stats: SearchStats {
+                origin_candidates: origins,
+                destination_candidates: destinations,
+                ..SearchStats::default()
+            },
+            failure: None,
+        }
+    }
+    fn expand(&mut self) -> bool {
+        if self.failure.is_some() {
+            return false;
+        }
+        if self.stats.expanded_states >= self.limits.max_expanded {
+            self.failure = Some(RouteError::SearchBudget);
+            return false;
+        }
+        self.stats.expanded_states += 1;
+        true
+    }
+    fn examine(&mut self) -> bool {
+        if self.failure.is_some() {
+            return false;
+        }
+        if self.stats.examined_transitions >= self.limits.max_examined {
+            self.failure = Some(RouteError::SearchBudget);
+            return false;
+        }
+        self.stats.examined_transitions += 1;
+        true
+    }
+}
+
+/// Shared graph ownership allows a prepared routing engine in the HTTP server;
+/// existing local tools can still borrow their graph without copying it.
+enum GraphRef<'a> {
+    Borrowed(&'a RoadGraph),
+    Shared(Arc<RoadGraph>),
+}
+impl Deref for GraphRef<'_> {
+    type Target = RoadGraph;
+    fn deref(&self) -> &RoadGraph {
+        match self {
+            Self::Borrowed(g) => g,
+            Self::Shared(g) => g,
+        }
+    }
+}
+/// Sparse trusted speed override tied to one exact graph release. Values are
+/// capped at the static baseline to keep the existing A* lower bound admissible.
+pub struct SpeedOverlay {
+    graph_sha256: String,
+    speeds: BTreeMap<u32, f64>,
+}
+impl SpeedOverlay {
+    pub fn speed(&self, edge_id: u32) -> Option<f64> {
+        self.speeds.get(&edge_id).copied()
+    }
+}
+pub struct Router<'a> {
+    graph: GraphRef<'a>,
+    full: Vec<Metrics>,
+    graph_sha256: String,
+    max_speed_kmh: f64,
+}
+impl<'a> Router<'a> {
+    /// Build once per pinned graph; reuse concurrently through immutable references.
+    pub fn new(graph: &'a RoadGraph) -> Result<Self, RouteError> {
+        Self::from_graph(GraphRef::Borrowed(graph))
+    }
+    fn from_graph(graph: GraphRef<'a>) -> Result<Self, RouteError> {
+        let a = graph.artifact();
+        let graph_sha256 = storage::fingerprint(a).map_err(RouteError::Fingerprint)?;
+        // Use exact WGS84 segment distances for both costs and admissible lower bounds.
+        let full = a
+            .edges
+            .iter()
+            .map(|e| {
+                Metrics::new(
+                    a.nodes[e.from as usize].coordinate,
+                    a.nodes[e.to as usize].coordinate,
+                    e.baseline_speed_kmh,
+                )
+            })
+            .collect();
+        let max_speed_kmh = a
+            .edges
+            .iter()
+            .map(|e| e.baseline_speed_kmh)
+            .fold(0.0, f64::max);
+        Ok(Self {
+            graph,
+            full,
+            graph_sha256,
+            max_speed_kmh,
+        })
+    }
+    pub fn route(&self, request: RouteRequest) -> Result<Route, RouteError> {
+        self.route_with_limits(request, SearchLimits::default())
+    }
+    pub fn compare(&self, mut request: RouteRequest) -> Result<RouteComparison, RouteError> {
+        request.options.objective = Objective::Fastest;
+        let fastest = self.route(request)?;
+        request.options.objective = Objective::Shortest;
+        let shortest = self.route(request)?;
+        let same_road_path = fastest.origin_snap.coordinate == shortest.origin_snap.coordinate
+            && fastest.destination_snap.coordinate == shortest.destination_snap.coordinate
+            && fastest.segments.len() == shortest.segments.len()
+            && fastest
+                .segments
+                .iter()
+                .zip(&shortest.segments)
+                .all(|(a, b)| {
+                    a.edge_id == b.edge_id
+                        && a.from_fraction == b.from_fraction
+                        && a.to_fraction == b.to_fraction
+                });
+        Ok(RouteComparison {
+            fastest,
+            shortest,
+            same_road_path,
+        })
+    }
+    pub fn route_with_limits(
+        &self,
+        request: RouteRequest,
+        limits: SearchLimits,
+    ) -> Result<Route, RouteError> {
+        self.route_internal(request, limits, None, None)
+    }
+    pub fn speed_overlay(
+        &self,
+        graph_sha256: &str,
+        speeds: BTreeMap<u32, f64>,
+    ) -> Result<SpeedOverlay, RouteError> {
+        if graph_sha256 != self.graph_sha256 {
+            return Err(RouteError::InvalidRequest("speed overlay graph mismatch"));
+        }
+        for (&id, &speed) in &speeds {
+            if !speed.is_finite()
+                || speed < 1.0
+                || self
+                    .graph
+                    .edge(id)
+                    .is_none_or(|e| speed > e.baseline_speed_kmh)
+            {
+                return Err(RouteError::InvalidRequest("invalid effective edge speed"));
+            }
+        }
+        Ok(SpeedOverlay {
+            graph_sha256: graph_sha256.to_owned(),
+            speeds,
+        })
+    }
+    pub fn route_with_overlay(
+        &self,
+        request: RouteRequest,
+        limits: SearchLimits,
+        overlay: &SpeedOverlay,
+    ) -> Result<Route, RouteError> {
+        self.route_internal(request, limits, Some(overlay), None)
+    }
+    /// Stop at the first leg's actual directed road point; resume from that
+    /// exact snap rather than silently jumping to another road or carriageway.
+    /// The legs are not a jointly optimized via-waypoint search.
+    pub fn route_pair(
+        &self,
+        first: RouteRequest,
+        second: RouteRequest,
+        limits: SearchLimits,
+        overlay: Option<&SpeedOverlay>,
+    ) -> Result<(Route, Route), RouteError> {
+        if first.destination != second.origin {
+            return Err(RouteError::InvalidRequest(
+                "ride legs require the same requested pickup point",
+            ));
+        }
+        let a = self.route_internal(first, limits, overlay, None)?;
+        let incoming = if self.endpoint(&a.destination_snap).is_some() {
+            a.segments
+                .last()
+                .filter(|s| s.to_fraction == 1.0)
+                .map(|s| s.edge_id)
+        } else {
+            None
+        };
+        let b = self.route_internal(
+            second,
+            limits,
+            overlay,
+            Some((a.destination_snap.clone(), incoming)),
+        )?;
+        Ok((a, b))
+    }
+    fn route_internal(
+        &self,
+        request: RouteRequest,
+        limits: SearchLimits,
+        overlay: Option<&SpeedOverlay>,
+        forced_origin: Option<(Snap, Option<u32>)>,
+    ) -> Result<Route, RouteError> {
+        validate_request(request, limits)?;
+        if overlay.is_some_and(|o| o.graph_sha256 != self.graph_sha256) {
+            return Err(RouteError::InvalidRequest("speed overlay graph mismatch"));
+        }
+        let initial_incoming = forced_origin.as_ref().and_then(|(_, incoming)| *incoming);
+        let origins = if let Some((snap, _)) = forced_origin {
+            if snap.distance_m > request.options.snap_radius_m
+                || !self.allowed(None, snap.edge_id, request.options)
+            {
+                return Err(RouteError::NoSnap("pickup continuation"));
+            }
+            vec![snap]
+        } else {
+            self.snaps(request.origin, request.options, "origin")?
+        };
+        let destinations = self.snaps(request.destination, request.options, "destination")?;
+        let index = DestinationIndex::new(self, destinations.into_iter().map(|s| (0, s)));
+        let mut search = Search::new(self, request, origins, &index);
+        search.overlay = overlay;
+        search.initial_incoming = initial_incoming;
+        let mut node_heuristics = HashMap::new();
+        let mut budget = Budget::new(limits, search.origins.len(), search.index.snaps.len());
+        let found = astar(
+            &State::Start,
+            |state| search.successors(*state, &mut budget),
+            |state| match *state {
+                State::After(edge) => *node_heuristics
+                    .entry(self.edge(edge).to)
+                    .or_insert_with(|| search.heuristic(*state)),
+                _ => search.heuristic(*state),
+            },
+            |state| *state == State::Goal(0),
+        );
+        // A* may drain previously queued states after the callback stops generating
+        // successors. Never accept a path obtained after any budget was exhausted.
+        if let Some(err) = budget.failure {
+            return Err(err);
+        }
+        let (path, score) = found.ok_or(RouteError::NoRoute)?;
+        search.reconstruct(&path, score, budget.stats, limits.max_segments)
+    }
+    pub fn graph_sha256(&self) -> &str {
+        &self.graph_sha256
+    }
+    fn edge(&self, id: u32) -> &Edge {
+        &self.graph.artifact().edges[id as usize]
+    }
+    fn node(&self, id: u32) -> Coordinate {
+        self.graph.artifact().nodes[id as usize].coordinate
+    }
+    fn endpoint(&self, snap: &Snap) -> Option<u32> {
+        let e = self.edge(snap.edge_id);
+        if snap.fraction == 0.0 {
+            Some(e.from)
+        } else if snap.fraction == 1.0 {
+            Some(e.to)
+        } else {
+            None
+        }
+    }
+    fn snaps(
+        &self,
+        query: Coordinate,
+        options: RouteOptions,
+        endpoint: &'static str,
+    ) -> Result<Vec<Snap>, RouteError> {
+        let mut candidates = self
+            .graph
+            .snap(query, options.snap_radius_m, SPATIAL_LIMIT)
+            .map_err(RouteError::Spatial)?;
+        candidates.retain(|s| !options.avoid_tolls || !self.edge(s.edge_id).toll);
+        // Canonicalize near-exact endpoints, so a query at a node may begin or
+        // end without falsely requiring an incoming/outgoing turn.
+        for s in &mut candidates {
+            let e = self.edge(s.edge_id);
+            if s.fraction <= END_EPSILON {
+                s.fraction = 0.0;
+                s.coordinate = self.node(e.from);
+            } else if s.fraction >= 1.0 - END_EPSILON {
+                s.fraction = 1.0;
+                s.coordinate = self.node(e.to);
+            }
+            s.distance_m = query.distance_m(s.coordinate);
+        }
+        candidates.retain(|s| s.distance_m <= options.snap_radius_m);
+        candidates.sort_by(|a, b| {
+            a.distance_m
+                .total_cmp(&b.distance_m)
+                .then(a.edge_id.cmp(&b.edge_id))
+        });
+        // Several edges incident at the same exact node describe the same endpoint state.
+        let mut nodes = std::collections::HashSet::new();
+        candidates.retain(|s| self.endpoint(s).is_none_or(|n| nodes.insert(n)));
+        if let (Some(slack), Some(nearest)) = (options.snap_slack_m, candidates.first()) {
+            let limit = nearest.distance_m + slack;
+            candidates.retain(|s| s.distance_m <= limit);
+        }
+        candidates.truncate(options.snap_candidates);
+        if candidates.is_empty() {
+            return Err(RouteError::NoSnap(endpoint));
+        }
+        Ok(candidates)
+    }
+    fn full_piece(&self, edge: u32) -> Piece {
+        let e = self.edge(edge);
+        Piece {
+            edge,
+            from_fraction: 0.0,
+            to_fraction: 1.0,
+            from: self.node(e.from),
+            to: self.node(e.to),
+            metrics: self.full[edge as usize],
+        }
+    }
+    fn suffix(&self, snap: &Snap) -> Piece {
+        let e = self.edge(snap.edge_id);
+        let to = self.node(e.to);
+        Piece {
+            edge: snap.edge_id,
+            from_fraction: snap.fraction,
+            to_fraction: 1.0,
+            from: snap.coordinate,
+            to,
+            metrics: Metrics::new(snap.coordinate, to, e.baseline_speed_kmh),
+        }
+    }
+    fn prefix(&self, snap: &Snap) -> Piece {
+        let e = self.edge(snap.edge_id);
+        let from = self.node(e.from);
+        Piece {
+            edge: snap.edge_id,
+            from_fraction: 0.0,
+            to_fraction: snap.fraction,
+            from,
+            to: snap.coordinate,
+            metrics: Metrics::new(from, snap.coordinate, e.baseline_speed_kmh),
+        }
+    }
+    fn direct(&self, from: &Snap, to: &Snap) -> Piece {
+        Piece {
+            edge: from.edge_id,
+            from_fraction: from.fraction,
+            to_fraction: to.fraction,
+            from: from.coordinate,
+            to: to.coordinate,
+            metrics: Metrics::new(
+                from.coordinate,
+                to.coordinate,
+                self.edge(from.edge_id).baseline_speed_kmh,
+            ),
+        }
+    }
+    fn allowed(&self, incoming: Option<u32>, outgoing: u32, options: RouteOptions) -> bool {
+        let out = self.edge(outgoing);
+        if options.avoid_tolls && out.toll {
+            return false;
+        }
+        if let Some(id) = incoming {
+            if !self.graph.turn_allowed(id, outgoing) {
+                return false;
+            }
+            let i = self.edge(id);
+            // Exact reverse of the same physical OSM segment, not a switch to
+            // another parallel road or a mapped legal turnaround loop.
+            if !options.allow_immediate_u_turns
+                && i.osm_way == out.osm_way
+                && i.segment == out.segment
+                && i.from == out.to
+                && i.to == out.from
+            {
+                return false;
+            }
+        }
+        true
+    }
+}
+impl Router<'static> {
+    pub fn from_shared(graph: Arc<RoadGraph>) -> Result<Self, RouteError> {
+        Self::from_graph(GraphRef::Shared(graph))
+    }
+}
+/// Shared indexed terminal candidates. Each destination has an independent goal,
+/// so settling one endpoint never terminates another destination's search.
+struct DestinationIndex {
+    snaps: Vec<Snap>,
+    targets: Vec<usize>,
+    dest_nodes: HashMap<u32, Vec<usize>>,
+    dest_from_nodes: HashMap<u32, Vec<usize>>,
+    dest_edges: HashMap<u32, Vec<usize>>,
+}
+impl DestinationIndex {
+    fn new(router: &Router<'_>, candidates: impl IntoIterator<Item = (usize, Snap)>) -> Self {
+        let mut index = Self {
+            snaps: Vec::new(),
+            targets: Vec::new(),
+            dest_nodes: HashMap::new(),
+            dest_from_nodes: HashMap::new(),
+            dest_edges: HashMap::new(),
+        };
+        for (target, snap) in candidates {
+            let i = index.snaps.len();
+            index.dest_edges.entry(snap.edge_id).or_default().push(i);
+            if let Some(node) = router.endpoint(&snap) {
+                index.dest_nodes.entry(node).or_default().push(i);
+            } else {
+                index
+                    .dest_from_nodes
+                    .entry(router.edge(snap.edge_id).from)
+                    .or_default()
+                    .push(i);
+            }
+            index.snaps.push(snap);
+            index.targets.push(target);
+        }
+        index
+    }
+}
+struct Search<'r, 'g> {
+    router: &'r Router<'g>,
+    request: RouteRequest,
+    origins: Vec<Snap>,
+    index: &'r DestinationIndex,
+    overlay: Option<&'r SpeedOverlay>,
+    initial_incoming: Option<u32>,
+}
+impl<'r, 'g> Search<'r, 'g> {
+    fn new(
+        router: &'r Router<'g>,
+        request: RouteRequest,
+        origins: Vec<Snap>,
+        index: &'r DestinationIndex,
+    ) -> Self {
+        Self {
+            router,
+            request,
+            origins,
+            index,
+            overlay: None,
+            initial_incoming: None,
+        }
+    }
+    /// Only examine endpoint candidates physically reachable from this state.
+    fn destination_indices(&self, state: State) -> (&[usize], &[usize]) {
+        if let Some((node, _)) = self.at_node(state) {
+            return (
+                self.index
+                    .dest_nodes
+                    .get(&node)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]),
+                self.index
+                    .dest_from_nodes
+                    .get(&node)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]),
+            );
+        }
+        if let State::Begin(i) = state {
+            return (
+                self.index
+                    .dest_edges
+                    .get(&self.origins[i].edge_id)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]),
+                &[],
+            );
+        }
+        (&[], &[])
+    }
+    fn options(&self) -> RouteOptions {
+        self.request.options
+    }
+    fn objective(&self) -> Objective {
+        self.options().objective
+    }
+    fn speed(&self, p: Piece) -> f64 {
+        self.overlay
+            .and_then(|o| o.speed(p.edge))
+            .unwrap_or_else(|| self.router.edge(p.edge).baseline_speed_kmh)
+    }
+    fn estimated_time(&self, p: Piece) -> f64 {
+        if self.overlay.and_then(|o| o.speed(p.edge)).is_some() {
+            p.metrics.distance_m * 3.6 / self.speed(p)
+        } else {
+            p.metrics.time_s
+        }
+    }
+    fn cost(&self, p: Piece) -> u64 {
+        match self.objective() {
+            Objective::Shortest => p.metrics.cost(Objective::Shortest),
+            Objective::Fastest => (self.estimated_time(p) * 1000.0).ceil() as u64,
+        }
+    }
+    fn penalty(&self, s: &Snap) -> u64 {
+        // Penalize moving the requested point to a different road, not an
+        // asserted off-road driving/walking leg. Expose separately in score.
+        match self.objective() {
+            Objective::Shortest => (4.0 * s.distance_m * 1000.0).ceil() as u64,
+            Objective::Fastest => (s.distance_m * 3600.0 / 5.0).ceil() as u64,
+        }
+    }
+    fn at_node(&self, state: State) -> Option<(u32, Option<u32>)> {
+        match state {
+            State::Begin(i) => self
+                .router
+                .endpoint(&self.origins[i])
+                .map(|n| (n, self.initial_incoming)),
+            State::After(e) => Some((self.router.edge(e).to, Some(e))),
+            _ => None,
+        }
+    }
+    fn finish(&self, state: State, dest: &Snap) -> Option<Finish> {
+        if let Some((node, incoming)) = self.at_node(state) {
+            if self.router.endpoint(dest) == Some(node) {
+                return Some(Finish::Here);
+            }
+            if self.router.endpoint(dest).is_none()
+                && self.router.edge(dest.edge_id).from == node
+                && self.router.allowed(incoming, dest.edge_id, self.options())
+            {
+                return Some(Finish::Traverse(self.router.prefix(dest)));
+            }
+            return None;
+        }
+        if let State::Begin(i) = state {
+            let origin = &self.origins[i];
+            if origin.edge_id == dest.edge_id && origin.fraction <= dest.fraction {
+                return Some(Finish::Traverse(self.router.direct(origin, dest)));
+            }
+        }
+        None
+    }
+    fn successors(&self, state: State, budget: &mut Budget) -> Vec<(State, u64)> {
+        if !budget.expand() {
+            return Vec::new();
+        }
+        let mut next = Vec::new();
+        match state {
+            State::Start => {
+                for (i, s) in self.origins.iter().enumerate() {
+                    if !budget.examine() {
+                        return Vec::new();
+                    }
+                    next.push((State::Begin(i), self.penalty(s)));
+                }
+            }
+            State::Finish(i) => {
+                if budget.examine() {
+                    next.push((
+                        State::Goal(self.index.targets[i]),
+                        self.penalty(&self.index.snaps[i]),
+                    ));
+                }
+            }
+            State::Goal(_) => {}
+            State::Begin(_) | State::After(_) => {
+                let (first, second) = self.destination_indices(state);
+                for &i in first.iter().chain(second) {
+                    if !budget.examine() {
+                        return Vec::new();
+                    }
+                    if let Some(finish) = self.finish(state, &self.index.snaps[i]) {
+                        next.push((
+                            State::Finish(i),
+                            match finish {
+                                Finish::Here => 0,
+                                Finish::Traverse(p) => self.cost(p),
+                            },
+                        ));
+                    }
+                }
+                if let Some((node, incoming)) = self.at_node(state) {
+                    let Ok(outgoing) = self.router.graph.outgoing(node) else {
+                        budget.failure = Some(RouteError::Invariant("invalid graph node"));
+                        return Vec::new();
+                    };
+                    for (id, _) in outgoing {
+                        if !budget.examine() {
+                            return Vec::new();
+                        }
+                        if self.router.allowed(incoming, id, self.options()) {
+                            next.push((State::After(id), self.cost(self.router.full_piece(id))));
+                        }
+                    }
+                } else if let State::Begin(i) = state {
+                    if !budget.examine() {
+                        return Vec::new();
+                    }
+                    let snap = &self.origins[i];
+                    let piece = self.router.suffix(snap);
+                    next.push((State::After(snap.edge_id), self.cost(piece)));
+                }
+            }
+        }
+        next
+    }
+    fn heuristic(&self, state: State) -> u64 {
+        let p = match state {
+            State::Begin(i) => self.origins[i].coordinate,
+            State::After(e) => self.router.node(self.router.edge(e).to),
+            _ => return 0,
+        };
+        // Triangle inequality: any retained destination is at most radius from
+        // the requested destination. Subtract radius + numerical margin.
+        // No snap penalties or turn costs are assumed in the lower bound.
+        let m =
+            (p.distance_m(self.request.destination) - self.options().snap_radius_m - 0.01).max(0.0);
+        match self.objective() {
+            Objective::Shortest => (m * 1000.0).floor() as u64,
+            Objective::Fastest => (m * 3600.0 / self.router.max_speed_kmh).floor() as u64,
+        }
+    }
+    /// Identical road traversal accounting for A* and one-to-many searches.
+    fn transition_piece(&self, from: State, to: State) -> Result<Option<Piece>, RouteError> {
+        Ok(match (from, to) {
+            (State::Start, State::Begin(_)) | (State::Finish(_), State::Goal(_)) => None,
+            (State::Begin(i), State::After(edge)) => {
+                if self.router.endpoint(&self.origins[i]).is_some() {
+                    Some(self.router.full_piece(edge))
+                } else {
+                    Some(self.router.suffix(&self.origins[i]))
+                }
+            }
+            (State::After(_), State::After(edge)) => Some(self.router.full_piece(edge)),
+            (state @ (State::Begin(_) | State::After(_)), State::Finish(i)) => {
+                match self.finish(state, &self.index.snaps[i]) {
+                    Some(Finish::Here) => None,
+                    Some(Finish::Traverse(p)) => Some(p),
+                    None => return Err(RouteError::Invariant("unreachable finish")),
+                }
+            }
+            _ => return Err(RouteError::Invariant("invalid path transition")),
+        })
+    }
+    fn reconstruct(
+        &self,
+        path: &[State],
+        score: u64,
+        stats: SearchStats,
+        limit: usize,
+    ) -> Result<Route, RouteError> {
+        let [State::Start, State::Begin(origin_index), .., State::Finish(destination_index), State::Goal(0)] =
+            path
+        else {
+            return Err(RouteError::Invariant("invalid A* state path"));
+        };
+        let origin = self.origins[*origin_index].clone();
+        let destination = self.index.snaps[*destination_index].clone();
+        let mut segments = Vec::new();
+        let mut geometry = vec![origin.coordinate];
+        let mut road_cost = 0u64;
+        let mut distance = 0.0;
+        let mut duration = 0.0;
+        let mut estimated = 0.0;
+        for pair in path.windows(2) {
+            let piece = self.transition_piece(pair[0], pair[1])?;
+            let Some(p) = piece else {
+                continue;
+            };
+            if geometry.last() != Some(&p.from) {
+                return Err(RouteError::Invariant("discontinuous route geometry"));
+            }
+            road_cost += self.cost(p);
+            distance += p.metrics.distance_m;
+            duration += p.metrics.time_s;
+            estimated += self.estimated_time(p);
+            if p.from == p.to {
+                continue;
+            }
+            if segments.len() >= limit {
+                return Err(RouteError::OutputBudget);
+            }
+            geometry.push(p.to);
+            let e = self.router.edge(p.edge);
+            segments.push(RouteSegment {
+                edge_id: p.edge,
+                osm_way: e.osm_way,
+                osm_segment: e.segment,
+                direction: e.direction,
+                from_fraction: p.from_fraction,
+                to_fraction: p.to_fraction,
+                from: p.from,
+                to: p.to,
+                distance_m: p.metrics.distance_m,
+                baseline_duration_s: p.metrics.time_s,
+                estimated_duration_s: self.estimated_time(p),
+                effective_speed_kmh: self.speed(p),
+                baseline_speed_kmh: e.baseline_speed_kmh,
+                posted_speed_kmh: e.posted_speed_kmh,
+                class: e.class,
+                name: e.name.clone(),
+                name_ar: e.name_ar.clone(),
+                name_en: e.name_en.clone(),
+                road_ref: e.road_ref.clone(),
+                toll: e.toll,
+                bridge: e.bridge,
+                tunnel: e.tunnel,
+                roundabout: e.roundabout,
+            });
+        }
+        let snap_penalty = self.penalty(&origin) + self.penalty(&destination);
+        if road_cost + snap_penalty != score || geometry.last() != Some(&destination.coordinate) {
+            return Err(RouteError::Invariant("route cost or endpoint mismatch"));
+        }
+        // Independent check of adjacent route segments. A boundary-only
+        // endpoint does not impose a turn; all represented through-turns do.
+        for pair in segments.windows(2) {
+            if !self
+                .router
+                .allowed(Some(pair[0].edge_id), pair[1].edge_id, self.options())
+            {
+                return Err(RouteError::Invariant(
+                    "forbidden turn in reconstructed path",
+                ));
+            }
+        }
+        let a = self.router.graph.artifact();
+        Ok(Route {
+            schema_version: ROUTE_SCHEMA,
+            cost_model: if self.overlay.is_some() {
+                OVERLAY_COST_MODEL
+            } else {
+                COST_MODEL
+            },
+            graph_profile: a.profile.clone(),
+            graph_sha256: self.router.graph_sha256.clone(),
+            source: a.source.clone(),
+            objective: self.objective(),
+            requested_origin: self.request.origin,
+            requested_destination: self.request.destination,
+            origin_snap: origin,
+            destination_snap: destination,
+            geometry,
+            segments_without_posted_speed: segments
+                .iter()
+                .filter(|s| s.posted_speed_kmh.is_none())
+                .count(),
+            uses_toll_road: segments.iter().any(|s| s.toll),
+            segments,
+            distance_m: distance,
+            baseline_duration_s: duration,
+            estimated_duration_s: estimated,
+            score: RouteScore {
+                unit: match self.objective() {
+                    Objective::Shortest => ScoreUnit::Millimetres,
+                    Objective::Fastest => ScoreUnit::Milliseconds,
+                },
+                snap_penalty,
+                road_cost,
+                total: score,
+            },
+            search: stats,
+        })
+    }
+}
+fn validate_request(request: RouteRequest, limits: SearchLimits) -> Result<(), RouteError> {
+    for p in [request.origin, request.destination] {
+        if p.validate().is_err() || !p.in_saudi_envelope() {
+            return Err(RouteError::InvalidRequest(
+                "coordinate outside valid Saudi operational envelope",
+            ));
+        }
+    }
+    let o = request.options;
+    if !o.snap_radius_m.is_finite() || o.snap_radius_m <= 0.0 || o.snap_radius_m > MAX_RADIUS_M {
+        return Err(RouteError::InvalidRequest(
+            "snap radius must be in (0, 500] metres",
+        ));
+    }
+    if o.snap_slack_m
+        .is_some_and(|s| !s.is_finite() || !(0.0..=MAX_RADIUS_M).contains(&s))
+    {
+        return Err(RouteError::InvalidRequest(
+            "snap slack must be in 0..500 metres",
+        ));
+    }
+    if !(1..=32).contains(&o.snap_candidates) {
+        return Err(RouteError::InvalidRequest("snap candidates must be 1..32"));
+    }
+    if !(1..=1_000_000).contains(&limits.max_expanded)
+        || !(1..=10_000_000).contains(&limits.max_examined)
+        || !(1..=100_000).contains(&limits.max_segments)
+    {
+        return Err(RouteError::InvalidRequest("operator budget out of range"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pathfinding::prelude::dijkstra;
+    use spector_map_data::Catalog;
+    use spector_road_graph::{build, model::BuildLimits};
+    use std::path::PathBuf;
+
+    #[test]
+    fn astar_cost_matches_dijkstra_for_every_fixture_node_pair() -> anyhow::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let catalog = Catalog::new(temp.path().join("maps"));
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/road-graph/manifest.json");
+        catalog.sync(&manifest, true)?;
+        let graph = RoadGraph::new(build(
+            &catalog.open("saudi-synthetic", Some("v1"))?,
+            "osm",
+            BuildLimits::default(),
+        )?)?;
+        let router = Router::new(&graph)?;
+        let mut pairs = 0;
+        for a in &graph.artifact().nodes {
+            for b in &graph.artifact().nodes {
+                for objective in [Objective::Fastest, Objective::Shortest] {
+                    let request = RouteRequest {
+                        origin: a.coordinate,
+                        destination: b.coordinate,
+                        options: RouteOptions {
+                            objective,
+                            snap_radius_m: 1.0,
+                            ..RouteOptions::default()
+                        },
+                    };
+                    let origins = router.snaps(request.origin, request.options, "origin")?;
+                    let destinations =
+                        router.snaps(request.destination, request.options, "destination")?;
+                    let index =
+                        DestinationIndex::new(&router, destinations.into_iter().map(|s| (0, s)));
+                    let search = Search::new(&router, request, origins, &index);
+                    let mut budget = Budget::new(
+                        SearchLimits::default(),
+                        search.origins.len(),
+                        search.index.snaps.len(),
+                    );
+                    let expected = dijkstra(
+                        &State::Start,
+                        |s| search.successors(*s, &mut budget),
+                        |s| *s == State::Goal(0),
+                    )
+                    .map(|(_, cost)| cost);
+                    assert!(budget.failure.is_none());
+                    match (router.route(request), expected) {
+                        (Ok(route), Some(cost)) => assert_eq!(
+                            route.score.total, cost,
+                            "{}→{} {objective:?}",
+                            a.osm_id, b.osm_id
+                        ),
+                        (Err(RouteError::NoRoute), None) => {}
+                        (actual, reference) => {
+                            panic!("A* and Dijkstra disagree: {actual:?} vs {reference:?}")
+                        }
+                    }
+                    pairs += 1;
+                }
+            }
+        }
+        assert_eq!(pairs, 648);
+        Ok(())
+    }
+    #[test]
+    fn overlay_astar_matches_existing_dijkstra_reference() -> anyhow::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let catalog = Catalog::new(temp.path().join("maps"));
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/road-graph/manifest.json");
+        catalog.sync(&manifest, true)?;
+        let graph = RoadGraph::new(build(
+            &catalog.open("saudi-synthetic", Some("v1"))?,
+            "osm",
+            BuildLimits::default(),
+        )?)?;
+        let router = Router::new(&graph)?;
+        let speeds = graph
+            .artifact()
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| i % 3 == 0)
+            .map(|(i, e)| (i as u32, (e.baseline_speed_kmh / 5.).max(1.)))
+            .collect();
+        let overlay = router.speed_overlay(router.graph_sha256(), speeds)?;
+        for a in &graph.artifact().nodes {
+            for b in &graph.artifact().nodes {
+                let request = RouteRequest {
+                    origin: a.coordinate,
+                    destination: b.coordinate,
+                    options: RouteOptions {
+                        snap_radius_m: 1.,
+                        ..RouteOptions::default()
+                    },
+                };
+                let origins = router.snaps(request.origin, request.options, "origin")?;
+                let destinations =
+                    router.snaps(request.destination, request.options, "destination")?;
+                let index =
+                    DestinationIndex::new(&router, destinations.into_iter().map(|s| (0, s)));
+                let mut search = Search::new(&router, request, origins, &index);
+                search.overlay = Some(&overlay);
+                let mut budget = Budget::new(
+                    SearchLimits::default(),
+                    search.origins.len(),
+                    index.snaps.len(),
+                );
+                let expected = dijkstra(
+                    &State::Start,
+                    |s| search.successors(*s, &mut budget),
+                    |s| *s == State::Goal(0),
+                )
+                .map(|(_, c)| c);
+                assert!(budget.failure.is_none());
+                match (
+                    router.route_with_overlay(request, SearchLimits::default(), &overlay),
+                    expected,
+                ) {
+                    (Ok(route), Some(cost)) => assert_eq!(route.score.total, cost),
+                    (Err(RouteError::NoRoute), None) => {}
+                    (actual, reference) => {
+                        panic!("overlay A* and Dijkstra disagree: {actual:?} vs {reference:?}")
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}

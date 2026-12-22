@@ -1,0 +1,188 @@
+<?xml version='1.0' encoding='utf-8'?>
+<osm version="0.6" generator="Spector synthetic map delivery fixture">
+  <node id="1" lon="46.67" lat="24.7" version="1" />
+  <node id="2" lon="46.671" lat="24.7" version="1" />
+  <node id="3" lon="46.672" lat="24.7" version="1" />
+  <node id="4" lon="46.67" lat="24.7002" version="1" />
+  <node id="5" lon="46.672" lat="24.7002" version="1" />
+  <node id="6" lon="46.671" lat="24.701" version="1" />
+  <node id="7" lon="46.672" lat="24.701" version="1" />
+  <node id="8" lon="46.672" lat="24.7008" version="1" />
+  <node id="9" lon="46.673" lat="24.7008" version="1" />
+  <node id="10" lon="46.671" lat="24.70005" version="1">
+    <tag k="name" v="فندق أجياد التجريبي" />
+    <tag k="name:ar" v="فندق أجياد التجريبي" />
+    <tag k="name:en" v="Synthetic Ajyad Hotel" />
+    <tag k="tourism" v="hotel" />
+    <tag k="addr:housenumber" v="١٢٣٤" />
+    <tag k="addr:street" v="شارع النخيل" />
+    <tag k="addr:city" v="الرياض" />
+    <tag k="addr:postcode" v="12345" />
+  </node>
+  <node id="11" lon="46.6712" lat="24.70003" version="1">
+    <tag k="amenity" v="taxi" />
+    <tag k="name:ar" v="موقف النخيل" />
+    <tag k="name:en" v="Palm Taxi Stand" />
+  </node>
+  <node id="12" lon="46.6713" lat="24.70002" version="1">
+    <tag k="entrance" v="main" />
+    <tag k="name:ar" v="المدخل الرئيسي" />
+    <tag k="name:en" v="Main entrance" />
+  </node>
+  <node id="13" lon="46.6714" lat="24.70002" version="1">
+    <tag k="entrance" v="main" />
+    <tag k="access" v="private" />
+    <tag k="name:en" v="Private entrance" />
+  </node>
+  <node id="14" lon="46.6715" lat="24.70101" version="1">
+    <tag k="amenity" v="taxi" />
+    <tag k="name:en" v="Restricted road rank" />
+  </node>
+  <node id="15" lon="46.6721" lat="24.70022" version="1">
+    <tag k="aeroway" v="terminal" />
+    <tag k="name:en" v="Synthetic Airport Terminal" />
+    <tag k="name:ar" v="صالة المطار التجريبية" />
+  </node>
+  <node id="16" lon="46.67212" lat="24.70021" version="1">
+    <tag k="aeroway" v="gate" />
+    <tag k="name:en" v="Airport Gate A" />
+  </node>
+  <node id="17" lon="46.675" lat="24.703" version="1">
+    <tag k="name:en" v="Remote Synthetic Ajyad Hotel" />
+    <tag k="tourism" v="hotel" />
+  </node>
+  <node id="20" lon="46.67" lat="24.70035" version="1" />
+  <node id="21" lon="46.6704" lat="24.70035" version="1" />
+  <node id="22" lon="46.6704" lat="24.7007" version="1" />
+  <node id="23" lon="46.67" lat="24.7007" version="1" />
+  <node id="24" lon="46.67012" lat="24.70045" version="1" />
+  <node id="25" lon="46.67026" lat="24.70045" version="1" />
+  <node id="26" lon="46.67026" lat="24.7006" version="1" />
+  <node id="27" lon="46.67012" lat="24.7006" version="1" />
+  <node id="28" lon="46.674" lat="24.703" version="1">
+    <tag k="place" v="suburb" />
+    <tag k="name:en" v="Synthetic district" />
+    <tag k="name:ar" v="حي تجريبي" />
+  </node>
+  <node id="29" lon="46.673" lat="24.7" version="1">
+    <tag k="addr:housenumber" v="٧٧٧٧" />
+    <tag k="addr:street" v="Palm Street" />
+    <tag k="addr:city" v="Riyadh" />
+  </node>
+  <node id="30" lon="46.672" lat="24.7009" version="1" />
+  <node id="31" lon="46.673" lat="24.7009" version="1" />
+  <way id="100" version="1">
+    <nd ref="1" />
+    <nd ref="2" />
+    <nd ref="3" />
+    <tag k="highway" v="residential" />
+    <tag k="name:ar" v="شارع النخيل" />
+    <tag k="name:en" v="Palm Street" />
+  </way>
+  <way id="101" version="1">
+    <nd ref="4" />
+    <nd ref="5" />
+    <tag k="highway" v="motorway" />
+    <tag k="oneway" v="yes" />
+    <tag k="name:en" v="Synthetic highway" />
+  </way>
+  <way id="102" version="1">
+    <nd ref="6" />
+    <nd ref="7" />
+    <tag k="highway" v="residential" />
+    <tag k="stopping" v="no" />
+    <tag k="name:en" v="No stopping road" />
+  </way>
+  <way id="103" version="1">
+    <nd ref="8" />
+    <nd ref="9" />
+    <tag k="highway" v="service" />
+    <tag k="access" v="private" />
+    <tag k="taxi" v="yes" />
+    <tag k="name:en" v="Private driveway" />
+    <tag k="service" v="driveway" />
+  </way>
+  <way id="104" version="1">
+    <nd ref="30" />
+    <nd ref="31" />
+    <tag k="highway" v="secondary" />
+    <tag k="bridge" v="yes" />
+    <tag k="name:en" v="Synthetic bridge" />
+  </way>
+  <way id="105" version="1">
+    <nd ref="8" />
+    <nd ref="9" />
+    <tag k="highway" v="service" />
+    <tag k="access" v="private" />
+    <tag k="taxi" v="yes" />
+    <tag k="name:en" v="Restricted taxi service road" />
+  </way>
+  <way id="200" version="1">
+    <nd ref="20" />
+    <nd ref="21" />
+    <nd ref="22" />
+  </way>
+  <way id="201" version="1">
+    <nd ref="22" />
+    <nd ref="23" />
+    <nd ref="20" />
+  </way>
+  <way id="202" version="1">
+    <nd ref="24" />
+    <nd ref="25" />
+    <nd ref="26" />
+    <nd ref="27" />
+    <nd ref="24" />
+  </way>
+  <way id="203" version="1">
+    <nd ref="20" />
+    <nd ref="21" />
+    <nd ref="999" />
+    <nd ref="20" />
+    <tag k="name:en" v="Missing polygon" />
+    <tag k="tourism" v="hotel" />
+    <tag k="building" v="hotel" />
+  </way>
+  <way id="210" version="1">
+    <nd ref="20" />
+    <nd ref="21" />
+    <nd ref="22" />
+    <nd ref="23" />
+    <nd ref="20" />
+    <tag k="landuse" v="commercial" />
+  </way>
+  <way id="211" version="1">
+    <nd ref="24" />
+    <nd ref="25" />
+    <nd ref="26" />
+    <nd ref="27" />
+    <nd ref="24" />
+    <tag k="natural" v="water" />
+  </way>
+  <way id="212" version="1">
+    <nd ref="30" />
+    <nd ref="31" />
+    <tag k="waterway" v="stream" />
+  </way>
+  <way id="213" version="1">
+    <nd ref="1" />
+    <nd ref="2" />
+    <tag k="highway" v="footway" />
+  </way>
+  <relation id="300" version="1">
+    <member type="way" ref="200" role="outer" />
+    <member type="way" ref="201" role="outer" />
+    <member type="way" ref="202" role="inner" />
+    <tag k="type" v="multipolygon" />
+    <tag k="name:ar" v="مركز النخيل" />
+    <tag k="name:en" v="Synthetic Palm Mall" />
+    <tag k="shop" v="mall" />
+    <tag k="building" v="commercial" />
+  </relation>
+  <relation id="301" version="1">
+    <member type="node" ref="28" role="label" />
+    <tag k="type" v="boundary" />
+    <tag k="boundary" v="administrative" />
+    <tag k="name:en" v="Synthetic labelled district" />
+  </relation>
+</osm>

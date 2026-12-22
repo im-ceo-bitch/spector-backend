@@ -1,0 +1,381 @@
+//! Frozen-current-conditions road ETA and two-leg taxi planning.
+//! No dispatch, fare, calibrated historical forecast or guaranteed arrival.
+use serde::{Deserialize, Serialize};
+use spector_routing::{
+    model::{Route, RouteOptions, RouteRequest, SearchLimits},
+    RouteError, Router, SpeedOverlay,
+};
+use spector_telemetry::{Coordinate, Disposition, Location, FRESH_MS};
+use spector_traffic::{SnapshotMeta, SnapshotSlice, SnapshotStatus, TrafficGraph};
+use std::{collections::BTreeMap, sync::Arc};
+use thiserror::Error;
+use uuid::Uuid;
+
+pub const SCHEMA: u32 = 1;
+pub const POLICY: &str = "saudi-eta-frozen-current-v1";
+/// Bounded regional pilot; no untrusted request can raise the search budgets.
+pub const LIMITS: SearchLimits = SearchLimits {
+    max_expanded: 100_000,
+    max_examined: 800_000,
+    max_segments: 2_000,
+};
+pub const MAX_PICKUP_WAIT_SECONDS: u32 = 600;
+pub const MAX_VEHICLE_ACCURACY_M: f64 = 25.;
+
+#[derive(Debug, Error)]
+pub enum EtaError {
+    #[error("invalid ETA request: {0}")]
+    Invalid(&'static str),
+    #[error("vehicle has no sufficiently fresh, accurate, published location")]
+    VehicleUnavailable,
+    #[error("no route between the retained road candidates")]
+    NoRoute,
+    #[error("ETA computation budget exhausted")]
+    Budget,
+    #[error("invalid ETA graph, traffic generation, or internal calculation")]
+    Internal,
+}
+impl From<RouteError> for EtaError {
+    fn from(value: RouteError) -> Self {
+        match value {
+            RouteError::InvalidRequest(msg) => Self::Invalid(msg),
+            RouteError::NoSnap(_) | RouteError::NoRoute => Self::NoRoute,
+            RouteError::SearchBudget | RouteError::OutputBudget => Self::Budget,
+            _ => Self::Internal,
+        }
+    }
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RouteEtaRequest {
+    pub graph_sha256: String,
+    pub origin: Coordinate,
+    pub destination: Coordinate,
+    #[serde(default)]
+    pub avoid_tolls: bool,
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RideEtaRequest {
+    pub graph_sha256: String,
+    pub vehicle_id: Uuid,
+    pub pickup: Coordinate,
+    pub destination: Coordinate,
+    #[serde(default)]
+    pub avoid_tolls: bool,
+    /// Explicit planning assumption supplied by the caller, not measured dwell.
+    #[serde(default)]
+    pub pickup_wait_seconds: u32,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct EstimateContext {
+    pub schema_version: u32,
+    pub policy: &'static str,
+    pub graph_sha256: String,
+    /// Time when the graph-bound generation and (if applicable) the fix were evaluated.
+    pub evaluated_at_ms: i64,
+    pub snapshot_status: SnapshotStatus,
+    pub traffic_snapshot: Option<SnapshotMeta>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EstimateBasis {
+    NoRoadTravel,
+    StaticBaseline,
+    Mixed,
+    FleetProbes,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct Coverage {
+    pub basis: EstimateBasis,
+    pub observed_distance_m: f64,
+    /// None for a zero-road-distance leg. A coverage ratio is not confidence.
+    pub observed_distance_ratio: Option<f64>,
+    pub observed_segments: usize,
+    pub total_segments: usize,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct LegEstimate {
+    pub route: Route,
+    /// Whole seconds rounded up; no off-road snap penalty or waiting time.
+    pub driving_seconds: u64,
+    pub baseline_driving_seconds: u64,
+    pub estimated_departure_at_ms: i64,
+    pub estimated_arrival_at_ms: i64,
+    /// Difference between expected and static baseline time ON THIS SAME PATH.
+    pub slowdown_seconds: f64,
+    pub coverage: Coverage,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct RouteEta {
+    pub context: EstimateContext,
+    pub leg: LegEstimate,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct RideEta {
+    pub context: EstimateContext,
+    pub vehicle_id: Uuid,
+    pub vehicle_fix_recorded_at_ms: i64,
+    pub vehicle_fix_age_ms: i64,
+    pub vehicle_fix_accuracy_m: f64,
+    pub pickup: LegEstimate,
+    pub passenger: LegEstimate,
+    pub pickup_wait_seconds: u32,
+    pub total_elapsed_seconds: u64,
+}
+
+/// Prepared once per verified graph. Arc ownership shares the road graph with
+/// Block 09; it does not reload/fingerprint or rebuild spatial indexes per ETA.
+pub struct EtaEngine {
+    graph: Arc<TrafficGraph>,
+    router: Router<'static>,
+}
+struct Evaluation {
+    context: EstimateContext,
+    overlay: Option<SpeedOverlay>,
+}
+impl EtaEngine {
+    pub fn new(graph: Arc<TrafficGraph>) -> Result<Self, EtaError> {
+        let router = Router::from_shared(graph.shared_graph())?;
+        if router.graph_sha256() != graph.sha() {
+            return Err(EtaError::Internal);
+        }
+        Ok(Self { graph, router })
+    }
+    pub fn graph_sha(&self) -> &str {
+        self.graph.sha()
+    }
+
+    pub fn validate_route(&self, request: &RouteEtaRequest) -> Result<(), EtaError> {
+        self.validate_sha(&request.graph_sha256)?;
+        validate_coordinate(request.origin)?;
+        validate_coordinate(request.destination)
+    }
+    pub fn validate_ride(&self, request: &RideEtaRequest) -> Result<(), EtaError> {
+        self.validate_sha(&request.graph_sha256)?;
+        validate_coordinate(request.pickup)?;
+        validate_coordinate(request.destination)?;
+        if request.vehicle_id.is_nil() || request.pickup_wait_seconds > MAX_PICKUP_WAIT_SECONDS {
+            return Err(EtaError::Invalid(
+                "invalid vehicle ID or pickup wait above 600 seconds",
+            ));
+        }
+        Ok(())
+    }
+    fn validate_sha(&self, hash: &str) -> Result<(), EtaError> {
+        if hash != self.graph_sha() {
+            Err(EtaError::Invalid(
+                "graph_sha256 must identify the active graph",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+    fn evaluation(
+        &self,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<Evaluation, EtaError> {
+        if now_ms <= 0 {
+            return Err(EtaError::Internal);
+        }
+        let mut overlay = None;
+        let (snapshot_status, traffic_snapshot) = if let Some(s) = generation {
+            let graph_edges = self.graph.graph().artifact().edges.len() as u32;
+            s.meta
+                .validate(self.graph_sha(), graph_edges)
+                .map_err(|_| EtaError::Internal)?;
+            if s.observations.len() != s.meta.observed_edges as usize {
+                return Err(EtaError::Internal);
+            }
+            let status = if now_ms < s.meta.as_of_ms {
+                SnapshotStatus::NotYetValid
+            } else if now_ms >= s.meta.expires_at_ms {
+                SnapshotStatus::Expired
+            } else {
+                SnapshotStatus::Fresh
+            };
+            let mut speeds = BTreeMap::new();
+            let mut pair_count = 0u64;
+            for (id, observation) in s.observations {
+                observation
+                    .validate(&s.meta)
+                    .map_err(|_| EtaError::Internal)?;
+                let edge = self.graph.graph().edge(id).ok_or(EtaError::Internal)?;
+                pair_count += u64::from(observation.sample_pairs);
+                if status == SnapshotStatus::Fresh {
+                    speeds.insert(id, observation.speed_kmh.min(edge.baseline_speed_kmh));
+                }
+            }
+            if pair_count > u64::from(s.meta.eligible_pairs) {
+                return Err(EtaError::Internal);
+            }
+            if !speeds.is_empty() {
+                overlay = Some(
+                    self.router
+                        .speed_overlay(self.graph_sha(), speeds)
+                        .map_err(|_| EtaError::Internal)?,
+                );
+            }
+            (status, Some(s.meta))
+        } else {
+            (SnapshotStatus::Missing, None)
+        };
+        Ok(Evaluation {
+            context: EstimateContext {
+                schema_version: SCHEMA,
+                policy: POLICY,
+                graph_sha256: self.graph_sha().to_owned(),
+                evaluated_at_ms: now_ms,
+                snapshot_status,
+                traffic_snapshot,
+            },
+            overlay,
+        })
+    }
+
+    pub fn route(
+        &self,
+        request: RouteEtaRequest,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<RouteEta, EtaError> {
+        self.validate_route(&request)?;
+        let evaluation = self.evaluation(generation, now_ms)?;
+        let req = road_request(request.origin, request.destination, request.avoid_tolls);
+        let route = match &evaluation.overlay {
+            Some(o) => self.router.route_with_overlay(req, LIMITS, o)?,
+            None => self.router.route_with_limits(req, LIMITS)?,
+        };
+        let leg = leg(route, evaluation.overlay.as_ref(), now_ms)?;
+        Ok(RouteEta {
+            context: evaluation.context,
+            leg,
+        })
+    }
+    pub fn ride(
+        &self,
+        request: RideEtaRequest,
+        location: Option<Location>,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<RideEta, EtaError> {
+        self.validate_ride(&request)?;
+        let location = location.ok_or(EtaError::VehicleUnavailable)?;
+        let r = &location.record;
+        let age = now_ms
+            .checked_sub(r.fix.recorded_at_ms)
+            .ok_or(EtaError::VehicleUnavailable)?;
+        if r.vehicle_id != request.vehicle_id
+            || r.disposition != Disposition::Published
+            || r.fix.validate().is_err()
+            || r.fix.accuracy_m > MAX_VEHICLE_ACCURACY_M
+            || !(0..=FRESH_MS).contains(&age)
+            || r.received_at_ms > now_ms
+            || r.received_at_ms <= 0
+        {
+            return Err(EtaError::VehicleUnavailable);
+        }
+        let evaluation = self.evaluation(generation, now_ms)?;
+        let a = road_request(r.fix.coordinate, request.pickup, request.avoid_tolls);
+        let b = road_request(request.pickup, request.destination, request.avoid_tolls);
+        let (a, b) = self
+            .router
+            .route_pair(a, b, LIMITS, evaluation.overlay.as_ref())?;
+        let pickup = leg(a, evaluation.overlay.as_ref(), now_ms)?;
+        let depart = arrival(
+            pickup.estimated_arrival_at_ms,
+            u64::from(request.pickup_wait_seconds),
+        )?;
+        let passenger = leg(b, evaluation.overlay.as_ref(), depart)?;
+        let total_elapsed_seconds = pickup
+            .driving_seconds
+            .checked_add(u64::from(request.pickup_wait_seconds))
+            .and_then(|n| n.checked_add(passenger.driving_seconds))
+            .ok_or(EtaError::Internal)?;
+        Ok(RideEta {
+            context: evaluation.context,
+            vehicle_id: request.vehicle_id,
+            vehicle_fix_recorded_at_ms: r.fix.recorded_at_ms,
+            vehicle_fix_age_ms: age,
+            vehicle_fix_accuracy_m: r.fix.accuracy_m,
+            pickup,
+            passenger,
+            pickup_wait_seconds: request.pickup_wait_seconds,
+            total_elapsed_seconds,
+        })
+    }
+}
+fn validate_coordinate(c: Coordinate) -> Result<(), EtaError> {
+    if c.validate().is_err() || !c.in_saudi_envelope() {
+        Err(EtaError::Invalid(
+            "coordinate outside valid Saudi operational envelope",
+        ))
+    } else {
+        Ok(())
+    }
+}
+fn road_request(origin: Coordinate, destination: Coordinate, avoid_tolls: bool) -> RouteRequest {
+    RouteRequest {
+        origin,
+        destination,
+        options: RouteOptions {
+            avoid_tolls,
+            snap_radius_m: 50.,
+            snap_slack_m: Some(3.),
+            ..RouteOptions::default()
+        },
+    }
+}
+fn seconds(value: f64) -> Result<u64, EtaError> {
+    if !value.is_finite() || !(0.0..=(i64::MAX / 1000) as f64).contains(&value) {
+        return Err(EtaError::Internal);
+    }
+    Ok(value.ceil() as u64)
+}
+fn arrival(depart: i64, seconds: u64) -> Result<i64, EtaError> {
+    let ms = i64::try_from(seconds)
+        .ok()
+        .and_then(|v| v.checked_mul(1000))
+        .ok_or(EtaError::Internal)?;
+    depart.checked_add(ms).ok_or(EtaError::Internal)
+}
+fn leg(route: Route, overlay: Option<&SpeedOverlay>, depart: i64) -> Result<LegEstimate, EtaError> {
+    let mut observed_segments = 0;
+    let mut observed_distance = 0.0;
+    for s in &route.segments {
+        if overlay.and_then(|o| o.speed(s.edge_id)).is_some() {
+            observed_segments += 1;
+            observed_distance += s.distance_m;
+        }
+    }
+    let total_segments = route.segments.len();
+    let ratio =
+        (route.distance_m > 0.0).then(|| (observed_distance / route.distance_m).clamp(0.0, 1.0));
+    let basis = if route.distance_m == 0.0 {
+        EstimateBasis::NoRoadTravel
+    } else if observed_segments == 0 {
+        EstimateBasis::StaticBaseline
+    } else if observed_segments == total_segments {
+        EstimateBasis::FleetProbes
+    } else {
+        EstimateBasis::Mixed
+    };
+    let driving_seconds = seconds(route.estimated_duration_s)?;
+    let baseline_driving_seconds = seconds(route.baseline_duration_s)?;
+    Ok(LegEstimate {
+        coverage: Coverage {
+            basis,
+            observed_distance_m: observed_distance,
+            observed_distance_ratio: ratio,
+            observed_segments,
+            total_segments,
+        },
+        estimated_departure_at_ms: depart,
+        estimated_arrival_at_ms: arrival(depart, driving_seconds)?,
+        slowdown_seconds: (route.estimated_duration_s - route.baseline_duration_s).max(0.0),
+        driving_seconds,
+        baseline_driving_seconds,
+        route,
+    })
+}
