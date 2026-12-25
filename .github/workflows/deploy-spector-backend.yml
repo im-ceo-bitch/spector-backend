@@ -1,4 +1,45 @@
-name: Deploy Spector Backend to Cloudflare
+# Replace .github/workflows/deploy-spector-backend.yml; keep Apply workflow unchanged.
+# Spector 1.0 / Block 20: sandbox only. No Containers, Docker, D1, cloud DB,
+# wrangler/cf deploy, Cloudflare account token, or GitHub DATABASE_URL secret.
+#
+# One-time setup (same non-admin macOS user that owns the dedicated runner):
+# 1. GitHub repo must be private. Settings > Actions > Runners > New self-hosted
+#    runner > macOS x64; follow the repository-scoped install instructions.
+#    Add custom label spector-macbook, install/start runner service for this user.
+#    Keep Mac awake, logged in, online, and plugged in.
+# 2. Install Xcode Command Line Tools, rustup, python3 and PostgreSQL 17 native
+#    server/client. Start PostgreSQL on loopback. Create a dedicated EMPTY
+#    database (e.g. spector_sandbox) owned by a local non-superuser sandbox
+#    role that can migrate it. Do not reuse a production/other project's DB.
+# 3. Create a private directory and config:
+#      mkdir -p "$HOME/Library/Application Support/Spector/Sandbox"
+#      chmod 700 "$HOME/Library/Application Support/Spector/Sandbox"
+#    Create runtime.json there (chmod 600) using THIS STRUCTURE, replacing
+#    placeholder values locally; never commit or paste real credentials:
+#      {"DATABASE_URL":"postgresql://LOCAL_ROLE:LOCAL_PASSWORD@127.0.0.1:5432/spector_sandbox",
+#       "SPECTOR_API_KEYS_JSON":"[{\"tenant_id\":\"YOUR_UUID\",\"token\":\"YOUR_RANDOM_32_PLUS_CHARACTER_TOKEN\",\"scope\":\"read_write\"}]"}
+#    Alternatively use "SPECTOR_API_KEYS_FILE":"/absolute/private/digests.json"
+#    INSTEAD of SPECTOR_API_KEYS_JSON. Add absolute graph/map/pairing settings
+#    from docs/MOBILE_INTEGRATION.md to the same JSON when ready for iOS.
+#    The JSON values are strings; SPECTOR_MOBILE_SESSIONS_JSON is JSON encoded
+#    as a string. Demo tokens must be random and synthetic-data-only.
+# 4. Register a named Cloudflare Tunnel once in your EXISTING account/zone.
+#    Install/run cloudflared separately as a persistent service on the Mac.
+#    Published application route: your chosen HTTPS name -> http://127.0.0.1:8081
+#    (ONLY when the mobile sandbox origin is configured). No route to 8080,
+#    50051, 5432, or 9090. Use appropriate Access/identity controls for demos.
+#    The workflow does NOT create a tunnel/domain or change Cloudflare billing.
+#    Optional GitHub repo variable SPECTOR_MOBILE_HTTPS_ORIGIN = https://YOUR_HOST
+#    verifies the configured tunnel. If health is behind Access, optional
+#    GitHub secrets SPECTOR_CF_ACCESS_CLIENT_ID and SPECTOR_CF_ACCESS_CLIENT_SECRET
+#    are ONLY used for that HTTPS probe. No token is forwarded on redirects.
+# 5. Settings > Secrets and variables > Actions > Variables:
+#    SPECTOR_MAC_DEPLOY_ENABLED = true (only after runner + local DB are ready).
+#    Until then the workflow runs CI only and never queues a Mac deployment.
+#    Run workflow manually on main once; subsequent successful ZIP Apply runs
+#    trigger this workflow automatically. No public PR or fork can deploy.
+
+name: Deploy Spector Backend to MacBook + Cloudflare Tunnel
 
 on:
   workflow_run:
@@ -6,251 +47,510 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: "Run CI without installing on the MacBook"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: spector-backend-cloudflare-deploy
+  group: spector-backend-hybrid-deploy
   cancel-in-progress: false
 
+env:
+  RUST_TOOLCHAIN: '1.100.1'
+  CARGO_TERM_COLOR: always
+
 jobs:
-  deploy:
+  verify:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: spector_ci
+          POSTGRES_PASSWORD: ci_disposable_only
+          POSTGRES_DB: spector_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U spector_ci -d spector_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://spector_ci:ci_disposable_only@127.0.0.1:5432/spector_ci
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
+      # Apply commits with GITHUB_TOKEN; workflow_run head_sha is the ZIP upload,
+      # not the applied source commit. Resolve applied main once and pin it.
       - name: Checkout applied main
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: main
           persist-credentials: false
 
-      - name: Verify backend source and applied ZIP
+      - name: Verify applied source and pin SHA
+        id: source
+        shell: bash
         run: |
           set -euo pipefail
           test -f Cargo.toml
           test -f Cargo.lock
-          test -f Dockerfile
           test -f crates/spector-server/src/main.rs
+          test -d crates/spector-storage/migrations
+          test -f docs/PRODUCTION_RELEASE.md
           shopt -s nullglob
           archives=(spector-backend-stage-*.zip spector-backend-update-*.zip)
           if (( ${#archives[@]} )); then
-            echo "::error::Unapplied Spector ZIP found. Run the Apply workflow first."
+            echo "::error::Unapplied Spector ZIP found. Run Apply first."
             exit 1
           fi
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Prepare Cloudflare Container gateway
+      - name: Install pinned Rust toolchain
+        shell: bash
         run: |
           set -euo pipefail
-          # The Spector server remains native Rust; this gateway only routes HTTP.
-          # Generated files live in the runner checkout and are never committed.
-          mkdir -p .spector-cloudflare
-          cat > .spector-cloudflare/gateway.mjs <<'JS'
-          import { DurableObject } from "cloudflare:workers";
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt --component clippy --no-self-update
 
-          export class SpectorContainer extends DurableObject {
-            starting;
+      - name: Format, lint and test source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +"$RUST_TOOLCHAIN" fmt --all -- --check
+          cargo +"$RUST_TOOLCHAIN" clippy --workspace --all-targets --locked -- -D warnings
+          cargo +"$RUST_TOOLCHAIN" test --workspace --locked
+          cargo +"$RUST_TOOLCHAIN" test --workspace --locked -- --ignored
 
-            async ensureReady() {
-              const container = this.ctx.container;
-              if (!container.running) {
-                if (!this.env.DATABASE_URL || !this.env.SPECTOR_API_KEYS_JSON) {
-                  throw new Error("Spector runtime secrets are missing");
-                }
-                container.start({
-                  image: container.images.base,
-                  instance: "basic",
-                  enableInternet: true,
-                  env: {
-                    DATABASE_URL: this.env.DATABASE_URL,
-                    SPECTOR_API_KEYS_JSON: this.env.SPECTOR_API_KEYS_JSON,
-                    SPECTOR_HTTP_ADDR: "0.0.0.0:8080",
-                    SPECTOR_GRPC_ADDR: "127.0.0.1:50051",
-                    SPECTOR_ALLOW_INSECURE_BIND: "true",
-                    SPECTOR_AUTO_MIGRATE: "true",
-                  },
-                });
-              }
-              await container.setInactivityTimeout(300_000);
-              const port = container.getTcpPort(8080);
-              for (let attempt = 0; attempt < 100; attempt++) {
-                try {
-                  const response = await port.fetch("http://container/health/ready", {
-                    signal: AbortSignal.timeout(1000),
-                  });
-                  const ready = response.ok;
-                  await response.body?.cancel();
-                  if (ready) return;
-                } catch {
-                  // A container may need several attempts to start.
-                }
-                await scheduler.wait(500);
-              }
-              throw new Error("Spector container readiness timeout");
-            }
+      - name: Build CLI tools and run sandbox integration smoke tests
+        shell: bash
+        env:
+          RUSTUP_TOOLCHAIN: '1.100.1'
+        run: |
+          set -euo pipefail
+          cargo +"$RUST_TOOLCHAIN" build --locked -p spector-server -p spector-map-data -p spector-road-graph -p spector-routing -p spector-route-matrix -p spector-geocoding -p spector-maps-delivery -p spector-simulation
+          for script in smoke fleet-smoke trip-smoke maps-delivery-smoke traffic-smoke dispatch-smoke pricing-smoke demand-smoke mobility-smoke enterprise-smoke simulation-smoke mobile-smoke reliability-smoke; do
+            bash "scripts/$script.sh"
+          done
+          python3 scripts/release-tooling-test.py
 
-            async fetch(request) {
-              try {
-                this.starting ??= this.ensureReady().finally(() => {
-                  this.starting = undefined;
-                });
-                await this.starting;
-                const url = new URL(request.url);
-                url.protocol = "http:";
-                url.host = "container";
-                const forwarded = new Request(url, request);
-                forwarded.headers.delete("host");
-                return await this.ctx.container.getTcpPort(8080).fetch(forwarded);
-              } catch {
-                return new Response("Spector backend unavailable", { status: 503 });
-              }
-            }
-          }
-
-          export default {
-            fetch(request, _env, ctx) {
-              return ctx.exports.SpectorContainer.getByName("core").fetch(request);
-            },
-          };
-          JS
-          cat > cloudflare.config.ts <<'TS'
-          import { bindings, defineConfig, defineContainer, exports } from "cf/config";
-          import * as entrypoint from "./.spector-cloudflare/gateway.mjs" with { type: "cf-worker" };
-
-          const backend = defineContainer({
-            name: "spector-backend",
-            schedulingPolicy: "durable-object",
-            images: { base: { dockerfile: "./Dockerfile" } },
-          });
-
-          export default defineConfig({
-            worker: {
-              name: "spector-backend",
-              entrypoint,
-              compatibilityDate: "2026-12-22",
-              workersDev: true,
-              previewUrls: false,
-              observability: { enabled: true },
-              env: {
-                DATABASE_URL: bindings.secret(),
-                SPECTOR_API_KEYS_JSON: bindings.secret(),
-              },
-              exports: {
-                SpectorContainer: exports.durableObject({
-                  storage: "sqlite",
-                  container: backend,
-                }),
-              },
-            },
-            containers: [backend],
-          });
-          TS
-          cat > vite.config.ts <<'TS'
-          import { cloudflare } from "@cloudflare/vite-plugin";
-          import { defineConfig } from "vite";
-          export default defineConfig({ plugins: [cloudflare()] });
-          TS
-          if [ ! -f package.json ]; then
-            printf '%s\n' '{"name":"spector-cloudflare-deploy","private":true,"type":"module"}' > package.json
+      - name: CI and deployment status
+        shell: bash
+        env:
+          ENABLED: ${{ vars.SPECTOR_MAC_DEPLOY_ENABLED }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          echo "### Spector source verified: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$ENABLED" != "true" || "$PRIVATE_REPO" != "true" || "$VERIFY_ONLY" == "true" ]]; then
+            echo "CI only: Mac deployment is disabled, verify-only, or repository is not private." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Next: deploy the verified commit to the dedicated Intel MacBook runner." >> "$GITHUB_STEP_SUMMARY"
           fi
-          # Exclude deployment-only files, dependencies and all credential files
-          # from the Docker build context.
-          cat >> .dockerignore <<'EOF'
 
-          node_modules
-          .cloudflare
-          .spector-cloudflare
-          .dev.vars*
-          .env*
-          .github
-          dist
-          EOF
-          npm install --no-audit --no-fund --save-dev --save-exact cf vite@8 @cloudflare/vite-plugin@2
+  deploy:
+    name: Native Sandbox on Intel MacBook
+    needs: verify
+    if: >-
+      needs.verify.result == 'success' &&
+      github.event.repository.private == true &&
+      vars.SPECTOR_MAC_DEPLOY_ENABLED == 'true' &&
+      (github.event_name != 'workflow_dispatch' || inputs.verify_only != true)
+    runs-on: [self-hosted, macOS, X64, spector-macbook]
+    timeout-minutes: 120
+    env:
+      VERIFIED_SHA: ${{ needs.verify.outputs.source_sha }}
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '8'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+    steps:
+      - name: Checkout exact verified source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.verify.outputs.source_sha }}
+          persist-credentials: false
+          clean: true
 
-      - name: Deploy directly to Cloudflare
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SPECTOR_API_KEYS_JSON: ${{ secrets.SPECTOR_API_KEYS_JSON }}
+      - name: Check native installation requirements
+        shell: bash
         run: |
           set -euo pipefail
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DATABASE_URL SPECTOR_API_KEYS_JSON; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing GitHub secret: $name"
-              exit 1
-            fi
+          [[ "$(uname -s)" == Darwin && "$(uname -m)" == x86_64 && "$(id -u)" != 0 ]]
+          [[ "$(git rev-parse HEAD)" == "$VERIFIED_SHA" ]]
+          for directory in "$HOME/.cargo/bin" /usr/local/bin /usr/local/opt/postgresql@17/bin /opt/homebrew/bin /opt/homebrew/opt/postgresql@17/bin; do
+            [[ ! -d "$directory" ]] || echo "$directory" >> "$GITHUB_PATH"
+            export PATH="$directory:$PATH"
           done
-          # Keep runtime credentials outside the Docker context and logs.
-          export SECRET_FILE="$(mktemp "$RUNNER_TEMP/spector-secrets.XXXXXX.json")"
-          trap 'rm -f "$SECRET_FILE"' EXIT
+          for tool in rustup python3 psql pg_dump pg_restore; do
+            command -v "$tool" >/dev/null || { echo "::error::Install $tool on the MacBook first."; exit 1; }
+          done
+          xcode-select -p >/dev/null
+          launchctl print "gui/$(id -u)" >/dev/null || { echo "::error::Log in to the runner's macOS user."; exit 1; }
+          config="$HOME/Library/Application Support/Spector/Sandbox/runtime.json"
+          [[ -f "$config" && ! -L "$config" ]] || { echo "::error::Create the private local runtime.json described at the top of this YAML."; exit 1; }
+          [[ "$(df -Pk "$HOME" | awk 'END {print $4}')" -ge 10485760 ]] || { echo "::error::At least 10 GiB free disk required before native build."; exit 1; }
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+
+      - name: Build native release (no Docker)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$HOME/Library/Caches/Spector/rust-target"
+          mkdir -p "$CARGO_TARGET_DIR"
+          cargo +"$RUST_TOOLCHAIN" build --locked --release -p spector-server -p spector-map-data -p spector-road-graph -p spector-routing -p spector-route-matrix -p spector-geocoding -p spector-maps-delivery -p spector-simulation
+          for bin in spector-backend spector-map-data spector-road-graph spector-routing spector-route-matrix spector-geocoding spector-maps-delivery spector-simulation; do
+            test -x "$CARGO_TARGET_DIR/release/$bin"
+          done
+          printf 'SPECTOR_BUILD_DIR=%s\n' "$CARGO_TARGET_DIR/release" >> "$GITHUB_ENV"
+
+      - name: Refuse stale deployment
+        shell: bash
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
-          import json
-          import os
-          from urllib.parse import urlsplit, parse_qs
-          from uuid import UUID
-          import re
-
-          database = os.environ["DATABASE_URL"]
-          try:
-              uri = urlsplit(database)
-              assert uri.scheme in ("postgres", "postgresql") and uri.hostname
-              assert parse_qs(uri.query).get("sslmode", [""])[0] in ("require", "verify-ca", "verify-full")
-          except Exception:
-              raise SystemExit("DATABASE_URL must be a reachable PostgreSQL URL with sslmode=require or stronger") from None
-
-          try:
-              credentials = json.loads(os.environ["SPECTOR_API_KEYS_JSON"])
-              assert isinstance(credentials, list) and 1 <= len(credentials) <= 256
-              seen = set()
-              for item in credentials:
-                  assert set(item) == {"tenant_id", "token", "scope"}
-                  assert UUID(item["tenant_id"]).int != 0
-                  assert item["scope"] in ("read_only", "read_write")
-                  token = item["token"]
-                  assert re.fullmatch(r"[A-Za-z0-9_-]{32,128}", token) and token not in seen
-                  seen.add(token)
-          except Exception:
-              raise SystemExit("Invalid SPECTOR_API_KEYS_JSON; use the credential schema in Spector README") from None
-
-          with open(os.environ["SECRET_FILE"], "w") as out:
-              json.dump({"DATABASE_URL": database,
-                         "SPECTOR_API_KEYS_JSON": os.environ["SPECTOR_API_KEYS_JSON"]}, out)
+          import json, os, urllib.request
+          url = os.environ["GITHUB_API_URL"] + "/repos/" + os.environ["GITHUB_REPOSITORY"] + "/git/ref/heads/main"
+          req = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["GH_READ_TOKEN"], "Accept": "application/vnd.github+json"})
+          with urllib.request.urlopen(req, timeout=20) as response:
+              actual = json.load(response)["object"]["sha"]
+          if actual != os.environ["VERIFIED_SHA"]:
+              raise SystemExit("main advanced during CI/build; run the latest workflow instead of deploying stale code")
           PY
-          chmod 600 "$SECRET_FILE"
-          docker info >/dev/null
-          npx --no-install cf deploy --secrets-file "$SECRET_FILE" --message "Spector $(git rev-parse --short HEAD)"
 
-      - name: Verify deployed HTTP readiness
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Back up, migrate and activate persistent LaunchAgent
+        shell: bash
         run: |
           set -euo pipefail
-          SUBDOMAIN="$(curl -fsS --max-time 30 \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
-            | jq -er '.result.subdomain | select(type == "string" and length > 0)')"
-          [[ "$SUBDOMAIN" =~ ^[a-zA-Z0-9-]+$ ]]
-          URL="https://spector-backend.$SUBDOMAIN.workers.dev"
-          for attempt in {1..24}; do
-            if curl -fsS --max-time 90 "$URL/health/ready" >/dev/null; then
-              echo "Spector Backend ready: $URL"
-              echo "Spector Backend: $URL" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep 15
-          done
-          echo "::error::Cloudflare deployment returned but Spector readiness failed."
-          exit 1
+          umask 077
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, re, shutil, socket, stat
+          import subprocess, sys, time, urllib.request, urllib.parse
+
+          home = pathlib.Path.home()
+          root = home / "Library/Application Support/Spector/Sandbox"
+          config = root / "runtime.json"
+          uid = os.getuid()
+          label = "com.spector.backend.sandbox"
+          domain = f"gui/{uid}"
+          service = f"{domain}/{label}"
+          plist = home / "Library/LaunchAgents" / f"{label}.plist"
+          sha = os.environ["VERIFIED_SHA"]
+          if not re.fullmatch(r"[0-9a-f]{40}", sha):
+              raise SystemExit("Invalid verified Git SHA")
+
+          def private(path, directory=False):
+              st = path.lstat()
+              if st.st_uid != uid or st.st_mode & 0o077 or not (stat.S_ISDIR(st.st_mode) if directory else stat.S_ISREG(st.st_mode)):
+                  raise SystemExit("Spector local config/path must belong to the runner user and be private (directory 0700, file 0600)")
+          private(root, True)
+
+          # Same validation and fixed sandbox settings are used on every restart.
+          launch_code = r'''import json, os, pathlib, re, stat, sys
+          from urllib.parse import urlsplit, parse_qs, unquote
+
+          def load_config(config):
+              root = config.parent
+              for path, directory in ((root, True), (config, False)):
+                  s = path.lstat()
+                  if s.st_uid != os.getuid() or s.st_mode & 0o077 or not (stat.S_ISDIR(s.st_mode) if directory else stat.S_ISREG(s.st_mode)):
+                      raise SystemExit("Private runtime configuration is required")
+              if config.stat().st_size > 2 * 1024 * 1024:
+                  raise SystemExit("Config too large")
+              settings = json.loads(config.read_text(encoding="utf-8"))
+              permitted = {
+                  "DATABASE_URL", "SPECTOR_API_KEYS_JSON", "SPECTOR_API_KEYS_FILE",
+                  "SPECTOR_TRAFFIC_GRAPH_PATH", "SPECTOR_EXPECTED_GRAPH_SHA256",
+                  "SPECTOR_MOBILE_SESSIONS_JSON", "SPECTOR_MOBILE_GAZETTEER_PATH",
+                  "SPECTOR_MOBILE_MAP_ARCHIVE_PATH", "SPECTOR_MOBILE_MAP_SHA256",
+                  "SPECTOR_MOBILE_MAP_BASE_URL", "SPECTOR_MOBILE_MAP_GLYPHS_URL",
+                  "SPECTOR_MOBILE_SIMULATION_SCENARIO_PATH",
+              }
+              if not isinstance(settings, dict) or set(settings) - permitted or any(not isinstance(v, str) or not v for v in settings.values()):
+                  raise SystemExit("Invalid or unsupported runtime.json settings; see YAML and MOBILE_INTEGRATION.md")
+              try:
+                  uri = urlsplit(settings["DATABASE_URL"])
+                  db = unquote(uri.path.lstrip("/"))
+                  query = parse_qs(uri.query, keep_blank_values=True, strict_parsing=True)
+                  if (uri.scheme not in ("postgres", "postgresql") or uri.hostname not in ("127.0.0.1", "::1")
+                      or not uri.username or uri.fragment or not re.fullmatch(r"spector_[A-Za-z0-9_]+", db)
+                      or set(query) - {"sslmode"} or ("sslmode" in query and (len(query["sslmode"]) != 1 or query["sslmode"][0] not in ("disable", "prefer", "require")))):
+                      raise ValueError()
+                  port = uri.port or 5432
+              except (KeyError, ValueError):
+                  raise SystemExit("Use a dedicated local PostgreSQL DSN with database name spector_*, literal loopback host and no host/db overrides") from None
+              if ("SPECTOR_API_KEYS_JSON" in settings) == ("SPECTOR_API_KEYS_FILE" in settings):
+                  raise SystemExit("Set exactly one operator credential source")
+              for key in ("SPECTOR_API_KEYS_FILE", "SPECTOR_TRAFFIC_GRAPH_PATH", "SPECTOR_MOBILE_GAZETTEER_PATH", "SPECTOR_MOBILE_MAP_ARCHIVE_PATH", "SPECTOR_MOBILE_SIMULATION_SCENARIO_PATH"):
+                  if key in settings:
+                      p = pathlib.Path(settings[key])
+                      if not p.is_absolute() or not p.is_file() or p.is_symlink():
+                          raise SystemExit("Configured artifact/credential path must be an absolute regular file: " + key)
+              if "SPECTOR_MOBILE_SESSIONS_JSON" in settings and "SPECTOR_TRAFFIC_GRAPH_PATH" not in settings:
+                  raise SystemExit("Mobile sandbox needs a pinned traffic graph")
+              return settings, uri, db, port
+
+          def service_env(settings):
+              env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "TMPDIR", "LANG") if k in os.environ}
+              env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin"
+              env.update(settings)
+              env.update({
+                  "SPECTOR_RUNTIME_MODE":"sandbox", "SPECTOR_AUTO_MIGRATE":"false",
+                  "SPECTOR_HTTP_ADDR":"127.0.0.1:8080", "SPECTOR_GRPC_ADDR":"127.0.0.1:50051",
+                  "SPECTOR_MOBILE_HTTP_ADDR":"127.0.0.1:8081",
+                  "SPECTOR_OBSERVABILITY_HTTP_ADDR":"127.0.0.1:9090",
+                  "SPECTOR_ALLOW_INSECURE_BIND":"false", "SPECTOR_DB_MAX_CONNECTIONS":"8",
+                  "SPECTOR_CONCURRENCY_LIMIT":"32", "SPECTOR_CPU_WORKERS":"2",
+              })
+              return env
+
+          if __name__ == "__main__":
+              os.umask(0o077)
+              root = pathlib.Path.home() / "Library/Application Support/Spector/Sandbox"
+              settings, _, _, _ = load_config(root / "runtime.json")
+              binary = pathlib.Path(__file__).resolve().parent / "spector-backend"
+              if sys.argv[1:] not in ([], ["--migrate-only"]):
+                  raise SystemExit("unsupported service command")
+              os.execve(str(binary), [str(binary)] + sys.argv[1:], service_env(settings))
+          '''
+          # Validate before stopping a running service. No source/eval of the user's config.
+          namespace = {"__name__": "spector_validation"}
+          exec(compile(launch_code, "local-launcher", "exec"), namespace)
+          settings, uri, db, port = namespace["load_config"](config)
+          mobile = "SPECTOR_MOBILE_SESSIONS_JSON" in settings
+          # Stay within the private sandbox root, even when checkout/runner is cleaned.
+          releases = root / "releases"
+          backups = root / "backups"
+          for directory in (releases, backups):
+              directory.mkdir(mode=0o700, exist_ok=True)
+              private(directory, True)
+          release = releases / f"{sha}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+          release.mkdir(mode=0o700, exist_ok=False)
+          for name in ("spector-backend", "spector-map-data", "spector-road-graph", "spector-routing", "spector-route-matrix", "spector-geocoding", "spector-maps-delivery", "spector-simulation"):
+              shutil.copy2(pathlib.Path(os.environ["SPECTOR_BUILD_DIR"]) / name, release / name)
+              (release / name).chmod(0o700)
+          launcher = release / "launch.py"
+          launcher.write_text(launch_code + "\n", encoding="utf-8")
+          launcher.chmod(0o600)
+          logs = release / "logs"
+          logs.mkdir(mode=0o700)
+          for name in ("stdout.log", "stderr.log", "migration.log", "backup.log"):
+              (logs / name).touch(mode=0o600, exist_ok=False)
+          migrations = sorted(pathlib.Path("crates/spector-storage/migrations").glob("*.sql"))
+          if not migrations:
+              raise SystemExit("No migrations found")
+          fingerprint = hashlib.sha256()
+          for item in migrations:
+              fingerprint.update(item.name.encode() + b"\0" + hashlib.sha256(item.read_bytes()).digest())
+          migrations_sha = fingerprint.hexdigest()
+          (release / "manifest.json").write_text(json.dumps({"git_sha": sha, "migrations_sha256": migrations_sha, "mobile": mobile, "binary_sha256": hashlib.sha256((release/"spector-backend").read_bytes()).hexdigest()}) + "\n")
+
+          # libpq command-line clients get private connection settings in *their*
+          # environment only, never URL/password args, output or GitHub secrets.
+          pg_env = {k: os.environ[k] for k in ("HOME","PATH","TMPDIR","LANG") if k in os.environ}
+          pg_env.update({"PGHOST": uri.hostname, "PGPORT": str(port), "PGUSER": urllib.parse.unquote(uri.username),
+                         "PGDATABASE": db, "PGCONNECT_TIMEOUT": "5", "PGSSLMODE": urllib.parse.parse_qs(uri.query).get("sslmode", ["prefer"])[0]})
+          if uri.password is not None:
+              pg_env["PGPASSWORD"] = urllib.parse.unquote(uri.password)
+          def psql(query):
+              result = subprocess.run(["psql","-X","-w","-At","-v","ON_ERROR_STOP=1","-c",query],
+                                      env=pg_env, capture_output=True, text=True, timeout=20)
+              if result.returncode:
+                  raise RuntimeError("Local PostgreSQL preflight failed; check local service, database, credentials and client tools")
+              return result.stdout.strip()
+          if psql("SELECT current_database()") != db:
+              raise SystemExit("Wrong local PostgreSQL database")
+          if psql("SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname=current_user") != "f":
+              raise SystemExit("Use a dedicated non-superuser sandbox PostgreSQL role")
+          if psql("SELECT to_regclass('public.spector_runtime_identity') IS NOT NULL") == "t":
+              marker = psql("SELECT mode FROM public.spector_runtime_identity WHERE singleton=true")
+              if marker not in ("", "sandbox"):
+                  raise SystemExit("Refusing a non-Sandbox database")
+          # No unrelated app tables in the dedicated schema.
+          if psql("SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_tables WHERE schemaname='public' AND left(tablename,8)<>'spector_' AND tablename<>'_sqlx_migrations')") != "f":
+              raise SystemExit("Refusing a database containing unrelated public tables")
+
+          plist.parent.mkdir(parents=True, exist_ok=True)
+          old = None
+          old_release = None
+          old_migrations = None
+          if plist.exists() or plist.is_symlink():
+              private(plist)
+              old = plist.read_bytes()
+              old_info = plistlib.loads(old)
+              args = old_info.get("ProgramArguments", [])
+              if old_info.get("Label") != label or len(args) != 2:
+                  raise SystemExit("Existing LaunchAgent is not managed by this workflow; inspect it manually")
+              old_release = pathlib.Path(args[1]).parent.resolve()
+              if old_release.parent != releases.resolve() or pathlib.Path(args[1]).name != "launch.py":
+                  raise SystemExit("Existing LaunchAgent points outside Spector releases")
+              old_migrations = json.loads((old_release / "manifest.json").read_text())["migrations_sha256"]
+
+          def loaded():
+              return subprocess.run(["launchctl", "print", service], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+          was_loaded = loaded()
+          if was_loaded and old is None:
+              raise SystemExit("A non-managed Spector service is already loaded; stop it manually")
+          def bootout():
+              if loaded():
+                  subprocess.run(["launchctl", "bootout", service], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          def install_plist(data):
+              tmp = plist.with_name(plist.name + f".{os.environ['GITHUB_RUN_ID']}.tmp")
+              with tmp.open("xb") as out:
+                  out.write(data)
+              tmp.chmod(0o600)
+              os.replace(tmp, plist)
+          def bootstrap():
+              subprocess.run(["launchctl", "bootstrap", domain, str(plist)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          def ports_free():
+              for port in (8080, 8081, 50051, 9090):
+                  with socket.socket() as conn:
+                      conn.settimeout(0.3)
+                      if conn.connect_ex(("127.0.0.1", port)) == 0:
+                          return False
+              return True
+          def ready(mobile_enabled):
+              opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+              for _ in range(60):
+                  try:
+                      for p in ([8080,8081] if mobile_enabled else [8080]):
+                          with opener.open(f"http://127.0.0.1:{p}/health/ready", timeout=2) as response:
+                              if response.status != 200 or json.loads(response.read(4096)).get("ready") is not True:
+                                  raise RuntimeError("not ready")
+                      return True
+                  except Exception:
+                      time.sleep(1)
+              return False
+          # Keep the previous service up until the build, config and DB preflight succeeded.
+          # A schema-changing migration cannot be blindly rolled back with an older binary.
+          mutation_started = False
+          stopped = False
+          installed = False
+          try:
+              bootout()
+              stopped = True
+              for _ in range(60):
+                  if ports_free():
+                      break
+                  time.sleep(1)
+              else:
+                  raise RuntimeError("Local service ports are still in use; no unrelated process was killed")
+              # Snapshot with service stopped; archive verification. No automatic restore/drop.
+              backup = backups / (release.name + ".dump")
+              with (logs / "backup.log").open("ab") as log:
+                  subprocess.run(["pg_dump", "-w", "--format=custom", "--no-privileges", "--file", str(backup)],
+                                 env=pg_env, stdout=log, stderr=log, check=True, timeout=900)
+                  backup.chmod(0o600)
+                  subprocess.run(["pg_restore","--list",str(backup)], stdout=subprocess.DEVNULL, stderr=log, check=True, timeout=60)
+              mutation_started = True
+              with (logs / "migration.log").open("ab") as log:
+                  subprocess.run([sys.executable, str(launcher), "--migrate-only"], stdout=log, stderr=log, check=True, timeout=300, cwd=release)
+              info = {"Label": label, "ProgramArguments": [sys.executable, str(launcher)], "WorkingDirectory": str(release),
+                      "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 10,
+                      "StandardOutPath": str(logs/"stdout.log"), "StandardErrorPath": str(logs/"stderr.log"),
+                      "Umask": 63}
+              install_plist(plistlib.dumps(info, fmt=plistlib.FMT_XML))
+              installed = True
+              bootstrap()
+              if not ready(mobile):
+                  raise RuntimeError("New Rust service did not reach readiness; inspect private local logs")
+          except BaseException:
+              # NEVER restore a DB automatically. Revert binary only where schema history is unchanged
+              # or where no migration was attempted. Leave backups and old binaries intact.
+              if stopped:
+                  try:
+                      if installed:
+                          bootout()
+                      if old is not None and (not mutation_started or old_migrations == migrations_sha):
+                          install_plist(old)
+                          if was_loaded:
+                              bootstrap()
+                              old_mobile = json.loads((old_release/"manifest.json").read_text()).get("mobile",False)
+                              print("Previous release restored and ready." if ready(old_mobile) else "::warning::Previous release restored but not ready; inspect local logs.")
+                      elif mutation_started:
+                          if plist.exists():
+                              # Prevent automatic restart of binary against uncertain schema.
+                              shutil.copy2(plist, release / "disabled-agent.plist")
+                              plist.unlink()
+                          print("::warning::Schema may have changed. Service left stopped; backup retained. Review DB and binary compatibility locally.")
+                      elif installed and plist.exists():
+                          plist.unlink()
+                  except Exception:
+                      print("::warning::Automatic service recovery failed. Inspect launchctl and private Spector logs on MacBook.")
+              raise
+          print(f"Native Sandbox ready: {sha[:12]}; passenger origin: {'enabled' if mobile else 'not configured'}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write(f"### MacBook deployment successful\n- Source: `{sha}`\n- Native Rust release, local PostgreSQL, LaunchAgent\n- Passenger listener: {'ready on 8081' if mobile else 'not configured; local operator API only'}\n- Local backup retained before migration\n")
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              out.write(f"SPECTOR_MOBILE_READY={'true' if mobile else 'false'}\n")
+          PY
+
+      - name: Verify optional existing Cloudflare Tunnel
+        shell: bash
+        env:
+          MOBILE_ORIGIN: ${{ vars.SPECTOR_MOBILE_HTTPS_ORIGIN }}
+          CF_CLIENT_ID: ${{ secrets.SPECTOR_CF_ACCESS_CLIENT_ID }}
+          CF_CLIENT_SECRET: ${{ secrets.SPECTOR_CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.parse
+          url = os.environ.get("MOBILE_ORIGIN", "")
+          def summary(msg):
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+                  out.write(msg + "\n")
+          if not url:
+              summary("Cloudflare: external hostname not configured; verified local MacBook only. Set up the 8081 Tunnel separately.")
+              print("::notice::Local deployment ready. Cloudflare HTTPS has not been verified.")
+              raise SystemExit(0)
+          if os.environ.get("SPECTOR_MOBILE_READY") != "true":
+              raise SystemExit("Cloudflare origin provided but isolated mobile listener is not configured")
+          u = urllib.parse.urlsplit(url)
+          if (u.scheme != "https" or not u.hostname or u.username or u.password or u.query or u.fragment or u.path not in ("", "/") or u.port not in (None, 443)):
+              raise SystemExit("SPECTOR_MOBILE_HTTPS_ORIGIN must be an HTTPS origin, not a path or credential URL")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          headers = {"Accept":"application/json","Cache-Control":"no-cache"}
+          cid, secret = os.environ.get("CF_CLIENT_ID",""), os.environ.get("CF_CLIENT_SECRET","")
+          if bool(cid) != bool(secret):
+              raise SystemExit("Configure both Cloudflare Access probe secrets or neither")
+          if cid:
+              headers.update({"CF-Access-Client-Id":cid,"CF-Access-Client-Secret":secret})
+          opener = urllib.request.build_opener(NoRedirect(), urllib.request.ProxyHandler({}))
+          # GET only an uncached health endpoint; never send Spector operator/mobile tokens.
+          for _ in range(15):
+              try:
+                  request = urllib.request.Request(url.rstrip("/") + "/health/ready", headers=headers)
+                  with opener.open(request, timeout=10) as response:
+                      if (response.status == 200 and json.loads(response.read(4096)).get("ready") is True
+                          and response.headers.get("CF-Ray")
+                          and response.headers.get("CF-Cache-Status","").upper() not in ("HIT","STALE","UPDATING")):
+                          summary("Cloudflare: HTTPS passenger readiness verified through existing Tunnel.")
+                          print("Cloudflare Tunnel passenger readiness verified.")
+                          break
+              except Exception:
+                  pass
+              time.sleep(5)
+          else:
+              summary("Cloudflare: HTTPS readiness failed. Local MacBook deployment remains active.")
+              raise SystemExit("Cloudflare Tunnel / DNS / Access / 8081 routing check failed; local MacBook release was not rolled back")
+          PY
