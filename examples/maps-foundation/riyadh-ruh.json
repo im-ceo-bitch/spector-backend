@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "region": "sa-riyadh-ruh",
+  "description": "Riyadh metropolitan pilot and RUH airport; engineering bounding box, not an administrative boundary or coverage guarantee",
+  "bbox": [46.45, 24.45, 47.05, 25.05],
+  "osm": {
+    "dataset": "osm-riyadh",
+    "upstream_release": "geofabrik-gcc-261224",
+    "timestamp": "2026-12-24T21:21:14Z",
+    "source_url": "https://download.geofabrik.de/asia/gcc-states/gcc-states-261224.osm.pbf",
+    "sha256": "4b826b1125f85268558a9c3be5adf24f621020177406bd6bc94f33546f8ac0eb",
+    "bytes": 258987906
+  }
+}

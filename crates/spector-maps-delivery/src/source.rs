@@ -15,8 +15,8 @@ use spector_road_graph::{model::Coordinate, RoadGraph};
 use std::collections::{HashMap, HashSet};
 use tile_grid::Tms;
 
-const MAX_FEATURES: usize = 150_000;
-const MAX_VERTICES: usize = 4_000_000;
+const MAX_FEATURES: usize = 350_000;
+const MAX_VERTICES: usize = 8_000_000;
 const MAX_REFS: usize = 6_000_000;
 const MAX_TEXT: usize = 128 * 1024 * 1024;
 type Tags = Map<String, Value>;
@@ -29,6 +29,8 @@ pub(crate) struct Feature {
     pub osm_id: String,
     pub names: [Option<String>; 3],
     pub taxi_graph_member: Option<bool>,
+    pub height_m: Option<f64>,
+    pub source_attribution: Option<String>,
     pub geometry: Geometry<f64>,
     pub envelope: Rect<f64>,
 }
@@ -119,6 +121,8 @@ struct Draft {
     osm_id: String,
     names: [Option<String>; 3],
     taxi_graph_member: Option<bool>,
+    height_m: Option<f64>,
+    source_attribution: Option<String>,
 }
 impl Draft {
     fn new(kind: &'static str, class: String, min_zoom: u8, id: String, tags: &Tags) -> Self {
@@ -127,8 +131,26 @@ impl Draft {
             class,
             min_zoom,
             osm_id: id,
-            names: names(tags),
+            names: if kind == "buildings" {
+                [None, None, None]
+            } else {
+                names(tags)
+            },
             taxi_graph_member: None,
+            height_m: if kind == "buildings" {
+                tag(tags, "height")
+                    .and_then(|v| {
+                        v.trim()
+                            .strip_suffix(" m")
+                            .unwrap_or(v.trim())
+                            .parse::<f64>()
+                            .ok()
+                    })
+                    .filter(|v| v.is_finite() && *v > 0. && *v <= 1000.)
+            } else {
+                None
+            },
+            source_attribution: None,
         }
     }
 }
@@ -189,6 +211,8 @@ impl Collector<'_> {
             osm_id: d.osm_id,
             names: d.names,
             taxi_graph_member: d.taxi_graph_member,
+            height_m: d.height_m,
+            source_attribution: d.source_attribution,
             geometry,
             envelope,
         });
@@ -200,6 +224,7 @@ pub(crate) fn collect(
     graph: &RoadGraph,
     gazetteer: &Artifact,
     grid: &Tms,
+    fusion: Option<&crate::fusion::Selection>,
 ) -> Result<(Vec<Feature>, [f64; 4], Stats)> {
     let source = &graph.artifact().source;
     ensure!(
@@ -281,6 +306,28 @@ pub(crate) fn collect(
                             Draft::new("roads", class.into(), z, object.clone(), &r.properties);
                         d.taxi_graph_member = Some(graph_ways.contains(&id));
                         lines.push((id, d));
+                    }
+                    if let Some(c) = tag(&r.properties, "railway")
+                        .filter(|c| matches!(*c, "rail" | "light_rail" | "subway" | "tram"))
+                    {
+                        lines.push((
+                            id,
+                            Draft::new("railways", c.into(), 12, object.clone(), &r.properties),
+                        ));
+                    }
+                    if let Some(c) =
+                        tag(&r.properties, "aeroway").filter(|c| matches!(*c, "runway" | "taxiway"))
+                    {
+                        lines.push((
+                            id,
+                            Draft::new(
+                                "aviation",
+                                c.into(),
+                                if c == "runway" { 10 } else { 14 },
+                                object.clone(),
+                                &r.properties,
+                            ),
+                        ));
                     }
                     if let Some(c) = tag(&r.properties, "waterway")
                         .filter(|c| matches!(*c, "river" | "stream" | "canal" | "drain"))
@@ -405,15 +452,41 @@ pub(crate) fn collect(
                 osm_id: p.id.clone(),
                 names,
                 taxi_graph_member: None,
+                height_m: None,
+                source_attribution: None,
             },
             Geometry::Point(p.coordinate.point()),
         )?;
+    }
+    if let Some(fusion) = fusion {
+        snapshot.for_each_dataset(&fusion.provenance.dataset, |r| {
+            if let Some((class, names, position, attribution)) = fusion.feature(&r)? {
+                collector.push(
+                    Draft {
+                        layer: "overture_places",
+                        class,
+                        min_zoom: 14,
+                        osm_id: r.id.clone(),
+                        names,
+                        taxi_graph_member: None,
+                        height_m: None,
+                        source_attribution: Some(attribution),
+                    },
+                    Geometry::Point(position.point()),
+                )?;
+                stats.overture_features += 1;
+            }
+            Ok(())
+        })?;
     }
     collector
         .features
         .sort_by(|a, b| (a.layer, &a.osm_id).cmp(&(b.layer, &b.osm_id)));
     let b = collector.bounds.context("no supported visual features")?;
     stats.source_features = collector.features.len();
+    for f in &collector.features {
+        *stats.source_layers.entry(f.layer.into()).or_default() += 1;
+    }
     Ok((
         collector.features,
         [b.min().x, b.min().y, b.max().x, b.max().y],

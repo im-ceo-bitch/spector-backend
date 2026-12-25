@@ -10,7 +10,7 @@ use axum::{
     Json, Router,
 };
 use pmtiles::TileCoord;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tower_http::cors::{Any, CorsLayer};
@@ -23,6 +23,7 @@ struct App {
     pack: Arc<Pack>,
     base: String,
     glyphs: Option<String>,
+    assets: Option<crate::assets::Assets>,
     permits: Arc<Semaphore>,
 }
 fn validate_url(raw: &str) -> Result<Url> {
@@ -63,6 +64,19 @@ pub fn content_router(
     glyphs: Option<String>,
     concurrency: usize,
 ) -> Result<Router> {
+    content_router_with_assets(pack, base, glyphs, concurrency, None)
+}
+pub fn content_router_with_assets(
+    pack: Pack,
+    base: &str,
+    glyphs: Option<String>,
+    concurrency: usize,
+    assets: Option<crate::assets::Assets>,
+) -> Result<Router> {
+    ensure!(
+        !(glyphs.is_some() && assets.is_some()),
+        "choose local or external glyphs, not both"
+    );
     let url = validate_url(base)?;
     ensure!(url.path() == "/", "base URL must be an origin, not a path");
     if let Some(t) = &glyphs {
@@ -83,10 +97,13 @@ pub fn content_router(
         pack: Arc::new(pack),
         base: url.as_str().trim_end_matches('/').into(),
         glyphs,
+        assets,
         permits: Arc::new(Semaphore::new(concurrency)),
     };
     Ok(Router::new()
         .route("/maps/current.json", get(current))
+        .route("/maps/assets/{hash}/{font}/{file}", get(glyph))
+        .route("/maps/assets/{hash}/{file}", get(sprite))
         .route("/maps/{version}/tilejson.json", get(tilejson))
         .route("/maps/{version}/{style}", get(style))
         .route("/maps/{version}/tiles/{z}/{x}/{file}", get(tile))
@@ -114,50 +131,109 @@ fn prefix(s: &App) -> String {
     format!("{}/maps/{}", s.base, s.pack.sha256)
 }
 async fn current(State(s): State<App>) -> Response {
-    cached(Json(json!({"version":s.pack.sha256,"manifest":s.pack.manifest,"tilejson":format!("{}/tilejson.json",prefix(&s)),"style_ar":format!("{}/style-ar.json",prefix(&s)),"style_en":format!("{}/style-en.json",prefix(&s)),"labels_available":s.glyphs.is_some()})).into_response(),"no-cache")
+    cached(Json(json!({"version":s.pack.sha256,"manifest":s.pack.manifest,"tilejson":format!("{}/tilejson.json",prefix(&s)),"style_ar":format!("{}/style-ar.json",prefix(&s)),"style_en":format!("{}/style-en.json",prefix(&s)),"style_ar_dark":format!("{}/style-ar-dark.json",prefix(&s)),"style_en_dark":format!("{}/style-en-dark.json",prefix(&s)),"style_revision":crate::style::STYLE_REVISION,"assets_sha256":s.assets.as_ref().map(|a| &a.sha256),"labels_available":s.glyphs.is_some() || s.assets.is_some()})).into_response(),"no-cache")
 }
 async fn tilejson(State(s): State<App>, Path(version): Path<String>) -> Response {
     if version != s.pack.sha256 {
         return error(StatusCode::NOT_FOUND, "unknown_map_version");
     }
     let m = &s.pack.manifest;
-    cached(Json(json!({"tilejson":"3.0.0","name":format!("Spector Maps — {}",m.source.region),"scheme":"xyz","tiles":[format!("{}/tiles/{{z}}/{{x}}/{{y}}.pbf",prefix(&s))],"bounds":m.bounds,"minzoom":m.min_zoom,"maxzoom":m.max_zoom,"attribution":m.source.attribution,"vector_layers":vector_layers(m.min_zoom,m.max_zoom)})).into_response(),SHORT)
-}
-fn label_layer(id: &str, source_layer: &str, lang: &str, min: u8, placement: &str) -> Value {
-    let primary = if lang == "ar" { "name_ar" } else { "name_en" };
-    let fallback = if lang == "ar" { "name_en" } else { "name_ar" };
-    json!({"id":id,"type":"symbol","source":"spector","source-layer":source_layer,"minzoom":min,
-        "layout":{"symbol-placement":placement,"text-field":["coalesce",["get",primary],["get","name"],["get",fallback],""],"text-font":["Noto Sans Regular"],"text-size":12,"text-max-width":12,"text-padding":2},
-        "paint":{"text-color":"#263344","text-halo-color":"#ffffff","text-halo-width":1.4}})
+    cached(Json(json!({"tilejson":"3.0.0","name":format!("Spector Maps — {}",m.source.region),"scheme":"xyz","tiles":[format!("{}/tiles/{{z}}/{{x}}/{{y}}.pbf",prefix(&s))],"bounds":m.bounds,"minzoom":m.min_zoom,"maxzoom":m.max_zoom,"attribution":m.attribution(),"vector_layers":vector_layers(m.min_zoom,m.max_zoom)})).into_response(),SHORT)
 }
 async fn style(State(s): State<App>, Path((version, style)): Path<(String, String)>) -> Response {
     if version != s.pack.sha256 {
         return error(StatusCode::NOT_FOUND, "unknown_map_version");
     }
-    let lang = match style.as_str() {
-        "style-ar.json" => "ar",
-        "style-en.json" => "en",
+    let (lang, dark) = match style.as_str() {
+        "style-ar.json" => ("ar", false),
+        "style-en.json" => ("en", false),
+        "style-ar-dark.json" => ("ar", true),
+        "style-en-dark.json" => ("en", true),
         _ => return error(StatusCode::NOT_FOUND, "unknown_style"),
     };
-    let mut layers = vec![
-        json!({"id":"background","type":"background","paint":{"background-color":"#f4f3ee"}}),
-        json!({"id":"landuse","type":"fill","source":"spector","source-layer":"landuse","paint":{"fill-color":"#dfe7d8","fill-opacity":0.65}}),
-        json!({"id":"water","type":"fill","source":"spector","source-layer":"water","paint":{"fill-color":"#a5cedf"}}),
-        json!({"id":"waterways","type":"line","source":"spector","source-layer":"waterways","paint":{"line-color":"#a5cedf","line-width":1.5}}),
-        json!({"id":"buildings","type":"fill","source":"spector","source-layer":"buildings","paint":{"fill-color":"#e2dcd1","fill-outline-color":"#d6cfc2"}}),
-        json!({"id":"road-casing","type":"line","source":"spector","source-layer":"roads","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"#b9b5ae","line-width":["interpolate",["linear"],["zoom"],8,1,14,4,18,10]}}),
-        json!({"id":"roads","type":"line","source":"spector","source-layer":"roads","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":["match",["get","class"],["motorway","trunk","motorway_link","trunk_link"],"#f2c37b",["primary","primary_link"],"#f7dca1",["footway","path","steps","cycleway"],"#d3d0c8","#ffffff"],"line-width":["interpolate",["linear"],["zoom"],8,0.7,14,2.7,18,8]}}),
-        json!({"id":"places","type":"circle","source":"spector","source-layer":"places","paint":{"circle-radius":["interpolate",["linear"],["zoom"],8,2,16,4],"circle-color":["match",["get","class"],"mapped_taxi_stand","#217a58","mapped_entrance","#677483","#526a86"],"circle-stroke-width":1,"circle-stroke-color":"#ffffff"}}),
-    ];
-    if s.glyphs.is_some() {
-        layers.push(label_layer("road-labels", "roads", lang, 12, "line"));
-        layers.push(label_layer("place-labels", "places", lang, 8, "point"));
-    }
-    let mut result = json!({"version":8,"name":format!("Spector Maps ({lang})"),"sources":{"spector":{"type":"vector","url":format!("{}/tilejson.json",prefix(&s))}},"layers":layers});
-    if let Some(g) = &s.glyphs {
-        result["glyphs"] = g.clone().into();
+    let assets = s
+        .assets
+        .as_ref()
+        .map(|a| format!("{}/maps/assets/{}", s.base, a.sha256));
+    let glyphs = assets
+        .as_ref()
+        .map(|a| format!("{a}/{{fontstack}}/{{range}}.pbf"))
+        .or(s.glyphs.clone());
+    let sprite = assets.as_ref().map(|a| format!("{a}/sprite"));
+    let mut result = crate::style::create(
+        &format!("{}/tilejson.json", prefix(&s)),
+        lang,
+        dark,
+        glyphs.as_deref(),
+        sprite.as_deref(),
+    );
+    // Preserve the pre-MAPS04 external glyph stack contract.
+    if s.assets.is_none() && s.glyphs.is_some() {
+        if let Some(layers) = result["layers"].as_array_mut() {
+            for layer in layers {
+                if layer["layout"]["text-font"].is_array() {
+                    layer["layout"]["text-font"] = json!(["Noto Sans Regular"]);
+                }
+            }
+        }
     }
     cached(Json(result).into_response(), SHORT)
+}
+fn asset(s: &App, hash: &str, name: &str, kind: &'static str, headers: &HeaderMap) -> Response {
+    let Some(a) = s.assets.as_ref().filter(|a| a.sha256 == hash) else {
+        return error(StatusCode::NOT_FOUND, "unknown_assets");
+    };
+    let Some(data) = a.get(name) else {
+        return error(StatusCode::NOT_FOUND, "unknown_asset");
+    };
+    let etag = format!("\"{hash}-{name}\"");
+    let mut r = if matches_etag(headers, &etag) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        let mut r = Response::new(Body::from(data.to_vec()));
+        r.headers_mut()
+            .insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
+        r
+    };
+    r.headers_mut().insert(
+        header::ETAG,
+        HeaderValue::from_str(&etag).expect("validated asset name"),
+    );
+    cached(r, IMMUTABLE)
+}
+async fn glyph(
+    State(s): State<App>,
+    Path((hash, font, file)): Path<(String, String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    if font != crate::style::FONT {
+        return error(StatusCode::NOT_FOUND, "unknown_font");
+    }
+    asset(
+        &s,
+        &hash,
+        &format!("glyphs/{file}"),
+        "application/x-protobuf",
+        &headers,
+    )
+}
+async fn sprite(
+    State(s): State<App>,
+    Path((hash, file)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    if !matches!(
+        file.as_str(),
+        "sprite.json" | "sprite.png" | "sprite@2x.json" | "sprite@2x.png"
+    ) {
+        return error(StatusCode::NOT_FOUND, "unknown_asset");
+    }
+    let kind = if file.ends_with(".png") {
+        "image/png"
+    } else {
+        "application/json"
+    };
+    asset(&s, &hash, &file, kind, &headers)
 }
 // Parse HTTP weights. Explicit encoding takes precedence over wildcard.
 // Absent header means identity; malformed weights are treated as unacceptable.

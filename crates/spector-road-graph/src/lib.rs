@@ -2,6 +2,7 @@
 //! Routing/pathfinding, traffic, geocoding and ETA belong to subsequent blocks.
 mod builder;
 pub mod model;
+mod path_rules;
 mod policy;
 mod restriction;
 mod runtime;

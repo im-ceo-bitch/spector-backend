@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "region": "sa-riyadh-ruh",
+  "release": "2026-12-24-map01",
+  "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+  "normalized_records_sha256": "63ac60448841df23e8c92b33260ff44e47689533ef6b58652ee446144b76d57a",
+  "query_bounds": {
+    "west": 46.45,
+    "south": 24.45,
+    "east": 47.05,
+    "north": 25.05
+  },
+  "total_records": 1326887,
+  "datasets": {
+    "osm-riyadh": {
+      "records": 1287216,
+      "kinds": {
+        "node": 1054073,
+        "relation": 851,
+        "way": 232292
+      },
+      "with_geometry": 1054073,
+      "geometry_bbox_intersects_region": 1038072,
+      "geometry_bbox_outside_region": 16001,
+      "observed_geometry_bounds": {
+        "west": 38.2687784,
+        "south": 23.8784637,
+        "east": 49.408412000000006,
+        "north": 26.413277
+      },
+      "osm_highway_ways": 122256,
+      "osm_turn_restrictions": 345,
+      "missing_osm_restriction_members": 0,
+      "osm_entrance_nodes": 614,
+      "osm_address_features": 71687,
+      "osm_explicit_arabic_names": 7188,
+      "osm_explicit_english_names": 41213
+    },
+    "overture-places-cdla": {
+      "records": 39671,
+      "kinds": {
+        "place": 39671
+      },
+      "with_geometry": 39671,
+      "geometry_bbox_intersects_region": 39671,
+      "geometry_bbox_outside_region": 0,
+      "observed_geometry_bounds": {
+        "west": 46.450005488908,
+        "south": 24.450482102084,
+        "east": 47.043373,
+        "north": 25.049243
+      },
+      "osm_highway_ways": 0,
+      "osm_turn_restrictions": 0,
+      "missing_osm_restriction_members": 0,
+      "osm_entrance_nodes": 0,
+      "osm_address_features": 0,
+      "osm_explicit_arabic_names": 0,
+      "osm_explicit_english_names": 0
+    }
+  },
+  "missing_way_nodes": 0,
+  "missing_relation_members": 1317,
+  "missing_overture_connectors": 0
+}

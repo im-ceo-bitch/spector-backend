@@ -1,0 +1,98 @@
+{
+  "block": "MAPS-01",
+  "base_archive_sha256": "73352153d642e7225645bcda0a6313cd82d1e1506de7af827d3a29a1fcc6668f",
+  "payload": [
+    {
+      "path": "crates/spector-map-data/src/import.rs",
+      "sha256": "0e72e450056147cab76a7a48db709051238934507a947dbaedc093fc492684ed",
+      "base_sha256": "a0d979f51eb1bbd3131afd16eba775157fc5cc29cc889e00f1cfce5e8796191d"
+    },
+    {
+      "path": "crates/spector-map-data/src/lib.rs",
+      "sha256": "0583c1fd7d2105caaef24e5af7000289a22ce649977b3c46a8a0f9acd6e31e3e",
+      "base_sha256": "d0a132124212088a1d71f14db966b906b4e6189869bbfad2b736d06fb178dc4c"
+    },
+    {
+      "path": "crates/spector-map-data/src/main.rs",
+      "sha256": "5f5dcdf3e1f87f2ef9550835af0a3ec914cb90094797d31b91b5292415212df8",
+      "base_sha256": "88e9e7670123746cfa903b341211dd2512b818d03b9c4d53f0ca3d960ca93c6e"
+    },
+    {
+      "path": "crates/spector-map-data/src/regional.rs",
+      "sha256": "d18f44bed6c0893314e76abe0aa9d9d40119c1d6163bcc8dd5b286f6cfbefb98",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/selection.rs",
+      "sha256": "e41b962bf3c7e7659ab37953102697a08e8888c99b2f73467eccf05122cb8a5e",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/tests/pipeline.rs",
+      "sha256": "feb184450e0dddb54ddb94e02673bebb0b238c566a2a899a1c4c1186c3614b6c",
+      "base_sha256": "8271071052a3fb9bb3dada4e006d142d1d972ed9e48c4ada47d887b66865296c"
+    },
+    {
+      "path": "docs/MAPS_01_SAUDI_FOUNDATION.md",
+      "sha256": "c74dc94ccd5066443b39e6b3809e6d42b785f8f333e49b587d16f42d9e94bf7b",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_01_VALIDATION.md",
+      "sha256": "b99bced4079c7cad6aaba506647f74fa78c02ec15344d3bd4a4fa67eeb986b63",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/audit.json",
+      "sha256": "8bbd7ff0edac183e4f67b8549a08a14149b8117856bc22c6ee7f5b1c97789618",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/manifest.json",
+      "sha256": "89fb2fc04ae4b635e19ecfa5df727f21639238b0f0dc65cf56673bf2aa53afa8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/provenance.json",
+      "sha256": "9b70ad8b79f6c203f014f0a14518870bf2dab4709379489aff7648b33ac990cc",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/quality.json",
+      "sha256": "2576b4f64f60ff3d041411608d2c09a8c11431344c4c81df325f05b27198e9db",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/release.json",
+      "sha256": "993dc5731f61fbb9b98b413d0e5b7f6cb35f55bf94399011e07700dbf919b6a0",
+      "base_sha256": null
+    },
+    {
+      "path": "examples/maps-foundation/riyadh-ruh.json",
+      "sha256": "f5b47719dbd72d69f75e3bf8a1ce2514b8d4409773d90fe5bff0cfcb9627357d",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-osm-pack.py",
+      "sha256": "50733f2f998fc247628acf408b032b2d56c9de575e4fb75cb26f6a5903f3b439",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-overture.py",
+      "sha256": "e586b48d5a02abf628346860d7cbb6ce1ceb7d490456f92e9aa2446b956dcd90",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-region-test.py",
+      "sha256": "672f7981590f353235a40be4e2026c05188c9b570ebbab89e6520282aa87a63e",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-region.py",
+      "sha256": "92ccff33935f1d6666449e8d40464eee373d5cc4dae99ad2e044c0fc54be1ac9",
+      "base_sha256": null
+    }
+  ],
+  "data_archive_sha256": "34e2ce7e8f67c28ae97a1788dac3690f4b790b639332be8892391567c201a6c4",
+  "protected_workflows_unchanged": true
+}

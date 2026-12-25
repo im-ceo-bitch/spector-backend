@@ -1,5 +1,8 @@
-//! Spector Maps Block 02 — a private, server-side map dataset import/catalog engine.
+//! Private map import, immutable catalog, and Spector Maps fusion engine.
+pub mod fusion;
 mod import;
 pub mod model;
+pub mod regional;
+pub mod selection;
 pub mod store;
 pub use store::{Catalog, Snapshot};

@@ -209,6 +209,19 @@ async fn main() -> Result<()> {
             let base = std::env::var("SPECTOR_MOBILE_MAP_BASE_URL")
                 .context("public map origin required")?;
             let glyphs = std::env::var("SPECTOR_MOBILE_MAP_GLYPHS_URL").ok();
+            let assets_path = std::env::var_os("SPECTOR_MOBILE_MAP_ASSETS_PATH");
+            let assets_sha = std::env::var("SPECTOR_MOBILE_MAP_ASSETS_SHA256").ok();
+            anyhow::ensure!(
+                assets_path.is_some() == assets_sha.is_some(),
+                "map asset directory and SHA must be paired"
+            );
+            let assets = assets_path
+                .as_ref()
+                .zip(assets_sha.as_deref())
+                .map(|(path, sha)| {
+                    spector_maps_delivery::assets::Assets::open(Path::new(path), sha)
+                })
+                .transpose()?;
             let pack = spector_maps_delivery::pack::Pack::open(Path::new(&archive), &sha)?;
             anyhow::ensure!(
                 pack.manifest.graph_sha256 == graph.sha()
@@ -216,9 +229,9 @@ async fn main() -> Result<()> {
                 "map, graph and gazetteer must match exactly"
             );
             let engine = spector_geocoding::Engine::from_shared(artifact, graph.shared_graph())?;
-            let release = serde_json::json!({"version":pack.sha256,"graph_sha256":pack.manifest.graph_sha256,"gazetteer_sha256":gazetteer_sha,"bounds":pack.manifest.bounds,"min_zoom":pack.manifest.min_zoom,"max_zoom":pack.manifest.max_zoom,"attribution":pack.manifest.source.attribution,"labels_available":glyphs.is_some()});
-            mobile_map_routes = Some(spector_maps_delivery::service::content_router(
-                pack, &base, glyphs, 8,
+            let release = serde_json::json!({"version":pack.sha256,"graph_sha256":pack.manifest.graph_sha256,"gazetteer_sha256":gazetteer_sha,"bounds":pack.manifest.bounds,"min_zoom":pack.manifest.min_zoom,"max_zoom":pack.manifest.max_zoom,"attribution":pack.manifest.attribution(),"labels_available":glyphs.is_some() || assets.is_some(),"assets_sha256":assets.as_ref().map(|a| &a.sha256)});
+            mobile_map_routes = Some(spector_maps_delivery::service::content_router_with_assets(
+                pack, &base, glyphs, 8, assets,
             )?);
             app = app.with_mobile_maps(engine, release);
         }

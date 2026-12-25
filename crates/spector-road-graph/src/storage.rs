@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
-    io::{BufReader, BufWriter, Write},
+    io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write},
     path::Path,
 };
 use tempfile::NamedTempFile;
@@ -32,6 +32,25 @@ impl Write for HashWriter {
         Ok(())
     }
 }
+struct LimitedWriter<W> {
+    inner: W,
+    remaining: u64,
+}
+impl<W: Write> Write for LimitedWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if buf.len() as u64 > self.remaining {
+            return Err(std::io::Error::other(
+                "uncompressed graph artifact exceeds budget",
+            ));
+        }
+        let n = self.inner.write(buf)?;
+        self.remaining -= n as u64;
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
 /// Canonical checksum used by the immutable graph envelope and downstream route IDs.
 pub fn fingerprint(a: &Artifact) -> Result<String> {
     let mut writer = HashWriter(Sha256::new());
@@ -48,14 +67,28 @@ pub fn save(a: &Artifact, path: &Path) -> Result<String> {
     let checksum = fingerprint(a)?;
     let mut file = NamedTempFile::new_in(parent)?;
     {
+        let envelope = EnvelopeRef {
+            sha256: &checksum,
+            graph: a,
+        };
+        let compressed = path.extension().is_some_and(|ext| ext == "zst");
         let mut writer = BufWriter::new(file.as_file_mut());
-        serde_json::to_writer(
-            &mut writer,
-            &EnvelopeRef {
-                sha256: &checksum,
-                graph: a,
-            },
-        )?;
+        if compressed {
+            let mut encoder = zstd::stream::write::Encoder::new(&mut writer, 3)?;
+            encoder.include_checksum(true)?;
+            let mut limited = LimitedWriter {
+                inner: &mut encoder,
+                remaining: MAX_ARTIFACT_BYTES,
+            };
+            serde_json::to_writer(&mut limited, &envelope)?;
+            encoder.finish()?;
+        } else {
+            let mut limited = LimitedWriter {
+                inner: &mut writer,
+                remaining: MAX_ARTIFACT_BYTES,
+            };
+            serde_json::to_writer(&mut limited, &envelope)?;
+        }
         writer.flush()?;
     }
     ensure!(
@@ -71,13 +104,24 @@ pub fn save(a: &Artifact, path: &Path) -> Result<String> {
     Ok(checksum)
 }
 pub fn load(path: &Path) -> Result<RoadGraph> {
-    let f = File::open(path).context("open graph artifact")?;
+    let mut f = File::open(path).context("open graph artifact")?;
     ensure!(
         f.metadata()?.len() <= MAX_ARTIFACT_BYTES,
         "oversized graph artifact"
     );
-    let data: Envelope =
-        serde_json::from_reader(BufReader::new(f)).context("decode graph artifact")?;
+    let mut magic = [0u8; 4];
+    f.read_exact(&mut magic).context("read graph header")?;
+    f.seek(SeekFrom::Start(0))?;
+    let data: Envelope = if magic == [0x28, 0xb5, 0x2f, 0xfd] {
+        let mut decoder = zstd::stream::read::Decoder::new(BufReader::new(f))?;
+        decoder.window_log_max(27)?;
+        let mut bounded = decoder.take(MAX_ARTIFACT_BYTES + 1);
+        let data = serde_json::from_reader(&mut bounded).context("decode compressed graph")?;
+        ensure!(bounded.limit() > 0, "decompressed graph exceeds budget");
+        data
+    } else {
+        serde_json::from_reader(BufReader::new(f)).context("decode graph artifact")?
+    };
     ensure!(
         fingerprint(&data.graph)? == data.sha256,
         "graph artifact checksum mismatch"

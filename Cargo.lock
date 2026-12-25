@@ -3466,17 +3466,21 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
+ "geo",
  "geo-traits",
  "geojson 1.0.0",
  "osmpbf",
  "parquet",
  "redb",
+ "rstar 0.12.2",
  "rustls",
  "serde",
  "serde_json",
  "sha2",
+ "strsim",
  "tempfile",
  "time",
+ "unicode-normalization",
  "ureq",
  "wkb",
 ]
@@ -3569,6 +3573,7 @@ dependencies = [
  "sha2",
  "spector-map-data",
  "tempfile",
+ "zstd",
 ]
 
 [[package]]

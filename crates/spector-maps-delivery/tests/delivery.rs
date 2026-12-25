@@ -282,3 +282,126 @@ async fn http_cache_gzip_coordinates_style_and_version() -> Result<()> {
     assert!(service::router(Pack::open(&path, &sha)?, "http://example.test", None, 1).is_err());
     Ok(())
 }
+
+#[tokio::test]
+async fn pinned_assets_and_four_styles() -> Result<()> {
+    use sha2::{Digest, Sha256};
+    let (d, s, g, a) = fixture()?;
+    let path = d.path().join("map.pmtiles");
+    let (_, sha) = pack::build(&s, &g, &a, &path, Options::default())?;
+    let root = d.path().join("assets");
+    std::fs::create_dir_all(root.join("glyphs"))?;
+    let mut files = BTreeMap::new();
+    for file in [
+        "sprite.json",
+        "sprite.png",
+        "sprite@2x.json",
+        "sprite@2x.png",
+        "glyphs/0-255.pbf",
+        "glyphs/1536-1791.pbf",
+        "glyphs/65024-65279.pbf",
+    ] {
+        std::fs::write(root.join(file), b"fixture")?;
+        files.insert(file, format!("{:x}", Sha256::digest(b"fixture")));
+    }
+    let meta = serde_json::to_vec(
+        &serde_json::json!({"schema_version":1,"font_stack":spector_maps_delivery::style::FONT,"files":files}),
+    )?;
+    std::fs::write(root.join("assets.json"), &meta)?;
+    let asset_sha = format!("{:x}", Sha256::digest(&meta));
+    assert!(spector_maps_delivery::assets::Assets::open(&root, &"0".repeat(64)).is_err());
+    let assets = spector_maps_delivery::assets::Assets::open(&root, &asset_sha)?;
+    let app = service::content_router_with_assets(
+        Pack::open(&path, &sha)?,
+        "http://127.0.0.1:8081",
+        None,
+        2,
+        Some(assets),
+    )?;
+    let mut names = BTreeSet::new();
+    for lang in ["ar", "en"] {
+        for suffix in ["", "-dark"] {
+            let r = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/maps/{sha}/style-{lang}{suffix}.json"))
+                        .body(Body::empty())?,
+                )
+                .await?;
+            assert_eq!(r.status(), 200);
+            let v: serde_json::Value =
+                serde_json::from_slice(&to_bytes(r.into_body(), 1024 * 1024).await?)?;
+            assert!(v["glyphs"].as_str().unwrap().contains(&asset_sha));
+            assert!(v["sprite"].as_str().unwrap().contains(&asset_sha));
+            assert!(names.insert(v["name"].as_str().unwrap().to_owned()));
+            let layers = v["layers"].as_array().unwrap();
+            assert!(layers.iter().any(|l| l["id"] == "building-measured-height"
+                && l["filter"] == serde_json::json!(["has", "height_m"])));
+        }
+    }
+    let url = format!("/maps/assets/{asset_sha}/Spector%20Sans%20Regular/0-255.pbf");
+    let r = app
+        .clone()
+        .oneshot(Request::builder().uri(&url).body(Body::empty())?)
+        .await?;
+    assert_eq!(r.status(), 200);
+    let etag = r.headers()["etag"].clone();
+    let r = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(&url)
+                .header("If-None-Match", etag)
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(r.status(), 304);
+    let r = app
+        .oneshot(
+            Request::builder()
+                .uri(url.replace(&asset_sha, &"0".repeat(64)))
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(r.status(), 404);
+    std::fs::write(root.join("sprite.png"), b"corrupt")?;
+    assert!(spector_maps_delivery::assets::Assets::open(&root, &asset_sha).is_err());
+    Ok(())
+}
+
+#[test]
+fn explicit_coverage_is_pinned_separately_from_source_extent() -> Result<()> {
+    let (d, s, g, a) = fixture()?;
+    let (m, _) = pack::build(
+        &s,
+        &g,
+        &a,
+        &d.path().join("full.pmtiles"),
+        Options::default(),
+    )?;
+    let [w, so, e, n] = m.bounds;
+    let chosen = [
+        w + (e - w) * 0.1,
+        so + (n - so) * 0.1,
+        e - (e - w) * 0.1,
+        n - (n - so) * 0.1,
+    ];
+    let path = d.path().join("pilot.pmtiles");
+    let (pilot, sha) =
+        pack::build_with_coverage(&s, &g, &a, &path, Options::default(), None, Some(chosen))?;
+    assert_eq!(pilot.bounds, chosen);
+    assert_eq!(pilot.source_bounds, Some(m.bounds));
+    assert_eq!(Pack::open(&path, &sha)?.manifest.bounds, chosen);
+    assert!(pack::build_with_coverage(
+        &s,
+        &g,
+        &a,
+        &d.path().join("invalid.pmtiles"),
+        Options::default(),
+        None,
+        Some([w - 1., so, e, n])
+    )
+    .is_err());
+    Ok(())
+}

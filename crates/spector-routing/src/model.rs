@@ -144,3 +144,13 @@ pub struct RouteComparison {
     pub shortest: Route,
     pub same_road_path: bool,
 }
+
+/// Bounded route alternatives for the same snapped endpoints. No claim of
+/// exhaustive k-shortest paths; every returned route obeys the same policy.
+#[derive(Debug, Clone, Serialize)]
+pub struct RouteAlternatives {
+    pub primary: Route,
+    pub alternatives: Vec<Route>,
+    pub candidates_attempted: usize,
+    pub search_budget_exhaustions: usize,
+}

@@ -37,9 +37,43 @@ pub fn build(
     path: &Path,
     options: Options,
 ) -> Result<(Manifest, String)> {
+    build_with_fusion(snapshot, graph, gazetteer, path, options, None)
+}
+pub fn build_with_fusion(
+    snapshot: &Snapshot,
+    graph: &RoadGraph,
+    gazetteer: &Artifact,
+    path: &Path,
+    options: Options,
+    fusion: Option<&crate::fusion::Selection>,
+) -> Result<(Manifest, String)> {
+    build_with_coverage(snapshot, graph, gazetteer, path, options, fusion, None)
+}
+pub fn build_with_coverage(
+    snapshot: &Snapshot,
+    graph: &RoadGraph,
+    gazetteer: &Artifact,
+    path: &Path,
+    options: Options,
+    fusion: Option<&crate::fusion::Selection>,
+    coverage: Option<[f64; 4]>,
+) -> Result<(Manifest, String)> {
     options.validate()?;
     let grid = tile_grid::tms().lookup("WebMercatorQuad")?;
-    let (features, bounds, stats) = source::collect(snapshot, graph, gazetteer, &grid)?;
+    let (features, source_bounds, stats) =
+        source::collect(snapshot, graph, gazetteer, &grid, fusion)?;
+    let bounds = coverage.unwrap_or(source_bounds);
+    let [w, s, e, n] = bounds;
+    ensure!(
+        bounds.iter().all(|v| v.is_finite())
+            && w <= e
+            && s <= n
+            && w >= source_bounds[0]
+            && s >= source_bounds[1]
+            && e <= source_bounds[2]
+            && n <= source_bounds[3],
+        "selected coverage is invalid or outside source feature extent"
+    );
     let mut m = Manifest {
         schema_version: 1,
         profile: PROFILE.into(),
@@ -47,9 +81,11 @@ pub fn build(
         graph_sha256: spector_road_graph::storage::fingerprint(graph.artifact())?,
         gazetteer_sha256: spector_geocoding::storage::fingerprint(gazetteer)?,
         bounds,
+        source_bounds: coverage.map(|_| source_bounds),
         min_zoom: options.min_zoom,
         max_zoom: options.max_zoom,
         stats,
+        fusion: fusion.map(|f| f.provenance.clone()),
     };
     let coords = tiles::enumerate(&grid, bounds, options)?;
     m.stats.examined_tiles = coords.len();
@@ -87,8 +123,9 @@ pub fn build(
         m.stats.max_tile_bytes = m.stats.max_tile_bytes.max(raw.len());
         writer.add_tile(coord, &raw)?;
     }
+    m.stats.raw_tile_bytes = total;
     m.validate()?;
-    writer.set_metadata(serde_json::to_string(&serde_json::json!({"name":format!("Spector Maps — {}",m.source.region),"format":"pbf","attribution":m.source.attribution,"vector_layers":vector_layers(m.min_zoom,m.max_zoom),"spector":m}))?);
+    writer.set_metadata(serde_json::to_string(&serde_json::json!({"name":format!("Spector Maps — {}",m.source.region),"format":"pbf","attribution":m.attribution(),"vector_layers":vector_layers(m.min_zoom,m.max_zoom),"spector":m}))?);
     writer.finalize()?;
     temp.as_file().sync_all()?;
     ensure!(

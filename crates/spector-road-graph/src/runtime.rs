@@ -91,6 +91,36 @@ pub(crate) fn validate(a: &Artifact) -> Result<()> {
         );
         previous = Some(*t);
     }
+    ensure!(
+        a.path_restrictions.len() <= crate::path_rules::MAX_VIA_RULES,
+        "too many path restrictions"
+    );
+    let mut total_path_edges = 0usize;
+    let mut previous_path = None;
+    for path in &a.path_restrictions {
+        ensure!(
+            (3..=crate::path_rules::MAX_PATH_EDGES).contains(&path.edges.len())
+                && previous_path.is_none_or(|p: &PathRestriction| p < path),
+            "invalid or unsorted path restriction"
+        );
+        for pair in path.edges.windows(2) {
+            let a1 = a.edges.get(pair[0] as usize).context("invalid path edge")?;
+            let a2 = a.edges.get(pair[1] as usize).context("invalid path edge")?;
+            ensure!(a1.to == a2.from, "disconnected path restriction");
+        }
+        total_path_edges = total_path_edges
+            .checked_add(path.edges.len())
+            .context("path edge budget overflow")?;
+        ensure!(
+            total_path_edges < crate::path_rules::MAX_PATH_STATES,
+            "path restriction budget exceeded"
+        );
+        previous_path = Some(path);
+    }
+    ensure!(
+        a.stats.path_restrictions == a.path_restrictions.len() as u64,
+        "path restriction statistics mismatch"
+    );
     let (components, largest) = components(a.nodes.len(), &a.edges);
     ensure!(
         a.stats.nodes == a.nodes.len() as u64
@@ -136,6 +166,7 @@ pub struct RoadGraph {
     spatial: RTree<SpatialEdge>,
     osm_nodes: HashMap<i64, u32>,
     forbidden: HashSet<ForbiddenTurn>,
+    paths: crate::path_rules::Machine,
 }
 impl RoadGraph {
     pub fn new(artifact: Artifact) -> Result<Self> {
@@ -165,12 +196,14 @@ impl RoadGraph {
             });
         }
         let forbidden = artifact.forbidden_turns.iter().copied().collect();
+        let paths = crate::path_rules::Machine::new(&artifact.path_restrictions)?;
         Ok(Self {
             artifact,
             graph,
             spatial: RTree::bulk_load(entries),
             osm_nodes,
             forbidden,
+            paths,
         })
     }
     pub fn artifact(&self) -> &Artifact {
@@ -204,6 +237,12 @@ impl RoadGraph {
             }
             _ => false,
         }
+    }
+    /// Advance the via-way restriction context. Begin a new trip with state 0.
+    /// Pairwise turn_allowed must be checked independently.
+    pub fn advance_restrictions(&self, state: u32, edge: u32) -> Option<u32> {
+        self.edge(edge)?;
+        self.paths.step(state, edge)
     }
     /// R*-tree envelope query and GeoRust closest point in a local tangent approximation.
     /// Radius <=5 km and Saudi envelope only; directions remain separate candidates.

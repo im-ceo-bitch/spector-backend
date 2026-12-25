@@ -1,0 +1,14 @@
+{
+  "source": "OSM-labelled point near Terminal 5 RUH (node 5657161540) to King Abdullah Financial District (node 11435850923); graph calculation, neither pickup legality nor ETA is field-confirmed",
+  "distance_m": 29957.796954889745,
+  "baseline_duration_s": 1483.5840714977878,
+  "segments": 239,
+  "origin_snap_offset_m": 3.49513004347722,
+  "destination_snap_offset_m": 41.195870468104616,
+  "search": {
+    "expanded_states": 22218,
+    "examined_transitions": 45787,
+    "origin_candidates": 7,
+    "destination_candidates": 8
+  }
+}

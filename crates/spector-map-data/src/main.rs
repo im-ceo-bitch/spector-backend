@@ -38,6 +38,31 @@ enum Command {
         #[arg(long)]
         release: Option<String>,
     },
+    /// Select upstream OSM IDs with sparse, regional memory use.
+    SelectOsm {
+        pbf: PathBuf,
+        output: PathBuf,
+        #[arg(long, allow_hyphen_values = true)]
+        bbox: spector_map_data::regional::Bounds,
+        #[arg(long, default_value_t = 4_000_000)]
+        max_ids: usize,
+    },
+    /// Compute stable content hash and regional inventory for a pinned release.
+    Audit {
+        region: String,
+        #[arg(long)]
+        release: String,
+        #[arg(long, allow_hyphen_values = true)]
+        bbox: spector_map_data::regional::Bounds,
+    },
+    /// Build an immutable cross-source place identity and review overlay.
+    Fuse {
+        region: String,
+        #[arg(long)]
+        release: String,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// Read a normalized map record by stable identity.
     Get {
         region: String,
@@ -77,6 +102,30 @@ fn main() -> Result<()> {
         Command::List { region } => output(&catalog.list(&region)?),
         Command::Inspect { region, release } => {
             output(&catalog.open(&region, release.as_deref())?.meta)
+        }
+        Command::SelectOsm {
+            pbf,
+            output: path,
+            bbox,
+            max_ids,
+        } => output(&spector_map_data::selection::select(
+            &pbf, bbox, &path, max_ids,
+        )?),
+        Command::Audit {
+            region,
+            release,
+            bbox,
+        } => {
+            let snapshot = catalog.open(&region, Some(&release))?;
+            output(&spector_map_data::regional::audit(&snapshot, bbox)?)
+        }
+        Command::Fuse {
+            region,
+            release,
+            output: path,
+        } => {
+            let snapshot = catalog.open(&region, Some(&release))?;
+            output(&spector_map_data::fusion::fuse(&snapshot, &path)?)
         }
         Command::Get {
             region,

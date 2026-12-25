@@ -2,10 +2,10 @@
 use crate::{
     model::{
         Artifact, BuildLimits, Coordinate, Direction, Edge, ForbiddenTurn, GraphStats, Node,
-        Provenance, GRAPH_SCHEMA, PROFILE,
+        PathRestriction, Provenance, GRAPH_SCHEMA, PROFILE,
     },
     policy::{self, Exclusion, Tags, WayPolicy},
-    restriction::{self, Decision, Rule},
+    restriction::{self, Decision, Rule, ViaRule},
 };
 use anyhow::{bail, ensure, Context, Result};
 use petgraph::unionfind::UnionFind;
@@ -31,6 +31,8 @@ struct Builder {
     roads: BTreeMap<i64, Road>,
     rules: Vec<Rule>,
     quarantine: BTreeSet<i64>,
+    quarantine_nodes: BTreeSet<i64>,
+    via_rules: Vec<ViaRule>,
     source_refs: usize,
 }
 impl Builder {
@@ -42,6 +44,8 @@ impl Builder {
             roads: BTreeMap::new(),
             rules: Vec::new(),
             quarantine: BTreeSet::new(),
+            quarantine_nodes: BTreeSet::new(),
+            via_rules: Vec::new(),
             source_refs: 0,
         }
     }
@@ -135,17 +139,31 @@ impl Builder {
                     self.stats.restriction_relations <= self.limits.max_ways as u64,
                     "restriction budget exceeded"
                 );
+                if r.references
+                    .iter()
+                    .any(|m| m.kind == "way" && m.role.as_deref() == Some("via"))
+                {
+                    self.stats.via_way_relations += 1;
+                }
                 match restriction::decide(&r) {
                     Decision::Ignore => self.stats.ignored_mode_restrictions += 1,
                     Decision::Rule(rule) => self.rules.push(rule),
-                    Decision::Quarantine(ways) => {
+                    Decision::Via(rule) => {
                         ensure!(
-                            !ways.is_empty(),
+                            self.via_rules.len() < crate::path_rules::MAX_VIA_RULES,
+                            "via-way relation budget exceeded"
+                        );
+                        self.via_rules.push(rule);
+                    }
+                    Decision::Quarantine { ways, nodes } => {
+                        ensure!(
+                            !ways.is_empty() || !nodes.is_empty(),
                             "cannot safely localize unsupported restriction {}",
                             r.id
                         );
                         self.stats.quarantined_restrictions += 1;
                         self.quarantine.extend(ways);
+                        self.quarantine_nodes.extend(nodes);
                     }
                 }
             }
@@ -183,6 +201,48 @@ impl Builder {
             }
         }
 
+        // Compile via-way candidates before emitting any edges. A failed or
+        // ambiguous via chain quarantines its member ways. Iterate to a fixed
+        // point because quarantining one rule may invalidate another only path.
+        self.stats.quarantined_junctions = self.quarantine_nodes.len() as u64;
+        for id in &self.quarantine_nodes {
+            if let Some(node) = self.raw_nodes.get_mut(id) {
+                node.blocked = true;
+            }
+        }
+        let mut pending = std::mem::take(&mut self.via_rules);
+        let mut passes = 0;
+        let paths = loop {
+            passes += 1;
+            ensure!(
+                passes <= crate::path_rules::MAX_QUARANTINE_PASSES,
+                "via-way quarantine propagation budget exceeded"
+            );
+            let mut compiled = Vec::new();
+            let mut next = Vec::new();
+            let mut changed = false;
+            for rule in pending {
+                if let Some(keys) =
+                    compile_via(&rule, &self.roads, &self.raw_nodes, &self.quarantine)
+                {
+                    compiled.push((rule.only, keys));
+                    next.push(rule);
+                } else {
+                    self.stats.quarantined_restrictions += 1;
+                    self.quarantine.extend(
+                        std::iter::once(rule.from)
+                            .chain(rule.via.iter().copied())
+                            .chain(std::iter::once(rule.to)),
+                    );
+                    changed = true;
+                }
+            }
+            if !changed {
+                break compiled;
+            }
+            pending = next;
+        };
+        self.stats.compiled_via_way_relations = paths.len() as u64;
         let mut nodes = Vec::new();
         let mut indices = HashMap::new();
         let mut edges = Vec::new();
@@ -323,6 +383,29 @@ impl Builder {
                 }
             }
         }
+        let wanted: HashSet<EdgeKey> = paths.iter().flat_map(|(_, p)| p.iter().copied()).collect();
+        let lookup: HashMap<EdgeKey, u32> = edges
+            .iter()
+            .enumerate()
+            .filter_map(|(i, e)| {
+                let k = (e.osm_way, e.segment, e.direction);
+                wanted.contains(&k).then_some((k, i as u32))
+            })
+            .collect();
+        let mut path_restrictions = BTreeSet::new();
+        for (only, keys) in paths {
+            let ids = keys
+                .iter()
+                .map(|k| {
+                    lookup
+                        .get(k)
+                        .copied()
+                        .context("compiled via-way edge missing")
+                })
+                .collect::<Result<Vec<_>>>()?;
+            path_restrictions.insert(PathRestriction { edges: ids, only });
+        }
+        self.stats.path_restrictions = path_restrictions.len() as u64;
         self.stats.nodes = nodes.len() as u64;
         self.stats.directed_edges = edges.len() as u64;
         self.stats.forbidden_turns = blocked.len() as u64;
@@ -341,8 +424,129 @@ impl Builder {
             nodes,
             edges,
             forbidden_turns: blocked.into_iter().collect(),
+            path_restrictions: path_restrictions.into_iter().collect(),
         })
     }
+}
+type EdgeKey = (i64, u32, Direction);
+/// Conservative topology matcher: a unique junction between adjacent ways,
+/// unique entry & exit index per way, and exactly one traversable incoming
+/// and outgoing segment. The source relation's via members are ordered.
+fn compile_via(
+    rule: &ViaRule,
+    roads: &BTreeMap<i64, Road>,
+    nodes: &HashMap<i64, RawNode>,
+    quarantine: &BTreeSet<i64>,
+) -> Option<Vec<EdgeKey>> {
+    let ids: Vec<i64> = std::iter::once(rule.from)
+        .chain(rule.via.iter().copied())
+        .chain(std::iter::once(rule.to))
+        .collect();
+    let ways: Vec<&Road> = ids
+        .iter()
+        .map(|id| {
+            if quarantine.contains(id) {
+                return None;
+            }
+            let w = roads.get(id)?;
+            if w.refs.len() < 2
+                || !w.refs.iter().all(|id| {
+                    nodes
+                        .get(id)
+                        .is_some_and(|n| n.node.coordinate.in_saudi_envelope())
+                })
+            {
+                return None;
+            }
+            Some(w)
+        })
+        .collect::<Option<_>>()?;
+    let junctions: Vec<i64> = ways
+        .windows(2)
+        .map(|pair| {
+            let right: HashSet<i64> = pair[1].refs.iter().copied().collect();
+            let mut iter = pair[0].refs.iter().filter(|id| right.contains(id));
+            let id = *iter.next()?;
+            if iter.next().is_some() || pair[1].refs.iter().filter(|&&n| n == id).count() != 1 {
+                return None;
+            }
+            Some(id)
+        })
+        .collect::<Option<_>>()?;
+    let index = |way: &Road, id: i64| way.refs.iter().position(|&n| n == id);
+    let available = |w: &Road, i: usize, d: Direction| -> bool {
+        let Some(pair) = w.refs.get(i..i + 2) else {
+            return false;
+        };
+        let (Some(a), Some(b)) = (nodes.get(&pair[0]), nodes.get(&pair[1])) else {
+            return false;
+        };
+        pair[0] != pair[1]
+            && !a.blocked
+            && !b.blocked
+            && a.node.coordinate.distance_m(b.node.coordinate) >= 0.01
+            && match d {
+                Direction::Forward => w.policy.forward,
+                Direction::Reverse => w.policy.reverse,
+            }
+    };
+    let mut path = Vec::new();
+    let first = index(ways[0], junctions[0])?;
+    let incoming = [
+        first.checked_sub(1).map(|i| (i, Direction::Forward)),
+        Some((first, Direction::Reverse)),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|&(i, d)| available(ways[0], i, d))
+    .collect::<Vec<_>>();
+    if incoming.len() != 1 {
+        return None;
+    }
+    path.push((ids[0], u32::try_from(incoming[0].0).ok()?, incoming[0].1));
+    for k in 1..ways.len() - 1 {
+        let w = ways[k];
+        let a = index(w, junctions[k - 1])?;
+        let b = index(w, junctions[k])?;
+        if a == b {
+            return None;
+        }
+        // Repeated nodes and loops make the via semantics ambiguous.
+        if w.refs.iter().copied().collect::<HashSet<_>>().len() != w.refs.len() {
+            return None;
+        }
+        let mut append = |i: usize, d: Direction| -> Option<()> {
+            if path.len() >= crate::path_rules::MAX_PATH_EDGES - 1 || !available(w, i, d) {
+                return None;
+            }
+            path.push((ids[k], u32::try_from(i).ok()?, d));
+            Some(())
+        };
+        if a < b {
+            for i in a..b {
+                append(i, Direction::Forward)?;
+            }
+        } else {
+            for i in (b..a).rev() {
+                append(i, Direction::Reverse)?;
+            }
+        }
+    }
+    let k = ways.len() - 1;
+    let last = index(ways[k], *junctions.last()?)?;
+    let outgoing = [
+        Some((last, Direction::Forward)),
+        last.checked_sub(1).map(|i| (i, Direction::Reverse)),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|&(i, d)| available(ways[k], i, d))
+    .collect::<Vec<_>>();
+    if outgoing.len() != 1 {
+        return None;
+    }
+    path.push((ids[k], u32::try_from(outgoing[0].0).ok()?, outgoing[0].1));
+    Some(path)
 }
 fn retained_tags(mut tags: Tags) -> Tags {
     tags.retain(|key, value| {

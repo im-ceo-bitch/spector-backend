@@ -174,6 +174,7 @@ fn graph(coords: &[Coordinate], spec: &[E], turns: &[(u32, u32)]) -> Result<Road
         nodes,
         edges,
         forbidden_turns,
+        path_restrictions: vec![],
     })
 }
 fn diamond(turns: &[(u32, u32)]) -> Result<RoadGraph> {
@@ -555,5 +556,138 @@ fn ride_continuation_pins_snap_and_preserves_mapped_turn_ban() -> Result<()> {
     assert_eq!(a.destination_snap.fraction, b.origin_snap.fraction);
     assert_eq!(a.destination_snap.coordinate, b.origin_snap.coordinate);
     assert_eq!(ids(&b), vec![0, 4, 3]);
+    Ok(())
+}
+
+#[test]
+fn via_way_history_is_enforced_in_astar_matrix_and_partial_pickup_continuation() -> Result<()> {
+    use spector_road_graph::model::PathRestriction;
+    use spector_routing::TargetCell;
+    let p = [
+        c(46.670, 24.700),
+        c(46.671, 24.700),
+        c(46.672, 24.700),
+        c(46.673, 24.700),
+        c(46.6725, 24.7005),
+    ];
+    let base = graph(
+        &p,
+        &[
+            e(0, 1, 100, 20., false),
+            e(1, 2, 101, 20., false),
+            e(2, 3, 102, 20., false),
+            e(2, 4, 103, 20., false),
+            e(4, 3, 104, 20., false),
+        ],
+        &[],
+    )?;
+    let mut a = base.artifact().clone();
+    a.path_restrictions = vec![PathRestriction {
+        edges: vec![0, 1, 2],
+        only: false,
+    }];
+    a.stats.path_restrictions = 1;
+    let g = RoadGraph::new(a)?;
+    let router = Router::new(&g)?;
+    let request = req(p[0], p[3]);
+    let direct = router.route(request)?;
+    assert_eq!(ids(&direct), vec![0, 1, 3, 4]);
+    assert_eq!(ids(&router.route(req(p[1], p[3]))?), vec![1, 2]);
+    let row = router
+        .prepare_targets(&[p[3]], request.options)?
+        .search(p[0], SearchLimits::default())?;
+    let TargetCell::Reachable { metrics } = &row.cells[0] else {
+        panic!("expected reachable");
+    };
+    assert_eq!(metrics.score.total, direct.score.total);
+    let mid = c(46.6715, 24.700);
+    let (first, second) = router.route_pair(
+        req(p[0], mid),
+        req(mid, p[3]),
+        SearchLimits::default(),
+        None,
+    )?;
+    assert_eq!(ids(&first), vec![0, 1]);
+    assert_eq!(ids(&second), vec![1, 3, 4]);
+    Ok(())
+}
+
+#[test]
+fn only_via_way_blocks_exit_and_allows_unrelated_arrival() -> Result<()> {
+    use spector_road_graph::model::PathRestriction;
+    let p = [
+        c(46.670, 24.700),
+        c(46.671, 24.700),
+        c(46.672, 24.700),
+        c(46.673, 24.700),
+        c(46.6725, 24.7005),
+    ];
+    let base = graph(
+        &p,
+        &[
+            e(0, 1, 200, 20., false),
+            e(1, 2, 201, 20., false),
+            e(2, 3, 202, 20., false),
+            e(2, 4, 203, 20., false),
+        ],
+        &[],
+    )?;
+    let mut a = base.artifact().clone();
+    a.path_restrictions = vec![PathRestriction {
+        edges: vec![0, 1, 2],
+        only: true,
+    }];
+    a.stats.path_restrictions = 1;
+    let g = RoadGraph::new(a)?;
+    let router = Router::new(&g)?;
+    assert!(matches!(
+        router.route(req(p[0], p[4])),
+        Err(RouteError::NoRoute)
+    ));
+    assert_eq!(ids(&router.route(req(p[0], p[3]))?), vec![0, 1, 2]);
+    assert_eq!(ids(&router.route(req(p[1], p[4]))?), vec![1, 3]);
+    let result = router.route_pair(
+        req(p[0], p[2]),
+        req(p[2], p[4]),
+        SearchLimits::default(),
+        None,
+    );
+    assert!(matches!(result, Err(RouteError::NoRoute)));
+    Ok(())
+}
+
+#[test]
+fn alternatives_keep_endpoints_and_bounded_detour() -> Result<()> {
+    let p = [
+        c(46.670, 24.700),
+        c(46.671, 24.700),
+        c(46.672, 24.700),
+        c(46.673, 24.700),
+        c(46.6715, 24.70015),
+    ];
+    let g = graph(
+        &p,
+        &[
+            e(0, 1, 300, 20., false),
+            e(1, 2, 301, 20., false),
+            e(2, 3, 302, 20., false),
+            e(1, 4, 303, 20., false),
+            e(4, 2, 304, 20., false),
+        ],
+        &[],
+    )?;
+    let r = Router::new(&g)?.alternatives(req(p[0], p[3]), SearchLimits::default(), 2)?;
+    assert_eq!(ids(&r.primary), vec![0, 1, 2]);
+    assert_eq!(r.alternatives.len(), 1);
+    assert_eq!(ids(&r.alternatives[0]), vec![0, 3, 4, 2]);
+    assert_eq!(
+        r.primary.origin_snap.coordinate,
+        r.alternatives[0].origin_snap.coordinate
+    );
+    assert_eq!(
+        r.primary.destination_snap.coordinate,
+        r.alternatives[0].destination_snap.coordinate
+    );
+    assert!(r.candidates_attempted <= 7);
     Ok(())
 }

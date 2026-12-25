@@ -142,3 +142,5 @@ country-scale map or live traffic. No Google Maps license/API dependence.
 
 Next: Block 08 Location & Telemetry Engine (live positions, freshness and
 movement validation); it is intentionally not simulated here.
+
+MAPS-04 extension: [regional cartography, pinned assets and native iOS](MAPS_04_VECTOR_CARTOGRAPHY.md).

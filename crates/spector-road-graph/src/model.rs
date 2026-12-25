@@ -131,6 +131,17 @@ pub struct ForbiddenTurn {
     pub incoming: u32,
     pub outgoing: u32,
 }
+/// One unambiguous directed via-way path. Only rules constrain every next
+/// transition until completion; no rules reject completion of the full path.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PathRestriction {
+    pub edges: Vec<u32>,
+    pub only: bool,
+}
+fn zero(v: &u64) -> bool {
+    *v == 0
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Provenance {
@@ -167,6 +178,14 @@ pub struct GraphStats {
     pub weak_components: u64,
     pub largest_component_nodes: u64,
     pub edges_without_posted_speed: u64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub quarantined_junctions: u64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub via_way_relations: u64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub compiled_via_way_relations: u64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub path_restrictions: u64,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -178,6 +197,8 @@ pub struct Artifact {
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
     pub forbidden_turns: Vec<ForbiddenTurn>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path_restrictions: Vec<PathRestriction>,
 }
 #[derive(Debug, Clone, Copy)]
 pub struct BuildLimits {

@@ -42,10 +42,10 @@ fn direction_access_speed_and_topology() -> Result<()> {
         a.edges.iter().find(|e| e.osm_way == 104).unwrap().direction,
         Forward
     );
-    assert!(a.edges.iter().all(|e| ![
-        105, 106, 107, 109, 110, 114, 115, 120, 121, 122, 125, 126, 140
-    ]
-    .contains(&e.osm_way)));
+    assert!(a
+        .edges
+        .iter()
+        .all(|e| ![105, 106, 107, 109, 110, 114, 115, 125, 126, 140].contains(&e.osm_way)));
     assert_eq!(a.edges.iter().filter(|e| e.osm_way == 111).count(), 3);
     assert!(a
         .edges
@@ -73,11 +73,24 @@ fn direction_access_speed_and_topology() -> Result<()> {
         .filter(|e| e.osm_way == 108)
         .all(|e| e.bridge));
     assert!(a.stats.weak_components > 1);
-    assert_eq!(a.stats.quarantined_restrictions, 2);
+    assert_eq!(a.stats.quarantined_restrictions, 1);
     assert_eq!(a.stats.unresolved_restrictions, 1);
-    assert_eq!(a.stats.quarantined_ways, 6);
+    assert_eq!(a.stats.quarantined_ways, 3);
     assert_eq!(a.stats.excluded_missing_nodes, 1);
     assert_eq!(a.stats.blocked_segments, 2);
+    assert_eq!(a.stats.compiled_via_way_relations, 1);
+    let path = &a.path_restrictions[0];
+    assert_eq!(
+        path.edges
+            .iter()
+            .map(|i| a.edges[*i as usize].osm_way)
+            .collect::<Vec<_>>(),
+        vec![120, 121, 122]
+    );
+    let history = g.advance_restrictions(0, path.edges[0]).unwrap();
+    let history = g.advance_restrictions(history, path.edges[1]).unwrap();
+    assert!(g.advance_restrictions(history, path.edges[2]).is_none());
+    assert!(g.advance_restrictions(0, path.edges[2]).is_some());
     Ok(())
 }
 #[test]
@@ -133,6 +146,14 @@ fn immutable_artifact_checksum_determinism_and_validation() -> Result<()> {
     let checksum = storage::save(&a, &path)?;
     assert_eq!(checksum.len(), 64);
     assert_eq!(&a, storage::load(&path)?.artifact());
+    let z = temp.path().join("graph.zst");
+    assert_eq!(checksum, storage::save(&a, &z)?);
+    assert_eq!(&a, storage::load(&z)?.artifact());
+    assert!(storage::save(&a, &z).is_err());
+    let mut corrupt = std::fs::read(&z)?;
+    corrupt.truncate(corrupt.len() / 2);
+    std::fs::write(&z, corrupt)?;
+    assert!(storage::load(&z).is_err());
     assert!(storage::save(&a, &path).is_err());
     let mut invalid = a.clone();
     invalid.edges[0].to = u32::MAX;

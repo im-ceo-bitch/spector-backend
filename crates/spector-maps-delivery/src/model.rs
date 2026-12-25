@@ -44,6 +44,12 @@ pub struct Stats {
     pub source_ways: usize,
     pub source_relations: usize,
     pub source_features: usize,
+    #[serde(default)]
+    pub overture_features: usize,
+    #[serde(default)]
+    pub source_layers: std::collections::BTreeMap<String, usize>,
+    #[serde(default)]
+    pub raw_tile_bytes: u64,
     pub skipped_invalid_geometry: usize,
     pub examined_tiles: usize,
     pub written_tiles: usize,
@@ -60,9 +66,31 @@ pub struct Manifest {
     pub gazetteer_sha256: String,
     /// Data extent, not an assertion of complete coverage or national boundary.
     pub bounds: [f64; 4],
+    /// Observed source feature extent before operator-selected tile coverage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_bounds: Option<[f64; 4]>,
     pub min_zoom: u8,
     pub max_zoom: u8,
     pub stats: Stats,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fusion: Option<FusionProvenance>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FusionProvenance {
+    pub sha256: String,
+    pub version: String,
+    pub dataset: String,
+    pub attribution: String,
+    pub license: String,
+}
+impl Manifest {
+    pub fn attribution(&self) -> String {
+        self.fusion.as_ref().map_or_else(
+            || self.source.attribution.clone(),
+            |f| format!("{}; {}", self.source.attribution, f.attribution),
+        )
+    }
 }
 pub fn is_sha(s: &str) -> bool {
     s.len() == 64
@@ -85,6 +113,14 @@ impl Manifest {
             !self.source.attribution.trim().is_empty() && !self.source.license.trim().is_empty(),
             "missing data attribution"
         );
+        if let Some(f) = &self.fusion {
+            ensure!(
+                is_sha(&f.sha256)
+                    && f.license == "CDLA-Permissive-2.0"
+                    && f.attribution.contains("Overture"),
+                "invalid fusion provenance"
+            );
+        }
         let [w, s, e, n] = self.bounds;
         ensure!(
             w <= e
@@ -93,6 +129,16 @@ impl Manifest {
                 && Coordinate::new(e, n)?.in_saudi_envelope(),
             "invalid regional data extent"
         );
+        if let Some([sw, ss, se, sn]) = self.source_bounds {
+            ensure!(
+                [sw, ss, se, sn].iter().all(|v| v.is_finite())
+                    && sw <= w
+                    && ss <= s
+                    && se >= e
+                    && sn >= n,
+                "coverage exceeds source extent"
+            );
+        }
         Options {
             min_zoom: self.min_zoom,
             max_zoom: self.max_zoom,
@@ -117,11 +163,16 @@ pub const LAYERS: &[(&str, u8)] = &[
     ("landuse", 11),
     ("buildings", 15),
     ("places", 8),
+    ("railways", 12),
+    ("aviation", 10),
+    ("overture_places", 14),
 ];
 pub fn vector_layers(min_zoom: u8, max_zoom: u8) -> Vec<serde_json::Value> {
     LAYERS.iter().filter(|(_,min)| *min <= max_zoom).map(|(id,min)| {
         let mut fields = serde_json::json!({"osm_id":"String","class":"String","name":"String","name_ar":"String","name_en":"String"});
         if *id == "roads" { fields["taxi_graph_member"] = "Boolean".into(); }
+        if *id == "buildings" { fields["height_m"] = "Number".into(); }
+        if *id == "overture_places" { fields.as_object_mut().unwrap().remove("osm_id"); fields["source_id"]="String".into(); fields["source_attribution"]="String".into(); }
         serde_json::json!({"id":id,"minzoom":(*min).max(min_zoom),"maxzoom":max_zoom,"fields":fields})
     }).collect()
 }

@@ -427,3 +427,157 @@ fn geoparquet_wkb_and_crs() -> Result<()> {
     assert_eq!(c.active_release("riyadh-test")?, "v1");
     Ok(())
 }
+
+#[test]
+fn regional_audit_deterministic_and_explicit_outside_geometry() -> Result<()> {
+    use spector_map_data::regional::{audit, Bounds};
+    let (d, c) = setup();
+    fixture(
+        d.path(),
+        "a.geojson",
+        &collection(vec![point("inside", 46.7), point("outside", 48.0)]),
+    )?;
+    fixture(
+        d.path(),
+        "b.geojson",
+        &collection(vec![point("outside", 48.0), point("inside", 46.7)]),
+    )?;
+    for (release, filename) in [("v1", "a.geojson"), ("v2", "b.geojson")] {
+        let m = manifest(
+            d.path(),
+            release,
+            vec![input(
+                d.path(),
+                filename,
+                "regional",
+                Provider::Regional,
+                Format::GeoJson,
+            )?],
+            true,
+        )?;
+        c.sync(&m, false)?;
+    }
+    let b: Bounds = "46.45,24.45,47.05,25.05".parse()?;
+    let a1 = audit(&c.open("riyadh-test", Some("v1"))?, b)?;
+    let a2 = audit(&c.open("riyadh-test", Some("v2"))?, b)?;
+    assert_eq!(a1.total_records, 2);
+    assert_eq!(a1.datasets["regional"].geometry_bbox_intersects_region, 1);
+    assert_eq!(a1.datasets["regional"].geometry_bbox_outside_region, 1);
+    assert_eq!(a1.normalized_records_sha256, a2.normalized_records_sha256);
+    assert_ne!(a1.manifest_sha256, a2.manifest_sha256);
+    assert!(c.active_release("riyadh-test").is_err());
+    Ok(())
+}
+
+#[test]
+fn overture_cdla_places_reject_mixed_license() -> Result<()> {
+    let (d, c) = setup();
+    let make = |license: &str| {
+        json!({
+            "type":"Feature","id":"p1","geometry":{"type":"Point","coordinates":[46.7,24.7]},
+            "properties":{"theme":"places","type":"place","sources":[{"license":license}]}
+        })
+    };
+    for (version, license, success) in [
+        ("valid", "CDLA-Permissive-2.0", true),
+        ("mixed", "Apache-2.0", false),
+    ] {
+        let filename = format!("{version}.geojson");
+        fixture(d.path(), &filename, &collection(vec![make(license)]))?;
+        let mut source = input(
+            d.path(),
+            &filename,
+            "overture-places",
+            Provider::Overture,
+            Format::GeoJson,
+        )?;
+        source.theme = Some("places".into());
+        source.license = "CDLA-Permissive-2.0".into();
+        source.attribution = "Overture Maps".into();
+        let m = manifest(d.path(), version, vec![source], true)?;
+        assert_eq!(c.sync(&m, false).is_ok(), success);
+    }
+    Ok(())
+}
+
+#[test]
+fn sparse_region_selection_keeps_original_way_references_and_caps_ids() -> Result<()> {
+    use spector_map_data::{regional::Bounds, selection::select};
+    let d = tempfile::tempdir()?;
+    let pbf = fixture(
+        d.path(),
+        "fixture.pbf",
+        include_bytes!("fixtures/osmpbf-test.osm.pbf"),
+    )?;
+    // Only node 105 is inside the tiny box; the connected way still needs 106 and 108.
+    let bounds: Bounds = "11.628,52.122,11.629,52.123".parse()?;
+    let ids = d.path().join("selection.ids");
+    let s = select(&pbf, bounds, &ids, 100)?;
+    assert_eq!(s.nodes_inside, 1);
+    assert_eq!(s.requested_nodes, 3);
+    assert_eq!(s.requested_ways, 1);
+    let content = fs::read_to_string(&ids)?;
+    assert!(content.contains("n105\n"));
+    assert!(content.contains("n106\n"));
+    assert!(content.contains("n108\n"));
+    assert!(content.contains("w107\n"));
+    assert!(select(&pbf, bounds, &d.path().join("failed.ids"), 1).is_err());
+    assert!(!d.path().join("failed.ids").exists());
+    Ok(())
+}
+
+#[test]
+fn fusion_snapshot_pinning_reproducible_no_overwrite() -> Result<()> {
+    let (d, c) = setup();
+    fixture(
+        d.path(),
+        "fixture.pbf",
+        include_bytes!("fixtures/osmpbf-test.osm.pbf"),
+    )?;
+    let feature = json!({
+        "type":"Feature","id":"p1","geometry":{"type":"Point","coordinates":[46.7,24.7]},
+        "properties":{"theme":"places","type":"place","names":{"primary":"Test Pharmacy"},
+        "taxonomy":{"primary":"pharmacy"},"confidence":0.88,
+        "sources":[{"license":"CDLA-Permissive-2.0"}]}
+    });
+    fixture(d.path(), "places.geojson", &collection(vec![feature]))?;
+    let mut ov = input(
+        d.path(),
+        "places.geojson",
+        "overture-places",
+        Provider::Overture,
+        Format::GeoJson,
+    )?;
+    ov.theme = Some("places".into());
+    ov.license = "CDLA-Permissive-2.0".into();
+    let osm = input(
+        d.path(),
+        "fixture.pbf",
+        "osm",
+        Provider::OpenStreetMap,
+        Format::OsmPbf,
+    )?;
+    let m = manifest(d.path(), "fusion-source", vec![osm, ov], false)?;
+    let release = c.sync(&m, false)?;
+    let s = c.open("riyadh-test", Some("fusion-source"))?;
+    let a = d.path().join("a.json");
+    let b = d.path().join("b.json");
+    let first = spector_map_data::fusion::fuse(&s, &a)?;
+    let second = spector_map_data::fusion::fuse(&s, &b)?;
+    assert_eq!(first.artifact_sha256, second.artifact_sha256);
+    assert_eq!(fs::read(&a)?, fs::read(&b)?);
+    assert_eq!(first.report.manifest_sha256, release.manifest_sha256);
+    assert_eq!(first.report.input_records, release.stats.unique_records);
+    assert_eq!(first.report.stats.overture_points, 1);
+    assert_eq!(first.report.stats.overture_unlinked, 1);
+    assert_eq!(first.report.stats.auto_linked_pairs, 0);
+    let audit = spector_map_data::regional::audit(&s, "46.45,24.45,47.05,25.05".parse()?)?;
+    assert_eq!(
+        audit.normalized_records_sha256,
+        first.report.normalized_records_sha256
+    );
+    assert!(spector_map_data::fusion::fuse(&s, &a).is_err());
+    assert_eq!(fs::read(&a)?, fs::read(&b)?);
+    assert!(c.active_release("riyadh-test").is_err());
+    Ok(())
+}

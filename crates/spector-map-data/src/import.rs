@@ -232,6 +232,21 @@ fn make_feature(
             .context("Overture feature type required")?;
         ensure!(model::safe_name(ty), "invalid Overture type");
         kind = ty.to_owned();
+        // Places is multi-licensed upstream. A CDLA-only manifest must not
+        // silently include Apache/CC0/unknown records. Retain source arrays.
+        if theme == "places" && input.license == "CDLA-Permissive-2.0" {
+            let sources = props
+                .get("sources")
+                .and_then(Value::as_array)
+                .context("CDLA-only Overture places require explicit sources")?;
+            ensure!(
+                !sources.is_empty()
+                    && sources.iter().all(|source| {
+                        source.get("license").and_then(Value::as_str) == Some("CDLA-Permissive-2.0")
+                    }),
+                "CDLA-only Overture places contain another or unknown source license"
+            );
+        }
         if theme == "transportation" {
             match ty {
                 "connector" => ensure!(

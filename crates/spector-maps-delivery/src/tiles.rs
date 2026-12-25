@@ -7,7 +7,7 @@ use anyhow::{ensure, Result};
 use geo::orient::Direction;
 use geo::{
     Area, BooleanOps, Coord, CoordsIter, Geometry, LineString, MultiLineString, MultiPolygon,
-    Orient, Point, Polygon, Rect, Validation,
+    Orient, Point, Polygon, Rect, Simplify, Validation,
 };
 use geozero::{
     mvt::{tile, Message, TagsBuilder, Tile, TileValue},
@@ -104,7 +104,14 @@ fn clipped(
                 clip.clip(l, false)
                     .0
                     .iter()
-                    .map(|l| line(l, b))
+                    .map(|l| {
+                        let l = if xyz.z < 13 {
+                            l.simplify((b.right - b.left) / f64::from(EXTENT) * 1.0)
+                        } else {
+                            l.clone()
+                        };
+                        line(&l, b)
+                    })
                     .filter(|l| l.0.len() >= 2)
                     .collect(),
             );
@@ -173,7 +180,15 @@ impl<'a> Renderer<'a> {
                 let (k, v) = tags.insert_ref(key, value);
                 feature.tags.extend([k, v]);
             };
-            add("osm_id", TileValue::Str(f.osm_id.clone()));
+            if let Some(a) = &f.source_attribution {
+                add("source_id", TileValue::Str(f.osm_id.clone()));
+                add("source_attribution", TileValue::Str(a.clone()));
+            } else {
+                add("osm_id", TileValue::Str(f.osm_id.clone()));
+            }
+            if let Some(h) = f.height_m {
+                add("height_m", TileValue::Double(h));
+            }
             add("class", TileValue::Str(f.class.clone()));
             for (key, name) in ["name", "name_ar", "name_en"].into_iter().zip(&f.names) {
                 if let Some(n) = name {
@@ -234,6 +249,8 @@ mod tests {
             osm_id: "way:1".into(),
             names: [None, None, None],
             taxi_graph_member: Some(true),
+            height_m: None,
+            source_attribution: None,
             envelope: geometry.bounding_rect().unwrap(),
             geometry,
         };

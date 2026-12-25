@@ -1,0 +1,56 @@
+{
+  "manifest": {
+    "schema_version": 1,
+    "region": "sa-riyadh-ruh",
+    "release": "2026-12-24-map01",
+    "strict_references": false,
+    "inputs": [
+      {
+        "dataset": "osm-riyadh",
+        "provider": "open_street_map",
+        "format": "osm_pbf",
+        "upstream_release": "geofabrik-gcc-261224",
+        "theme": null,
+        "license": "ODbL-1.0",
+        "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+        "source_url": "https://download.geofabrik.de/asia/gcc-states/gcc-states-261224.osm.pbf",
+        "sha256": "c91b93f749d0460839d7a8835bdb762d71a9490ea56186f0e024e296a051345e",
+        "bytes": 10124116,
+        "file": "sources/region.osm.pbf"
+      },
+      {
+        "dataset": "overture-places-cdla",
+        "provider": "overture",
+        "format": "geo_parquet",
+        "upstream_release": "2026-12-16.0",
+        "theme": "places",
+        "license": "CDLA-Permissive-2.0",
+        "attribution": "Overture Maps Foundation; source attribution per feature; CDLA-Permissive-2.0 sources only",
+        "source_url": "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-12-16.0/theme=places/type=place/",
+        "sha256": "3a7de9e03a36f9be5fc85cf0165e70036cbb8b96f2f582407a512060765c3f58",
+        "bytes": 4577884,
+        "file": "sources/overture-00.parquet"
+      }
+    ]
+  },
+  "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+  "created_at": "2026-12-25T18:38:09.536759047Z",
+  "stats": {
+    "input_records": 1326887,
+    "unique_records": 1326887,
+    "duplicate_records": 0,
+    "missing_way_nodes": 0,
+    "missing_relation_members": 1317,
+    "missing_overture_connectors": 0,
+    "kinds": {
+      "node": 1054073,
+      "place": 39671,
+      "relation": 851,
+      "way": 232292
+    },
+    "datasets": {
+      "osm-riyadh": 1287216,
+      "overture-places-cdla": 39671
+    }
+  }
+}

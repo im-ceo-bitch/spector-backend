@@ -42,7 +42,7 @@ pub enum RouteError {
 enum State {
     Start,
     Begin(usize),
-    After(u32),
+    After(u32, u32),
     Finish(usize),
     Goal(usize),
 }
@@ -148,6 +148,19 @@ impl SpeedOverlay {
         self.speeds.get(&edge_id).copied()
     }
 }
+#[derive(Clone)]
+struct Continuation {
+    snap: Snap,
+    incoming: Option<u32>,
+    path_state: u32,
+    already_entered: bool,
+}
+#[derive(Default)]
+struct Constraints<'a> {
+    origin: Option<Continuation>,
+    destination: Option<Snap>,
+    blocked: &'a [u32],
+}
 pub struct Router<'a> {
     graph: GraphRef<'a>,
     full: Vec<Metrics>,
@@ -212,12 +225,105 @@ impl<'a> Router<'a> {
             same_road_path,
         })
     }
+    /// Bounded spur sampling: suppress individual internal physical road
+    /// segments, search using the exact primary endpoints, then keep distinct
+    /// paths with reasonable detours. Per candidate limits apply; at most 7
+    /// extra searches. Not an exhaustive k-shortest algorithm.
+    pub fn alternatives(
+        &self,
+        request: RouteRequest,
+        limits: SearchLimits,
+        max: usize,
+    ) -> Result<RouteAlternatives, RouteError> {
+        if !(1..=3).contains(&max) {
+            return Err(RouteError::InvalidRequest("alternative count must be 1..3"));
+        }
+        let primary = self.route_with_limits(request, limits)?;
+        let mut found = Vec::new();
+        let mut attempted = 0;
+        let mut exhausted = 0;
+        let mut tried = std::collections::HashSet::new();
+        if primary.segments.len() > 2 && primary.score.road_cost > 0 {
+            for ratio in [0.50, 0.25, 0.75, 0.15, 0.85, 0.35, 0.65] {
+                let i = ((primary.segments.len() - 1) as f64 * ratio).round() as usize;
+                if i == 0 || i + 1 >= primary.segments.len() {
+                    continue;
+                }
+                let e = self.edge(primary.segments[i].edge_id);
+                if !tried.insert((e.osm_way, e.segment)) {
+                    continue;
+                }
+                let mut blocked = vec![primary.segments[i].edge_id];
+                for (id, out) in self.graph.outgoing(e.to).map_err(RouteError::Spatial)? {
+                    if out.osm_way == e.osm_way && out.segment == e.segment && out.to == e.from {
+                        blocked.push(id);
+                    }
+                }
+                if blocked.contains(&primary.origin_snap.edge_id)
+                    || blocked.contains(&primary.destination_snap.edge_id)
+                {
+                    continue;
+                }
+                attempted += 1;
+                match self.route_internal(
+                    request,
+                    limits,
+                    None,
+                    Constraints {
+                        origin: Some(Continuation {
+                            snap: primary.origin_snap.clone(),
+                            incoming: None,
+                            path_state: 0,
+                            already_entered: false,
+                        }),
+                        destination: Some(primary.destination_snap.clone()),
+                        blocked: &blocked,
+                    },
+                ) {
+                    Ok(route)
+                        if route.score.road_cost
+                            <= primary.score.road_cost.saturating_mul(3) / 2
+                            && overlap(&primary, &route) <= 0.80 =>
+                    {
+                        found.push(route)
+                    }
+                    Ok(_) | Err(RouteError::NoRoute) | Err(RouteError::NoSnap(_)) => {}
+                    Err(RouteError::SearchBudget) | Err(RouteError::OutputBudget) => exhausted += 1,
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        found.sort_by(|a, b| {
+            a.score
+                .total
+                .cmp(&b.score.total)
+                .then(a.distance_m.total_cmp(&b.distance_m))
+        });
+        let mut alternatives = Vec::new();
+        for route in found {
+            if alternatives
+                .iter()
+                .all(|other| overlap(other, &route) <= 0.80)
+            {
+                alternatives.push(route);
+                if alternatives.len() == max {
+                    break;
+                }
+            }
+        }
+        Ok(RouteAlternatives {
+            primary,
+            alternatives,
+            candidates_attempted: attempted,
+            search_budget_exhaustions: exhausted,
+        })
+    }
     pub fn route_with_limits(
         &self,
         request: RouteRequest,
         limits: SearchLimits,
     ) -> Result<Route, RouteError> {
-        self.route_internal(request, limits, None, None)
+        self.route_internal(request, limits, None, Constraints::default())
     }
     pub fn speed_overlay(
         &self,
@@ -249,7 +355,7 @@ impl<'a> Router<'a> {
         limits: SearchLimits,
         overlay: &SpeedOverlay,
     ) -> Result<Route, RouteError> {
-        self.route_internal(request, limits, Some(overlay), None)
+        self.route_internal(request, limits, Some(overlay), Constraints::default())
     }
     /// Stop at the first leg's actual directed road point; resume from that
     /// exact snap rather than silently jumping to another road or carriageway.
@@ -266,7 +372,7 @@ impl<'a> Router<'a> {
                 "ride legs require the same requested pickup point",
             ));
         }
-        let a = self.route_internal(first, limits, overlay, None)?;
+        let a = self.route_internal(first, limits, overlay, Constraints::default())?;
         let incoming = if self.endpoint(&a.destination_snap).is_some() {
             a.segments
                 .last()
@@ -275,11 +381,30 @@ impl<'a> Router<'a> {
         } else {
             None
         };
+        let mut path_state = 0;
+        for s in &a.segments {
+            path_state = self
+                .graph
+                .advance_restrictions(path_state, s.edge_id)
+                .ok_or(RouteError::Invariant("invalid first leg via-way context"))?;
+        }
+        let already_entered = self.endpoint(&a.destination_snap).is_none()
+            && a.segments
+                .last()
+                .is_some_and(|s| s.edge_id == a.destination_snap.edge_id);
         let b = self.route_internal(
             second,
             limits,
             overlay,
-            Some((a.destination_snap.clone(), incoming)),
+            Constraints {
+                origin: Some(Continuation {
+                    snap: a.destination_snap.clone(),
+                    incoming,
+                    path_state,
+                    already_entered,
+                }),
+                ..Constraints::default()
+            },
         )?;
         Ok((a, b))
     }
@@ -288,14 +413,19 @@ impl<'a> Router<'a> {
         request: RouteRequest,
         limits: SearchLimits,
         overlay: Option<&SpeedOverlay>,
-        forced_origin: Option<(Snap, Option<u32>)>,
+        constraints: Constraints<'_>,
     ) -> Result<Route, RouteError> {
         validate_request(request, limits)?;
         if overlay.is_some_and(|o| o.graph_sha256 != self.graph_sha256) {
             return Err(RouteError::InvalidRequest("speed overlay graph mismatch"));
         }
-        let initial_incoming = forced_origin.as_ref().and_then(|(_, incoming)| *incoming);
-        let origins = if let Some((snap, _)) = forced_origin {
+        let initial_incoming = constraints.origin.as_ref().and_then(|c| c.incoming);
+        let initial_path_state = constraints.origin.as_ref().map_or(0, |c| c.path_state);
+        let initial_entered = constraints
+            .origin
+            .as_ref()
+            .is_some_and(|c| c.already_entered);
+        let origins = if let Some(Continuation { snap, .. }) = constraints.origin {
             if snap.distance_m > request.options.snap_radius_m
                 || !self.allowed(None, snap.edge_id, request.options)
             {
@@ -305,18 +435,30 @@ impl<'a> Router<'a> {
         } else {
             self.snaps(request.origin, request.options, "origin")?
         };
-        let destinations = self.snaps(request.destination, request.options, "destination")?;
+        let destinations = if let Some(snap) = constraints.destination {
+            if snap.distance_m > request.options.snap_radius_m
+                || !self.allowed(None, snap.edge_id, request.options)
+            {
+                return Err(RouteError::NoSnap("fixed destination"));
+            }
+            vec![snap]
+        } else {
+            self.snaps(request.destination, request.options, "destination")?
+        };
         let index = DestinationIndex::new(self, destinations.into_iter().map(|s| (0, s)));
         let mut search = Search::new(self, request, origins, &index);
         search.overlay = overlay;
         search.initial_incoming = initial_incoming;
+        search.initial_path_state = initial_path_state;
+        search.initial_entered = initial_entered;
+        search.blocked = constraints.blocked;
         let mut node_heuristics = HashMap::new();
         let mut budget = Budget::new(limits, search.origins.len(), search.index.snaps.len());
         let found = astar(
             &State::Start,
             |state| search.successors(*state, &mut budget),
             |state| match *state {
-                State::After(edge) => *node_heuristics
+                State::After(edge, _) => *node_heuristics
                     .entry(self.edge(edge).to)
                     .or_insert_with(|| search.heuristic(*state)),
                 _ => search.heuristic(*state),
@@ -514,6 +656,9 @@ struct Search<'r, 'g> {
     index: &'r DestinationIndex,
     overlay: Option<&'r SpeedOverlay>,
     initial_incoming: Option<u32>,
+    initial_path_state: u32,
+    initial_entered: bool,
+    blocked: &'r [u32],
 }
 impl<'r, 'g> Search<'r, 'g> {
     fn new(
@@ -529,6 +674,9 @@ impl<'r, 'g> Search<'r, 'g> {
             index,
             overlay: None,
             initial_incoming: None,
+            initial_path_state: 0,
+            initial_entered: false,
+            blocked: &[],
         }
     }
     /// Only examine endpoint candidates physically reachable from this state.
@@ -597,9 +745,30 @@ impl<'r, 'g> Search<'r, 'g> {
                 .router
                 .endpoint(&self.origins[i])
                 .map(|n| (n, self.initial_incoming)),
-            State::After(e) => Some((self.router.edge(e).to, Some(e))),
+            State::After(e, _) => Some((self.router.edge(e).to, Some(e))),
             _ => None,
         }
+    }
+    fn advance(&self, state: State, edge: u32) -> Option<u32> {
+        if self.blocked.contains(&edge) {
+            return None;
+        }
+        let context = match state {
+            State::Begin(i) => {
+                // A waypoint inside a directed edge continues the edge already
+                // entered by the first leg, without replaying its symbol twice.
+                if self.initial_entered
+                    && self.router.endpoint(&self.origins[i]).is_none()
+                    && self.origins[i].edge_id == edge
+                {
+                    return Some(self.initial_path_state);
+                }
+                self.initial_path_state
+            }
+            State::After(_, history) => history,
+            _ => return None,
+        };
+        self.router.graph.advance_restrictions(context, edge)
     }
     fn finish(&self, state: State, dest: &Snap) -> Option<Finish> {
         if let Some((node, incoming)) = self.at_node(state) {
@@ -609,6 +778,7 @@ impl<'r, 'g> Search<'r, 'g> {
             if self.router.endpoint(dest).is_none()
                 && self.router.edge(dest.edge_id).from == node
                 && self.router.allowed(incoming, dest.edge_id, self.options())
+                && self.advance(state, dest.edge_id).is_some()
             {
                 return Some(Finish::Traverse(self.router.prefix(dest)));
             }
@@ -616,7 +786,10 @@ impl<'r, 'g> Search<'r, 'g> {
         }
         if let State::Begin(i) = state {
             let origin = &self.origins[i];
-            if origin.edge_id == dest.edge_id && origin.fraction <= dest.fraction {
+            if origin.edge_id == dest.edge_id
+                && origin.fraction <= dest.fraction
+                && self.advance(state, dest.edge_id).is_some()
+            {
                 return Some(Finish::Traverse(self.router.direct(origin, dest)));
             }
         }
@@ -645,7 +818,7 @@ impl<'r, 'g> Search<'r, 'g> {
                 }
             }
             State::Goal(_) => {}
-            State::Begin(_) | State::After(_) => {
+            State::Begin(_) | State::After(_, _) => {
                 let (first, second) = self.destination_indices(state);
                 for &i in first.iter().chain(second) {
                     if !budget.examine() {
@@ -671,7 +844,12 @@ impl<'r, 'g> Search<'r, 'g> {
                             return Vec::new();
                         }
                         if self.router.allowed(incoming, id, self.options()) {
-                            next.push((State::After(id), self.cost(self.router.full_piece(id))));
+                            if let Some(history) = self.advance(state, id) {
+                                next.push((
+                                    State::After(id, history),
+                                    self.cost(self.router.full_piece(id)),
+                                ));
+                            }
                         }
                     }
                 } else if let State::Begin(i) = state {
@@ -680,7 +858,9 @@ impl<'r, 'g> Search<'r, 'g> {
                     }
                     let snap = &self.origins[i];
                     let piece = self.router.suffix(snap);
-                    next.push((State::After(snap.edge_id), self.cost(piece)));
+                    if let Some(history) = self.advance(state, snap.edge_id) {
+                        next.push((State::After(snap.edge_id, history), self.cost(piece)));
+                    }
                 }
             }
         }
@@ -689,7 +869,7 @@ impl<'r, 'g> Search<'r, 'g> {
     fn heuristic(&self, state: State) -> u64 {
         let p = match state {
             State::Begin(i) => self.origins[i].coordinate,
-            State::After(e) => self.router.node(self.router.edge(e).to),
+            State::After(e, _) => self.router.node(self.router.edge(e).to),
             _ => return 0,
         };
         // Triangle inequality: any retained destination is at most radius from
@@ -706,15 +886,15 @@ impl<'r, 'g> Search<'r, 'g> {
     fn transition_piece(&self, from: State, to: State) -> Result<Option<Piece>, RouteError> {
         Ok(match (from, to) {
             (State::Start, State::Begin(_)) | (State::Finish(_), State::Goal(_)) => None,
-            (State::Begin(i), State::After(edge)) => {
+            (State::Begin(i), State::After(edge, _)) => {
                 if self.router.endpoint(&self.origins[i]).is_some() {
                     Some(self.router.full_piece(edge))
                 } else {
                     Some(self.router.suffix(&self.origins[i]))
                 }
             }
-            (State::After(_), State::After(edge)) => Some(self.router.full_piece(edge)),
-            (state @ (State::Begin(_) | State::After(_)), State::Finish(i)) => {
+            (State::After(_, _), State::After(edge, _)) => Some(self.router.full_piece(edge)),
+            (state @ (State::Begin(_) | State::After(_, _)), State::Finish(i)) => {
                 match self.finish(state, &self.index.snaps[i]) {
                     Some(Finish::Here) => None,
                     Some(Finish::Traverse(p)) => Some(p),
@@ -806,6 +986,19 @@ impl<'r, 'g> Search<'r, 'g> {
                 ));
             }
         }
+        let mut history = self.initial_path_state;
+        for (i, s) in segments.iter().enumerate() {
+            if i == 0 && self.initial_entered && origin.edge_id == s.edge_id {
+                continue;
+            }
+            history = self
+                .router
+                .graph
+                .advance_restrictions(history, s.edge_id)
+                .ok_or(RouteError::Invariant(
+                    "via-way restriction in reconstructed path",
+                ))?;
+        }
         let a = self.router.graph.artifact();
         Ok(Route {
             schema_version: ROUTE_SCHEMA,
@@ -843,6 +1036,27 @@ impl<'r, 'g> Search<'r, 'g> {
             },
             search: stats,
         })
+    }
+}
+fn overlap(a: &Route, b: &Route) -> f64 {
+    let lengths = |r: &Route| {
+        let mut map = HashMap::<(i64, u32), f64>::new();
+        for s in &r.segments {
+            *map.entry((s.osm_way, s.osm_segment)).or_default() += s.distance_m;
+        }
+        map
+    };
+    let x = lengths(a);
+    let y = lengths(b);
+    let common = x
+        .iter()
+        .map(|(k, d)| d.min(*y.get(k).unwrap_or(&0.0)))
+        .sum::<f64>();
+    let denom = a.distance_m.min(b.distance_m);
+    if denom <= 0.0 {
+        1.0
+    } else {
+        (common / denom).clamp(0.0, 1.0)
     }
 }
 fn validate_request(request: RouteRequest, limits: SearchLimits) -> Result<(), RouteError> {
@@ -945,7 +1159,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(pairs, 648);
+        assert_eq!(pairs, 968);
         Ok(())
     }
     #[test]

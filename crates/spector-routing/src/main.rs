@@ -1,3 +1,4 @@
+mod audit;
 use anyhow::{ensure, Context, Result};
 use clap::{Parser, Subcommand};
 use spector_road_graph::storage;
@@ -34,6 +35,22 @@ enum Command {
         max_examined: usize,
         #[arg(long, default_value_t = 100_000)]
         max_segments: usize,
+    },
+    /// Generate bounded, distinct alternatives with fixed road endpoints.
+    Alternatives {
+        graph: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long, default_value_t = 2)]
+        count: usize,
+    },
+    /// Audit A* against one-target Dijkstra on a seeded real-graph corpus.
+    Audit {
+        graph: PathBuf,
+        #[arg(long, default_value_t = 200)]
+        count: usize,
+        #[arg(long, default_value_t = 20261224)]
+        seed: u64,
     },
     /// Compare static fastest and shortest objectives; flag identical road paths.
     Compare {
@@ -75,6 +92,21 @@ fn main() -> Result<()> {
                     max_segments,
                 },
             )?)
+        }
+        Command::Alternatives {
+            graph,
+            request,
+            count,
+        } => {
+            let req = read_request(&request)?;
+            let graph = storage::load(&graph)?;
+            let router = Router::new(&graph)?;
+            output(&router.alternatives(req, SearchLimits::default(), count)?)
+        }
+        Command::Audit { graph, count, seed } => {
+            let graph = storage::load(&graph)?;
+            let report = audit::run(&graph, count, seed)?;
+            output(&report)
         }
         Command::Compare { graph, request } => {
             let req = read_request(&request)?;

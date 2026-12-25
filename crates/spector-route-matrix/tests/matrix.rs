@@ -136,7 +136,7 @@ fn all_fixture_nodes_and_partial_edges_match_individual_astar() -> Result<()> {
             }
         }
     }
-    assert_eq!(cases, 3872);
+    assert_eq!(cases, 5408);
     Ok(())
 }
 #[test]
