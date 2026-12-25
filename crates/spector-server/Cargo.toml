@@ -10,6 +10,11 @@ name = "spector-backend"
 path = "src/main.rs"
 
 [dependencies]
+serde_json.workspace = true
+spector-geocoding.workspace = true
+spector-maps-delivery.workspace = true
+spector-simulation.workspace = true
+spector-demand.workspace = true
 spector-eta.workspace = true
 spector-traffic.workspace = true
 spector-telemetry.workspace = true
@@ -32,5 +37,4 @@ tracing-subscriber.workspace = true
 workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 tower.workspace = true

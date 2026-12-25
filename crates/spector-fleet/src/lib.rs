@@ -438,6 +438,18 @@ pub fn rank_candidates(
     now: i64,
     rows: Vec<CandidateInput>,
 ) -> Result<CandidateResult, FleetError> {
+    let mut result = census_candidates(query, now, rows)?;
+    result.candidates.truncate(query.limit as usize);
+    Ok(result)
+}
+
+/// Complete bounded qualified supply census for trusted internal analytics.
+/// The normal API still paginates to its requested limit; census never silently truncates.
+pub fn census_candidates(
+    query: CandidateQuery,
+    now: i64,
+    rows: Vec<CandidateInput>,
+) -> Result<CandidateResult, FleetError> {
     let q = query.validate()?;
     if now <= 0 {
         return Err(FleetError::Internal);
@@ -501,7 +513,6 @@ pub fn rank_candidates(
             .total_cmp(&b.distance_m)
             .then(a.vehicle_id.cmp(&b.vehicle_id))
     });
-    candidates.truncate(q.limit as usize);
     Ok(CandidateResult {
         schema_version: SCHEMA,
         evaluated_at_ms: now,

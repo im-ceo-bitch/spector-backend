@@ -7,6 +7,15 @@ publish.workspace = true
 build = "build.rs"
 
 [dependencies]
+anyhow.workspace = true
+spector-geocoding.workspace = true
+spector-mobile.workspace = true
+subtle.workspace = true
+spector-simulation.workspace = true
+spector-enterprise.workspace = true
+spector-mobility.workspace = true
+spector-demand.workspace = true
+spector-pricing.workspace = true
 spector-dispatch.workspace = true
 spector-fleet.workspace = true
 spector-trip.workspace = true

@@ -536,3 +536,215 @@ async fn dispatch_atomic_replay_no_match_stale_supply_and_race() {
     assert!(no_match.decision.command.is_none());
     assert!(s.dispatch_commit(t, &empty, None).await.unwrap().replayed);
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL in TEST_DATABASE_URL"]
+async fn fare_atomic_quote_accept_retire_finalize_and_tenant_isolation() {
+    use spector_eta::EstimateBasis;
+    use spector_pricing::{
+        AcceptRequest, Evidence, FareError, FareKind, FareStore, FinalizeRequest, Market,
+        PolicySource, QuoteRequest, Tariff, TaxMode, TaxPolicy,
+    };
+    use spector_traffic::SnapshotStatus;
+    let url = std::env::var("TEST_DATABASE_URL").unwrap();
+    let s = PostgresStore::connect(&url, 12).await.unwrap();
+    s.migrate().await.unwrap();
+    s.bind_runtime_mode(RuntimeMode::Sandbox).await.unwrap();
+    s.fare_ready().await.unwrap();
+    let (t, other) = (tenant(), tenant());
+    let now = now_ms();
+    let tariff = Tariff {
+        id: id(),
+        code: id().to_string(),
+        version: 1,
+        market: Market::Riyadh,
+        service_class: ServiceClass::Comfort,
+        kind: FareKind::AppUpfront,
+        source: PolicySource::Synthetic,
+        approval_ref: "fixture-only".into(),
+        graph_sha256: "a".repeat(64),
+        valid_from_ms: now - 60_000,
+        valid_until_ms: now + 600_000,
+        quote_ttl_seconds: 120,
+        base_halalas: 500,
+        per_km_halalas: 200,
+        per_minute_halalas: 60,
+        booking_halalas: 100,
+        fixed_discount_halalas: 0,
+        multiplier_bps: 10000,
+        max_multiplier_bps: 10000,
+        min_halalas: 700,
+        max_halalas: 15_000,
+        tax: TaxPolicy {
+            mode: TaxMode::Inclusive,
+            vat_bps: 1500,
+            treatment_ref: "fixture-vat".into(),
+        },
+        platform_share_bps: 1500,
+        avoid_tolls: false,
+    };
+    let (x, y) = tokio::join!(
+        s.fare_tariff_publish(t, tariff.clone()),
+        s.fare_tariff_publish(t, tariff.clone())
+    );
+    assert_ne!(x.unwrap().replayed, y.unwrap().replayed);
+    assert!(matches!(
+        s.fare_tariff(other, tariff.id).await,
+        Err(FareError::NotFound)
+    ));
+    assert_eq!(s.fare_tariffs(t, None, 10).await.unwrap().items.len(), 1);
+    let mut overlapping = tariff.clone();
+    overlapping.id = id();
+    overlapping.version = 2;
+    assert!(matches!(
+        s.fare_tariff_publish(t, overlapping.clone()).await,
+        Err(FareError::Conflict)
+    ));
+    let trip = s.create_trip(t, request()).await.unwrap().trip;
+    let shift = setup(&s, t).await;
+    fix(&s, t, shift.vehicle_id, 100).await;
+    let r = QuoteRequest {
+        quote_id: id(),
+        tariff_id: tariff.id,
+        expected_revision: trip.revision,
+    };
+    let e = Evidence {
+        graph_sha256: tariff.graph_sha256.clone(),
+        origin: trip.request.pickup,
+        destination: trip.request.dropoff,
+        distance_m: 7500,
+        driving_seconds: 600,
+        traffic_status: SnapshotStatus::Missing,
+        traffic_as_of_ms: None,
+        estimate_basis: EstimateBasis::StaticBaseline,
+        evaluated_at_ms: now_ms(),
+        uses_toll_road: false,
+    };
+    let (a, b) = tokio::join!(
+        s.fare_issue(t, trip.request.id, r, e.clone()),
+        s.fare_issue(t, trip.request.id, r, e.clone())
+    );
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert_eq!(a.item, b.item);
+    assert_ne!(a.replayed, b.replayed);
+    assert!(s
+        .fare_quote_lookup(other, trip.request.id, r.quote_id)
+        .await
+        .unwrap()
+        .is_none());
+    let mut changed = r;
+    changed.expected_revision += 1;
+    assert!(matches!(
+        s.fare_issue(t, trip.request.id, changed, e.clone()).await,
+        Err(FareError::Conflict)
+    ));
+    let r2 = QuoteRequest {
+        quote_id: id(),
+        ..r
+    };
+    s.fare_issue(t, trip.request.id, r2, e.clone())
+        .await
+        .unwrap();
+    let ar = AcceptRequest {
+        quote_id: r.quote_id,
+        expected_revision: 1,
+    };
+    let (a, b) = tokio::join!(
+        s.fare_accept(t, trip.request.id, ar),
+        s.fare_accept(t, trip.request.id, ar)
+    );
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert_eq!(a.item, b.item);
+    assert_ne!(a.replayed, b.replayed);
+    assert!(matches!(
+        s.fare_accept(
+            t,
+            trip.request.id,
+            AcceptRequest {
+                quote_id: r2.quote_id,
+                expected_revision: 1
+            }
+        )
+        .await,
+        Err(FareError::Conflict)
+    ));
+    assert!(matches!(
+        s.fare_finalize(
+            t,
+            trip.request.id,
+            FinalizeRequest {
+                expected_revision: 1
+            }
+        )
+        .await,
+        Err(FareError::Conflict)
+    ));
+    // Retirement prevents new unaccepted quotes but preserves existing agreement.
+    let retired = s.fare_tariff_retire(t, tariff.id).await.unwrap();
+    assert!(retired.item.retired_at_ms.is_some());
+    assert!(s.fare_tariff_retire(t, tariff.id).await.unwrap().replayed);
+    overlapping.valid_from_ms = retired.item.retired_at_ms.unwrap();
+    overlapping.version = 2;
+    s.fare_tariff_publish(t, overlapping).await.unwrap();
+    let other_trip = s.create_trip(t, request()).await.unwrap().trip;
+    let other_req = QuoteRequest {
+        quote_id: id(),
+        tariff_id: tariff.id,
+        expected_revision: 1,
+    };
+    assert!(matches!(
+        s.fare_issue(t, other_trip.request.id, other_req, e).await,
+        Err(FareError::Expired)
+    ));
+    s.trip_command(t, trip.request.id, assign(shift, 1))
+        .await
+        .unwrap();
+    for (rev, action) in [
+        (2, Action::Accept),
+        (3, Action::Arrive),
+        (4, Action::Start),
+        (5, Action::Complete),
+    ] {
+        s.trip_command(t, trip.request.id, cmd(rev, action))
+            .await
+            .unwrap();
+    }
+    let f = s
+        .fare_finalize(
+            t,
+            trip.request.id,
+            FinalizeRequest {
+                expected_revision: 6,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(f.item.breakdown, a.item.quote.breakdown);
+    assert!(
+        s.fare_finalize(
+            t,
+            trip.request.id,
+            FinalizeRequest {
+                expected_revision: 6
+            }
+        )
+        .await
+        .unwrap()
+        .replayed
+    );
+    assert!(
+        s.fare_accept(t, trip.request.id, ar)
+            .await
+            .unwrap()
+            .replayed
+    );
+    assert!(s.fare_agreement(other, trip.request.id).await.is_err());
+    assert_eq!(
+        s.fare_agreement(t, trip.request.id)
+            .await
+            .unwrap()
+            .finalized
+            .unwrap(),
+        f.item
+    );
+}

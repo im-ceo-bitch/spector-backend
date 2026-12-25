@@ -137,7 +137,14 @@ impl Engine<'_> {
             if !selected.is_empty() {
                 let matrix = self
                     .matrix
-                    .get_or_init(|| spector_route_matrix::MatrixEngine::new(self.graph))
+                    .get_or_init(|| match &self.graph {
+                        crate::search::GraphRef::Borrowed(g) => {
+                            spector_route_matrix::MatrixEngine::new(g)
+                        }
+                        crate::search::GraphRef::Shared(g) => {
+                            spector_route_matrix::MatrixEngine::from_shared(g.clone())
+                        }
+                    })
                     .as_ref()
                     .map_err(|error| anyhow::anyhow!("approach engine: {error}"))?;
                 let result = matrix.matrix(MatrixRequest {

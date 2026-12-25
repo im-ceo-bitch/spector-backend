@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.18.0",
+  "runtime_mode": "sandbox",
+  "synthetic": true,
+  "scenario_name": "Jeddah–Makkah synthetic pilgrim corridor",
+  "scenario_sha256": "3dfa3570b809bddbbe90ce57eafddf6b002b454cb63604232513e85a12533f07",
+  "workload_sha256": "0f1caa0c19430a7c063b2cdf10d7c54b6340a397f1db98601ae61428b61ffee8",
+  "seed": 42,
+  "time_zone": "Asia/Riyadh",
+  "start_at_ms": 1797915600000,
+  "horizon_seconds": 21600,
+  "fleet_size": 1030,
+  "total_requests": 4500,
+  "currency": "SAR",
+  "route_evidence": {
+    "kind": "assumed"
+  },
+  "baseline": {
+    "policy": "greedy_nearest_eta",
+    "metrics": {
+      "counts": {
+        "requests": 4500,
+        "assigned": 2779,
+        "completed_by_horizon": 2385,
+        "in_flight_at_horizon": 394,
+        "no_passenger_route": 0,
+        "no_eligible_supply": 1721,
+        "pickup_sla_met": 2779
+      },
+      "assignment_rate_bps": 6175,
+      "pickup_sla_rate_bps": 10000,
+      "mean_pickup_seconds": 242,
+      "p50_pickup_seconds": 250,
+      "p95_pickup_seconds": 280,
+      "deadhead_meters": 3451200,
+      "passenger_meters": 167493000,
+      "busy_vehicle_seconds_in_horizon": 11554110,
+      "utilization_bps": 5193,
+      "projected_money": {
+        "gross_halalas": 35551080,
+        "net_halalas": 30914003,
+        "vat_halalas": 4637077,
+        "platform_halalas": 4637656,
+        "supplier_halalas": 26276347,
+        "estimated_variable_cost_halalas": 17496605,
+        "supplier_contribution_halalas": 8779742
+      },
+      "completed_money": {
+        "gross_halalas": 28706329,
+        "net_halalas": 24962138,
+        "vat_halalas": 3744191,
+        "platform_halalas": 3744734,
+        "supplier_halalas": 21217404,
+        "estimated_variable_cost_halalas": 14114614,
+        "supplier_contribution_halalas": 7102790
+      }
+    },
+    "zones": [
+      {
+        "zone_id": "jed",
+        "origin_counts": {
+          "requests": 1486,
+          "assigned": 685,
+          "completed_by_horizon": 446,
+          "in_flight_at_horizon": 239,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 801,
+          "pickup_sla_met": 685
+        },
+        "available_at_horizon": 279
+      },
+      {
+        "zone_id": "jeddah",
+        "origin_counts": {
+          "requests": 465,
+          "assigned": 465,
+          "completed_by_horizon": 441,
+          "in_flight_at_horizon": 24,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 0,
+          "pickup_sla_met": 465
+        },
+        "available_at_horizon": 357
+      },
+      {
+        "zone_id": "makkah",
+        "origin_counts": {
+          "requests": 2549,
+          "assigned": 1629,
+          "completed_by_horizon": 1498,
+          "in_flight_at_horizon": 131,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 920,
+          "pickup_sla_met": 1629
+        },
+        "available_at_horizon": 0
+      }
+    ],
+    "phases": [
+      {
+        "name": "Arrival surge",
+        "start_second": 0,
+        "end_second": 7200,
+        "counts": {
+          "requests": 1500,
+          "assigned": 877,
+          "completed_by_horizon": 877,
+          "in_flight_at_horizon": 0,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 623,
+          "pickup_sla_met": 877
+        }
+      },
+      {
+        "name": "Regional return",
+        "start_second": 7200,
+        "end_second": 21600,
+        "counts": {
+          "requests": 3000,
+          "assigned": 1902,
+          "completed_by_horizon": 1508,
+          "in_flight_at_horizon": 394,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 1098,
+          "pickup_sla_met": 1902
+        }
+      }
+    ],
+    "peak_busy_vehicles": 913
+  },
+  "spector": {
+    "policy": "spector_max_cardinality_min_eta",
+    "metrics": {
+      "counts": {
+        "requests": 4500,
+        "assigned": 2779,
+        "completed_by_horizon": 2385,
+        "in_flight_at_horizon": 394,
+        "no_passenger_route": 0,
+        "no_eligible_supply": 1721,
+        "pickup_sla_met": 2779
+      },
+      "assignment_rate_bps": 6175,
+      "pickup_sla_rate_bps": 10000,
+      "mean_pickup_seconds": 242,
+      "p50_pickup_seconds": 250,
+      "p95_pickup_seconds": 280,
+      "deadhead_meters": 3451200,
+      "passenger_meters": 167493000,
+      "busy_vehicle_seconds_in_horizon": 11554110,
+      "utilization_bps": 5193,
+      "projected_money": {
+        "gross_halalas": 35551080,
+        "net_halalas": 30914003,
+        "vat_halalas": 4637077,
+        "platform_halalas": 4637656,
+        "supplier_halalas": 26276347,
+        "estimated_variable_cost_halalas": 17496605,
+        "supplier_contribution_halalas": 8779742
+      },
+      "completed_money": {
+        "gross_halalas": 28706329,
+        "net_halalas": 24962138,
+        "vat_halalas": 3744191,
+        "platform_halalas": 3744734,
+        "supplier_halalas": 21217404,
+        "estimated_variable_cost_halalas": 14114614,
+        "supplier_contribution_halalas": 7102790
+      }
+    },
+    "zones": [
+      {
+        "zone_id": "jed",
+        "origin_counts": {
+          "requests": 1486,
+          "assigned": 685,
+          "completed_by_horizon": 446,
+          "in_flight_at_horizon": 239,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 801,
+          "pickup_sla_met": 685
+        },
+        "available_at_horizon": 279
+      },
+      {
+        "zone_id": "jeddah",
+        "origin_counts": {
+          "requests": 465,
+          "assigned": 465,
+          "completed_by_horizon": 441,
+          "in_flight_at_horizon": 24,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 0,
+          "pickup_sla_met": 465
+        },
+        "available_at_horizon": 357
+      },
+      {
+        "zone_id": "makkah",
+        "origin_counts": {
+          "requests": 2549,
+          "assigned": 1629,
+          "completed_by_horizon": 1498,
+          "in_flight_at_horizon": 131,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 920,
+          "pickup_sla_met": 1629
+        },
+        "available_at_horizon": 0
+      }
+    ],
+    "phases": [
+      {
+        "name": "Arrival surge",
+        "start_second": 0,
+        "end_second": 7200,
+        "counts": {
+          "requests": 1500,
+          "assigned": 877,
+          "completed_by_horizon": 877,
+          "in_flight_at_horizon": 0,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 623,
+          "pickup_sla_met": 877
+        }
+      },
+      {
+        "name": "Regional return",
+        "start_second": 7200,
+        "end_second": 21600,
+        "counts": {
+          "requests": 3000,
+          "assigned": 1902,
+          "completed_by_horizon": 1508,
+          "in_flight_at_horizon": 394,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 1098,
+          "pickup_sla_met": 1902
+        }
+      }
+    ],
+    "peak_busy_vehicles": 913
+  },
+  "delta": {
+    "assigned": 0,
+    "completed_by_horizon": 0,
+    "assignment_rate_bps": 0,
+    "p95_pickup_seconds": 0,
+    "gross_halalas": 0,
+    "supplier_contribution_halalas": 0,
+    "deadhead_meters": 0
+  }
+}

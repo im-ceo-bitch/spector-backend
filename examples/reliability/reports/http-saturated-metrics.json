@@ -1,0 +1,146 @@
+{
+  "business_limit": 4,
+  "cpu_workers": 2,
+  "cpu_workers_available": 2,
+  "draining": false,
+  "latency_upper_bounds_ms": [
+    5,
+    10,
+    25,
+    50,
+    100,
+    250,
+    500,
+    1000,
+    2500,
+    5000,
+    10000,
+    30000
+  ],
+  "map_limit": 8,
+  "operation_slots_available": 4,
+  "schema_version": 1,
+  "transports": [
+    {
+      "counts": {
+        "admitted": 1294,
+        "cancelled": 0,
+        "client_error": 0,
+        "in_flight": 0,
+        "latency_bins": [
+          1294,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "latency_sum_ms": 905,
+        "rejected": 906,
+        "server_error": 0,
+        "success": 1294,
+        "timeout": 0,
+        "unavailable": 0
+      },
+      "transport": "operator_http"
+    },
+    {
+      "counts": {
+        "admitted": 0,
+        "cancelled": 0,
+        "client_error": 0,
+        "in_flight": 0,
+        "latency_bins": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "latency_sum_ms": 0,
+        "rejected": 0,
+        "server_error": 0,
+        "success": 0,
+        "timeout": 0,
+        "unavailable": 0
+      },
+      "transport": "passenger_http"
+    },
+    {
+      "counts": {
+        "admitted": 0,
+        "cancelled": 0,
+        "client_error": 0,
+        "in_flight": 0,
+        "latency_bins": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "latency_sum_ms": 0,
+        "rejected": 0,
+        "server_error": 0,
+        "success": 0,
+        "timeout": 0,
+        "unavailable": 0
+      },
+      "transport": "grpc"
+    },
+    {
+      "counts": {
+        "admitted": 0,
+        "cancelled": 0,
+        "client_error": 0,
+        "in_flight": 0,
+        "latency_bins": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "latency_sum_ms": 0,
+        "rejected": 0,
+        "server_error": 0,
+        "success": 0,
+        "timeout": 0,
+        "unavailable": 0
+      },
+      "transport": "map_http"
+    }
+  ],
+  "uptime_seconds": 0
+}

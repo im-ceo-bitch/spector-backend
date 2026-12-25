@@ -1,0 +1,21 @@
+[package]
+name = "spector-mobility"
+version = "0.16.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+spector-core.workspace = true
+spector-fleet.workspace = true
+spector-trip.workspace = true
+spector-dispatch.workspace = true
+spector-eta.workspace = true
+spector-telemetry.workspace = true
+
+[lints]
+workspace = true

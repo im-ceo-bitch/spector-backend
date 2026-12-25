@@ -8,7 +8,9 @@
 | SPECTOR_GRPC_ADDR | 127.0.0.1:50051 |
 | SPECTOR_DB_MAX_CONNECTIONS | 16 (1–512) |
 | SPECTOR_REQUEST_TIMEOUT_SECONDS | 10 (1–120) |
-| SPECTOR_CONCURRENCY_LIMIT | 128 (1–4096) shared data-operation permits |
+| SPECTOR_CONCURRENCY_LIMIT | 128 (1–4096) shared business ingress limit and separate data-operation limit |
+| SPECTOR_CPU_WORKERS | 2 (1–32, capped by concurrency limit); shared routing/ETA/geocoding blocking pool |
+| SPECTOR_OBSERVABILITY_HTTP_ADDR | unset by default; explicit distinct loopback address for private diagnostics |
 | SPECTOR_SHUTDOWN_TIMEOUT_SECONDS | 20 (1–120) |
 | SPECTOR_AUTO_MIGRATE | true; false for separate migration deployments |
 | SPECTOR_ALLOW_INSECURE_BIND | false; true only on a trusted private network behind TLS |
@@ -106,3 +108,11 @@ Do not run test scripts against production. See [FLEET.md](FLEET.md).
 
 ## Block 12
 Migration 0005 adds trip and journal tables, active-claim indexes and runtime identity. Local MacBook Compose is preferred for Sandbox. Back up existing DB before migration and verify lock budget for the new session identity constraint. Operator must reconcile lost/expired shifts with release/cancel/abort. Do not auto-relabel DBs. See TRIP.md and MACBOOK_SANDBOX.md.
+
+Block 19 adds a serving-only PostgreSQL session timeout, bounded ingress, private
+metrics and reproducible local measurements. See [Reliability](RELIABILITY.md).
+
+Block 20 production defaults intentionally differ from Sandbox. See
+[Production release](PRODUCTION_RELEASE.md) for mandatory private digest file,
+explicit migration command, restricted runtime role, graph pinning and remote
+PostgreSQL TLS. The existing auto-migrating container is Sandbox-only.

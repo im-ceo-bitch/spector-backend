@@ -255,3 +255,37 @@ fn pickup_batch_shares_route_pair_and_excludes_unsnappable_origin() -> Result<()
     assert_eq!(batch.context.snapshot_status, SnapshotStatus::Fresh);
     Ok(())
 }
+
+#[test]
+fn trusted_snap_guard_rejects_selected_road_points_without_changing_route_search() -> Result<()> {
+    let (_, engine) = prepared()?;
+    let request = || PickupBatchRequest {
+        graph_sha256: engine.graph_sha().into(),
+        origins: vec![c(46.6702, 24.7)],
+        pickup: c(46.6705, 24.7),
+        destination: c(46.6718, 24.7),
+        avoid_tolls: false,
+    };
+    let baseline = engine.pickup_batch(request(), None, NOW)?;
+    assert!(baseline.quotes[0].is_some());
+    let observed = std::cell::Cell::new(false);
+    let guarded = engine.pickup_batch_with_snap_guard(
+        request(),
+        None,
+        NOW,
+        |origin, arrival, departure| {
+            observed.set(true);
+            assert!(
+                origin.validate().is_ok()
+                    && arrival.validate().is_ok()
+                    && departure.validate().is_ok()
+            );
+            false // operator's road endpoint policy rejects the selected pair
+        },
+    )?;
+    assert!(observed.get());
+    assert_eq!(guarded.quotes, vec![None]);
+    let guarded = engine.pickup_batch_with_snap_guard(request(), None, NOW, |_, _, _| true)?;
+    assert_eq!(guarded.quotes, baseline.quotes);
+    Ok(())
+}

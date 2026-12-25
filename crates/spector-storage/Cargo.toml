@@ -6,6 +6,11 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+spector-mobile.workspace = true
+spector-enterprise.workspace = true
+spector-mobility.workspace = true
+spector-demand.workspace = true
+spector-pricing.workspace = true
 spector-dispatch.workspace = true
 spector-fleet.workspace = true
 spector-trip.workspace = true

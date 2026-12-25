@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "measurement": "offline_synthetic_simulation",
+  "platform": "Linux x86_64",
+  "scenario_sha256": "a8573614d8a8f15e8a86ebf67a3d86d2ef2de9afdf2bb08aa03fbce05e05cc03",
+  "workload_sha256": "76d3430573a96fa440060ced2ac37e9fd2d0aa8b6799cd32832c4c7856153588",
+  "logical_requests": 1000000,
+  "strategies": 2,
+  "wall_seconds": 3.262561,
+  "logical_requests_per_second": 306507.68,
+  "child_peak_rss_mib": 9.62,
+  "baseline_counts": {
+    "requests": 1000000,
+    "assigned": 832593,
+    "completed_by_horizon": 823194,
+    "in_flight_at_horizon": 9399,
+    "no_passenger_route": 0,
+    "no_eligible_supply": 167407,
+    "pickup_sla_met": 827573
+  },
+  "spector_counts": {
+    "requests": 1000000,
+    "assigned": 832605,
+    "completed_by_horizon": 823221,
+    "in_flight_at_horizon": 9384,
+    "no_passenger_route": 0,
+    "no_eligible_supply": 167395,
+    "pickup_sla_met": 827725
+  },
+  "route_evidence": {
+    "kind": "assumed"
+  }
+}

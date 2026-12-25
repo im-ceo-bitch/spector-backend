@@ -248,6 +248,28 @@ pub(crate) async fn locked_trip_candidate(
     revision: i64,
     query: CandidateQuery,
 ) -> Result<(Candidate, i64), FleetError> {
+    locked_candidate(conn, tenant, id, revision, query, None).await
+}
+
+/// Only the airport transaction may use a specific valid FIFO ticket.
+pub(crate) async fn locked_airport_candidate(
+    conn: &mut PgConnection,
+    tenant: Uuid,
+    id: Uuid,
+    revision: i64,
+    query: CandidateQuery,
+    ticket: Uuid,
+) -> Result<(Candidate, i64), FleetError> {
+    locked_candidate(conn, tenant, id, revision, query, Some(ticket)).await
+}
+async fn locked_candidate(
+    conn: &mut PgConnection,
+    tenant: Uuid,
+    id: Uuid,
+    revision: i64,
+    query: CandidateQuery,
+    allowed_ticket: Option<Uuid>,
+) -> Result<(Candidate, i64), FleetError> {
     let initial = session(conn, tenant, id, false)
         .await?
         .ok_or(FleetError::NotFound)?;
@@ -262,6 +284,28 @@ pub(crate) async fn locked_trip_candidate(
     }
     let now = clock(conn).await?;
     if !locked.is_available(now) {
+        return Err(FleetError::Inactive);
+    }
+    // Fleet session row lock serializes this check with queue admission.
+    // Do not let generic trip/dispatch consume airport-reserved supply.
+    let reserved: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM spector_airport_tickets aq
+        JOIN spector_mobility_policies mp ON mp.tenant_id=aq.tenant_id AND mp.id=aq.policy_id
+        WHERE aq.tenant_id=$1 AND aq.state='waiting' AND aq.expires_at_ms>$2
+          AND mp.retired_at_ms IS NULL AND mp.valid_from_ms<=$2 AND mp.valid_until_ms>$2
+          AND (aq.driver_id=$3 OR aq.vehicle_id=$4 OR aq.session_id=$5)
+          AND ($6::uuid IS NULL OR aq.id<>$6))",
+    )
+    .bind(tenant)
+    .bind(now)
+    .bind(locked.identity.driver_id)
+    .bind(locked.identity.vehicle_id)
+    .bind(id)
+    .bind(allowed_ticket)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(error)?;
+    if reserved {
         return Err(FleetError::Inactive);
     }
     let row = sqlx::query_as::<_, CandidateRow>("SELECT s.*,p.provider_kind,v.service_class,v.passenger_seats,v.wheelchair_accessible,t.lon,t.lat,t.recorded_at_ms,t.received_at_ms,t.accuracy_m
@@ -541,8 +585,31 @@ impl FleetStore for PostgresStore {
         let q = query.validate()?;
         let mut conn = self.pool.acquire().await.map_err(error)?;
         let now = clock(&mut conn).await?;
-        let [west, south, east, north] = q.nearby().bounds();
-        let rows=sqlx::query_as::<_,CandidateRow>("SELECT s.*,p.provider_kind,v.service_class,v.passenger_seats,v.wheelchair_accessible,t.lon,t.lat,t.recorded_at_ms,t.received_at_ms,t.accuracy_m
+        let mut result = census_at(&mut conn, tenant, q, now).await?;
+        result.candidates.truncate(q.limit as usize);
+        Ok(result)
+    }
+    async fn fleet_ready(&self) -> Result<(), FleetError> {
+        for sql in [
+            "SELECT 1 FROM spector_fleet_registry LIMIT 1",
+            "SELECT 1 FROM spector_fleet_sessions LIMIT 1",
+        ] {
+            sqlx::query(sql).execute(&self.pool).await.map_err(error)?;
+        }
+        Ok(())
+    }
+}
+
+/// Shared GPS-qualified supply query; permits one repeatable-read analysis snapshot.
+pub(crate) async fn census_at(
+    conn: &mut PgConnection,
+    tenant: TenantId,
+    q: CandidateQuery,
+    now: i64,
+) -> Result<CandidateResult, FleetError> {
+    let q = q.validate()?;
+    let [west, south, east, north] = q.nearby().bounds();
+    let rows=sqlx::query_as::<_,CandidateRow>("SELECT s.*,p.provider_kind,v.service_class,v.passenger_seats,v.wheelchair_accessible,t.lon,t.lat,t.recorded_at_ms,t.received_at_ms,t.accuracy_m
             FROM spector_telemetry_vehicles tv
             JOIN spector_telemetry_samples t ON t.tenant_id=tv.tenant_id AND t.vehicle_id=tv.vehicle_id AND t.sample_id=tv.latest_sample_id
             JOIN spector_fleet_sessions s ON s.tenant_id=tv.tenant_id AND s.vehicle_id=tv.vehicle_id
@@ -556,6 +623,11 @@ impl FleetStore for PostgresStore {
              AND NOT EXISTS (SELECT 1 FROM spector_trips tr WHERE tr.tenant_id=s.tenant_id
                AND tr.state IN ('assigned','accepted','arrived','in_progress')
                AND (tr.driver_id=s.driver_id OR tr.vehicle_id=s.vehicle_id))
+             AND NOT EXISTS (SELECT 1 FROM spector_airport_tickets aq
+               JOIN spector_mobility_policies mp ON mp.tenant_id=aq.tenant_id AND mp.id=aq.policy_id
+               WHERE aq.tenant_id=s.tenant_id AND aq.state='waiting' AND aq.expires_at_ms>$3
+                 AND mp.retired_at_ms IS NULL AND mp.valid_from_ms<=$3 AND mp.valid_until_ms>$3
+                 AND (aq.driver_id=s.driver_id OR aq.vehicle_id=s.vehicle_id OR aq.session_id=s.id))
              AND ($9::uuid IS NULL OR s.fleet_id=$9) AND ($10::text IS NULL OR p.provider_kind=$10)
              AND ($11::text IS NULL OR v.service_class=$11) AND v.passenger_seats >= $12 AND (NOT $13 OR v.wheelchair_accessible)
              LIMIT $14")
@@ -563,21 +635,11 @@ impl FleetStore for PostgresStore {
             .bind(MAX_FIX_ACCURACY_M).bind(q.fleet_id).bind(q.provider_kind.map(ProviderKind::as_str)).bind(q.service_class.map(ServiceClass::as_str))
             .bind(i16::from(q.min_seats)).bind(q.require_wheelchair_accessible).bind((MAX_NEARBY_CANDIDATES+1) as i64)
             .fetch_all(&mut *conn).await.map_err(error)?;
-        rank_candidates(
-            q,
-            now,
-            rows.into_iter()
-                .map(CandidateRow::input)
-                .collect::<Result<Vec<_>, _>>()?,
-        )
-    }
-    async fn fleet_ready(&self) -> Result<(), FleetError> {
-        for sql in [
-            "SELECT 1 FROM spector_fleet_registry LIMIT 1",
-            "SELECT 1 FROM spector_fleet_sessions LIMIT 1",
-        ] {
-            sqlx::query(sql).execute(&self.pool).await.map_err(error)?;
-        }
-        Ok(())
-    }
+    census_candidates(
+        q,
+        now,
+        rows.into_iter()
+            .map(CandidateRow::input)
+            .collect::<Result<Vec<_>, _>>()?,
+    )
 }

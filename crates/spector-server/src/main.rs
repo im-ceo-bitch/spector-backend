@@ -26,15 +26,27 @@ async fn main() -> Result<()> {
         Err(std::env::VarError::NotPresent) => RuntimeMode::Sandbox,
         Err(_) => anyhow::bail!("invalid SPECTOR_RUNTIME_MODE"),
     };
+    if runtime_mode == RuntimeMode::Production {
+        anyhow::ensure!(
+            !std::env::vars_os()
+                .any(|(key, _)| key.to_string_lossy().starts_with("SPECTOR_MOBILE_")),
+            "production cannot contain sandbox mobile origin settings"
+        );
+    }
     let args: Vec<_> = std::env::args().skip(1).collect();
     if let [mode, tenant, graph] = args.as_slice() {
         if mode == "--build-traffic" {
             let tenant = TenantId::new(tenant.parse().context("invalid tenant UUID")?)?;
             let graph = TrafficGraph::load(Path::new(graph))?;
+            verify_graph_pin(&graph, runtime_mode)?;
             let url = std::env::var("DATABASE_URL").context("DATABASE_URL required")?;
+            if runtime_mode == RuntimeMode::Production {
+                PostgresStore::validate_production_url(&url)?;
+            }
             let store = PostgresStore::connect(&url, 2).await?;
+            store.verify_schema().await?;
             store
-                .bind_runtime_mode(runtime_mode)
+                .verify_runtime_mode(runtime_mode)
                 .await
                 .context("database runtime identity mismatch or unavailable")?;
             let as_of = spector_telemetry::now_ms();
@@ -70,23 +82,41 @@ async fn main() -> Result<()> {
             anyhow::bail!("usage: spector-backend [--migrate-only | --prune-telemetry DAYS LIMIT | --build-traffic TENANT_UUID GRAPH_PATH]")
         }
     };
-    let config = Config::from_env()?;
-    let store =
-        Arc::new(PostgresStore::connect(&config.database_url, config.db_max_connections).await?);
+    let config = Config::from_env(runtime_mode)?;
+    if runtime_mode == RuntimeMode::Production {
+        PostgresStore::validate_production_url(&config.database_url)?;
+    }
     let auto_migrate = match std::env::var("SPECTOR_AUTO_MIGRATE") {
         Ok(value) => value
             .parse::<bool>()
             .context("invalid SPECTOR_AUTO_MIGRATE")?,
-        Err(std::env::VarError::NotPresent) => true,
+        Err(std::env::VarError::NotPresent) => runtime_mode == RuntimeMode::Sandbox,
         Err(_) => anyhow::bail!("invalid SPECTOR_AUTO_MIGRATE"),
     };
-    if mode == Some("--migrate-only") || (auto_migrate && prune.is_none()) {
+    anyhow::ensure!(
+        runtime_mode != RuntimeMode::Production || !auto_migrate || mode == Some("--migrate-only"),
+        "production requires a separate explicit migration step"
+    );
+    let store =
+        Arc::new(PostgresStore::connect(&config.database_url, config.db_max_connections).await?);
+    let migrating = mode == Some("--migrate-only") || (auto_migrate && prune.is_none());
+    if migrating {
+        store
+            .preflight_migration(runtime_mode)
+            .await
+            .context("database runtime marker preflight failed")?;
         store.migrate().await?;
+        store
+            .bind_runtime_mode(runtime_mode)
+            .await
+            .context("database runtime marker initialization failed")?;
     }
+    store.verify_schema().await?;
+    store
+        .verify_runtime_mode(runtime_mode)
+        .await
+        .context("database runtime marker mismatch or missing")?;
     store.ready().await?;
-    store.bind_runtime_mode(runtime_mode).await.context(
-        "database runtime identity mismatch, nonempty unmarked production database or unavailable",
-    )?;
     if let Some((days, limit)) = prune {
         let result = store.prune_telemetry(days, limit).await?;
         tracing::info!(
@@ -103,13 +133,36 @@ async fn main() -> Result<()> {
         store.close().await;
         return Ok(());
     }
-    // Bind both before spawning listeners, fail atomically if either is unavailable.
+    // Separate migration/maintenance pool from the serving pool.
+    store.close().await;
+    let store = Arc::new(
+        PostgresStore::connect_serving(
+            &config.database_url,
+            config.db_max_connections,
+            config.request_timeout,
+        )
+        .await?,
+    );
+    store.verify_schema().await?;
+    store.verify_runtime_mode(runtime_mode).await?;
+    if runtime_mode == RuntimeMode::Production {
+        store.verify_production_role().await?;
+    }
+    // Bind all listeners before spawning any, fail atomically on conflict.
     let http_listener = TcpListener::bind(config.http_addr)
         .await
         .context("HTTP bind failed")?;
     let grpc_listener = TcpListener::bind(config.grpc_addr)
         .await
         .context("gRPC bind failed")?;
+    let observability_listener = match config.observability_http_addr {
+        Some(addr) => Some(
+            TcpListener::bind(addr)
+                .await
+                .context("observability bind failed")?,
+        ),
+        None => None,
+    };
     let cancel = CancellationToken::new();
     let mut app = App::new(
         store.clone(),
@@ -117,26 +170,167 @@ async fn main() -> Result<()> {
         config.concurrency_limit,
         config.request_timeout,
     )
+    .with_cpu_workers(config.cpu_workers.min(config.concurrency_limit))
     .with_telemetry(store.clone())
     .with_fleet(store.clone())
     .with_trip(store.clone())
     .with_dispatch(store.clone())
+    .with_fare(store.clone())
+    .with_demand(store.clone())
+    .with_mobility(store.clone())
+    .with_enterprise(store.clone())
     .with_runtime_mode(runtime_mode);
+    if runtime_mode == RuntimeMode::Sandbox {
+        app = app.with_simulation();
+    }
+    let mut mobile_map_routes = None;
+    anyhow::ensure!(
+        std::env::var_os("SPECTOR_EXPECTED_GRAPH_SHA256").is_none()
+            || std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH").is_some(),
+        "expected graph hash configured but graph missing"
+    );
     if let Some(path) = std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH") {
         let graph =
             Arc::new(TrafficGraph::load(Path::new(&path)).context("load pinned traffic graph")?);
+        verify_graph_pin(&graph, runtime_mode)?;
         tracing::info!(graph_sha256=%graph.sha(), "traffic graph enabled");
         let eta = Arc::new(EtaEngine::new(graph.clone()).context("prepare pinned ETA engine")?);
+        if let Some(gazetteer_path) = std::env::var_os("SPECTOR_MOBILE_GAZETTEER_PATH") {
+            anyhow::ensure!(
+                runtime_mode == RuntimeMode::Sandbox,
+                "mobile maps origin is sandbox-only"
+            );
+            let artifact = spector_geocoding::storage::load(Path::new(&gazetteer_path))?;
+            let gazetteer_sha = spector_geocoding::storage::fingerprint(&artifact)?;
+            let archive = std::env::var("SPECTOR_MOBILE_MAP_ARCHIVE_PATH")
+                .context("mobile map archive required")?;
+            let sha =
+                std::env::var("SPECTOR_MOBILE_MAP_SHA256").context("mobile map SHA required")?;
+            let base = std::env::var("SPECTOR_MOBILE_MAP_BASE_URL")
+                .context("public map origin required")?;
+            let glyphs = std::env::var("SPECTOR_MOBILE_MAP_GLYPHS_URL").ok();
+            let pack = spector_maps_delivery::pack::Pack::open(Path::new(&archive), &sha)?;
+            anyhow::ensure!(
+                pack.manifest.graph_sha256 == graph.sha()
+                    && pack.manifest.gazetteer_sha256 == gazetteer_sha,
+                "map, graph and gazetteer must match exactly"
+            );
+            let engine = spector_geocoding::Engine::from_shared(artifact, graph.shared_graph())?;
+            let release = serde_json::json!({"version":pack.sha256,"graph_sha256":pack.manifest.graph_sha256,"gazetteer_sha256":gazetteer_sha,"bounds":pack.manifest.bounds,"min_zoom":pack.manifest.min_zoom,"max_zoom":pack.manifest.max_zoom,"attribution":pack.manifest.source.attribution,"labels_available":glyphs.is_some()});
+            mobile_map_routes = Some(spector_maps_delivery::service::content_router(
+                pack, &base, glyphs, 8,
+            )?);
+            app = app.with_mobile_maps(engine, release);
+        }
         app = app.with_traffic(graph, store.clone()).with_eta(eta);
+    }
+    if let Some(path) = std::env::var_os("SPECTOR_MOBILE_SIMULATION_SCENARIO_PATH") {
+        anyhow::ensure!(
+            runtime_mode == RuntimeMode::Sandbox,
+            "mobile simulation is sandbox-only"
+        );
+        let bytes = std::fs::read(path)?;
+        anyhow::ensure!(bytes.len() <= 1024 * 1024, "scenario template too large");
+        let scenario: spector_simulation::Scenario = serde_json::from_slice(&bytes)?;
+        app = app.with_mobile_scenario(scenario)?;
+    }
+    let mut mobile_http = None;
+    if let Ok(sessions) = std::env::var("SPECTOR_MOBILE_SESSIONS_JSON") {
+        if runtime_mode == RuntimeMode::Sandbox {
+            anyhow::ensure!(
+                std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH").is_some(),
+                "mobile sandbox requires a pinned graph"
+            );
+            let addr: std::net::SocketAddr = std::env::var("SPECTOR_MOBILE_HTTP_ADDR")
+                .unwrap_or_else(|_| "127.0.0.1:8081".into())
+                .parse()
+                .context("invalid mobile HTTP address")?;
+            anyhow::ensure!(addr.ip().is_loopback(), "mobile origin must bind loopback");
+            let listener = TcpListener::bind(addr)
+                .await
+                .context("mobile HTTP bind failed")?;
+            app = app
+                .with_mobile(&sessions, store.clone())
+                .context("invalid mobile sandbox session configuration")?;
+            let mut router = http::mobile_router(app.clone(), config.request_timeout);
+            if let Some(maps) = mobile_map_routes.take() {
+                router = router.merge(http::map_admission(maps, &app, config.request_timeout));
+            }
+            mobile_http = Some((listener, router));
+            tracing::info!(mobile_http=%addr, "isolated sandbox passenger origin enabled");
+        } else {
+            anyhow::bail!("mobile sandbox sessions cannot be enabled in production");
+        }
     }
     app.ready().await?;
     let router = http::router(app.clone(), config.request_timeout);
+    let shutdown_app = app.clone();
     let grpc = GrpcCore::new(app);
     let (mut reporter, health) = tonic_health::server::health_reporter();
     reporter
         .set_serving::<spector_api::proto::core_service_server::CoreServiceServer<GrpcCore>>()
         .await;
     let mut servers: JoinSet<Result<()>> = JoinSet::new();
+    if let Some(listener) = observability_listener {
+        let stop = cancel.clone();
+        let stats_store = store.clone();
+        let router = http::observability_router(shutdown_app.clone()).route(
+            "/v1/reliability/storage",
+            axum::routing::get(move || {
+                let stats_store = stats_store.clone();
+                async move {
+                    let (connections, idle) = stats_store.pool_stats();
+                    (
+                        [(axum::http::header::CACHE_CONTROL, "no-store")],
+                        axum::Json(serde_json::json!({"connections": connections, "idle": idle})),
+                    )
+                }
+            }),
+        );
+        servers.spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(stop.cancelled_owned())
+                .await
+                .context("observability HTTP server failed")
+        });
+    }
+    // Keep standard gRPC health responsive to DB outages, not just startup.
+    let probe_app = shutdown_app.clone();
+    let probe_stop = cancel.clone();
+    servers.spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tokio::select! {
+                _ = probe_stop.cancelled() => break,
+                _ = interval.tick() => {
+                    let healthy = probe_app.ready().await.is_ok();
+                    reporter.set_service_status("", if healthy {
+                        tonic_health::ServingStatus::Serving
+                    } else {
+                        tonic_health::ServingStatus::NotServing
+                    }).await;
+                    if healthy {
+                        reporter.set_serving::<spector_api::proto::core_service_server::CoreServiceServer<GrpcCore>>().await;
+                    } else {
+                        reporter.set_not_serving::<spector_api::proto::core_service_server::CoreServiceServer<GrpcCore>>().await;
+                    }
+                }
+            }
+        }
+        reporter.set_service_status("", tonic_health::ServingStatus::NotServing).await;
+        reporter.set_not_serving::<spector_api::proto::core_service_server::CoreServiceServer<GrpcCore>>().await;
+        Ok(())
+    });
+    if let Some((listener, router)) = mobile_http {
+        let mobile_stop = cancel.clone();
+        servers.spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(mobile_stop.cancelled_owned())
+                .await
+                .context("mobile HTTP server failed")
+        });
+    }
     let http_stop = cancel.clone();
     servers.spawn(async move {
         axum::serve(http_listener, router)
@@ -145,7 +339,7 @@ async fn main() -> Result<()> {
             .context("HTTP server failed")
     });
     let grpc_stop = cancel.clone();
-    let grpc_timeout = config.request_timeout + std::time::Duration::from_secs(1);
+    let grpc_timeout = config.request_timeout + std::time::Duration::from_secs(2);
     servers.spawn(async move {
         tonic::transport::Server::builder()
             .timeout(grpc_timeout)
@@ -173,11 +367,10 @@ async fn main() -> Result<()> {
             });
         }
     }
+    shutdown_app.begin_draining();
     cancel.cancel();
-    reporter
-        .set_not_serving::<spector_api::proto::core_service_server::CoreServiceServer<GrpcCore>>()
-        .await;
     let drain = async {
+        shutdown_app.wait_for_simulations().await;
         while let Some(result) = servers.join_next().await {
             match result {
                 Ok(Ok(())) => {}
@@ -199,6 +392,9 @@ async fn main() -> Result<()> {
         .is_err()
     {
         tracing::warn!("graceful shutdown deadline exceeded");
+        if failure.is_none() {
+            failure = Some(anyhow::anyhow!("graceful shutdown deadline exceeded"));
+        }
         servers.abort_all();
         while servers.join_next().await.is_some() {}
     }
@@ -207,6 +403,9 @@ async fn main() -> Result<()> {
         .is_err()
     {
         tracing::warn!("database pool shutdown deadline exceeded");
+        if failure.is_none() {
+            failure = Some(anyhow::anyhow!("database pool shutdown deadline exceeded"));
+        }
     }
     tracing::info!("Spector Core stopped");
     failure.map_or(Ok(()), Err)
@@ -224,5 +423,17 @@ async fn shutdown_signal() -> Result<()> {
     }
     #[cfg(not(unix))]
     tokio::signal::ctrl_c().await?;
+    Ok(())
+}
+
+/// Trust comes from an independently reviewed release hash, not merely a graph's
+/// internally consistent checksum. Production may run an explicitly graph-free
+/// control plane, but it cannot serve routing without a pinned artifact.
+fn verify_graph_pin(graph: &TrafficGraph, mode: RuntimeMode) -> Result<()> {
+    match std::env::var("SPECTOR_EXPECTED_GRAPH_SHA256") {
+        Ok(hash) => anyhow::ensure!(hash == graph.sha(), "road graph release hash mismatch"),
+        Err(std::env::VarError::NotPresent) if mode == RuntimeMode::Sandbox => {}
+        _ => anyhow::bail!("production routing requires SPECTOR_EXPECTED_GRAPH_SHA256"),
+    }
     Ok(())
 }

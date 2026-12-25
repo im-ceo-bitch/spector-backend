@@ -289,6 +289,18 @@ impl EtaEngine {
         generation: Option<SnapshotSlice>,
         now_ms: i64,
     ) -> Result<PickupBatch, EtaError> {
+        self.pickup_batch_with_snap_guard(request, generation, now_ms, |_, _, _| true)
+    }
+    /// Existing route-pair computation with a trusted endpoint policy.
+    /// The selected road snap itself must pass the guard; rejected pairs
+    /// remain infeasible rather than inventing an off-road connector.
+    pub fn pickup_batch_with_snap_guard(
+        &self,
+        request: PickupBatchRequest,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+        guard: impl Fn(Coordinate, Coordinate, Coordinate) -> bool,
+    ) -> Result<PickupBatch, EtaError> {
         self.validate_sha(&request.graph_sha256)?;
         validate_coordinate(request.pickup)?;
         validate_coordinate(request.destination)?;
@@ -306,6 +318,14 @@ impl EtaEngine {
                 .route_pair(first, second, LIMITS, evaluation.overlay.as_ref())
             {
                 Ok((a, b)) => {
+                    if !guard(
+                        a.origin_snap.coordinate,
+                        a.destination_snap.coordinate,
+                        b.origin_snap.coordinate,
+                    ) {
+                        quotes.push(None);
+                        continue;
+                    }
                     let a = leg(a, evaluation.overlay.as_ref(), now_ms)?;
                     let b = leg(b, evaluation.overlay.as_ref(), a.estimated_arrival_at_ms)?;
                     quotes.push(Some(PickupQuote {

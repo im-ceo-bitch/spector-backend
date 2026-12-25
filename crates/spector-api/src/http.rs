@@ -1,10 +1,14 @@
-use crate::App;
+use crate::{
+    reliability::{Outcome, Reliability, Transport},
+    App,
+};
 use axum::{
     extract::{
         rejection::{JsonRejection, QueryRejection},
-        DefaultBodyLimit, Query, State,
+        DefaultBodyLimit, Query, Request, State,
     },
     http::{header, HeaderMap, StatusCode},
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
     Json, Router,
@@ -57,17 +61,45 @@ impl IntoResponse for ApiError {
 }
 
 pub fn router(app: App, timeout: Duration) -> Router {
-    Router::new()
-        .route("/health/live", get(live))
-        .route("/health/ready", get(ready))
-        .route("/v1/info", get(get_info))
-        .route("/v1/events", get(list).post(append))
-        .merge(crate::telemetry::routes())
-        .merge(crate::fleet::routes())
-        .merge(crate::trip::routes())
-        .merge(crate::dispatch::routes())
-        .merge(crate::traffic::routes())
-        .merge(crate::eta::routes())
+    secure_router(
+        Router::new()
+            .route("/health/live", get(live))
+            .route("/health/ready", get(ready))
+            .route("/v1/info", get(get_info))
+            .route("/v1/events", get(list).post(append))
+            .merge(crate::telemetry::routes())
+            .merge(crate::fleet::routes())
+            .merge(crate::trip::routes())
+            .merge(crate::dispatch::routes())
+            .merge(crate::pricing::routes())
+            .merge(crate::demand::routes())
+            .merge(crate::mobility::routes())
+            .merge(crate::enterprise::routes())
+            .merge(crate::simulation::routes())
+            .merge(crate::traffic::routes())
+            .merge(crate::eta::routes()),
+        app,
+        timeout,
+        Transport::Operator,
+    )
+}
+
+/// Dedicated edge origin. There is deliberately no route to fleet, trip,
+/// simulation, tariff administration, events, or gRPC on this listener.
+pub fn mobile_router(app: App, timeout: Duration) -> Router {
+    secure_router(
+        Router::new()
+            .route("/health/live", get(live))
+            .route("/health/ready", get(ready))
+            .merge(crate::mobile::routes()),
+        app,
+        timeout,
+        Transport::Passenger,
+    )
+}
+fn secure_router(router: Router<App>, app: App, timeout: Duration, transport: Transport) -> Router {
+    let reliability = app.reliability().clone();
+    router
         .fallback(|| async {
             (
                 StatusCode::NOT_FOUND,
@@ -88,11 +120,111 @@ pub fn router(app: App, timeout: Duration) -> Router {
                 tracing::info_span!("http_request", method=%request.method())
             }),
         )
+        .layer(middleware::from_fn_with_state(
+            (reliability, transport),
+            observe,
+        ))
+        .layer(middleware::from_fn(api_security_headers))
         .with_state(app)
 }
 
+/// Apply only to map content routes before merging them into the passenger router.
+pub fn map_admission(router: Router, app: &App, timeout: Duration) -> Router {
+    router
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            timeout,
+        ))
+        .layer(middleware::from_fn_with_state(
+            (app.reliability().clone(), Transport::Maps),
+            observe,
+        ))
+}
+
+/// The server binds this router to a separate, strictly loopback listener.
+/// Never nest it in an edge/tenant-facing router.
+pub fn observability_router(app: App) -> Router {
+    Router::new()
+        .route("/health/live", get(live))
+        .route("/health/ready", get(ready))
+        .route("/v1/reliability", get(reliability_snapshot))
+        .with_state(app)
+}
+async fn reliability_snapshot(State(app): State<App>) -> Response {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(app.reliability_snapshot()),
+    )
+        .into_response()
+}
+
+async fn observe(
+    State((reliability, transport)): State<(Reliability, Transport)>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if !matches!(transport, Transport::Maps)
+        && matches!(request.uri().path(), "/health/live" | "/health/ready")
+    {
+        return next.run(request).await;
+    }
+    let Some(guard) = reliability.admit(transport) else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [
+                (header::RETRY_AFTER, "1"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            Json(ErrorBody {
+                code: "unavailable",
+                message: "server busy or draining".into(),
+            }),
+        )
+            .into_response();
+    };
+    let response = next.run(request).await;
+    let status = response.status();
+    guard.finish(match status {
+        StatusCode::REQUEST_TIMEOUT | StatusCode::GATEWAY_TIMEOUT => Outcome::Timeout,
+        StatusCode::SERVICE_UNAVAILABLE => Outcome::Unavailable,
+        s if s.is_server_error() => Outcome::ServerError,
+        s if s.is_client_error() => Outcome::ClientError,
+        _ => Outcome::Success,
+    });
+    response
+}
+
 pub(crate) fn credentials(headers: &HeaderMap) -> Option<&str> {
-    headers.get(header::AUTHORIZATION)?.to_str().ok()
+    let mut values = headers.get_all(header::AUTHORIZATION).iter();
+    let value = values.next()?;
+    if values.next().is_some() {
+        return None;
+    }
+    value.to_str().ok()
+}
+
+/// Not applied to public, immutable map content. API results (including
+/// failures/health/overload) must never be cached by a shared proxy.
+async fn api_security_headers(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("private, no-store"),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        header::HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        header::HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(
+        header::X_FRAME_OPTIONS,
+        header::HeaderValue::from_static("DENY"),
+    );
+    response
 }
 
 async fn live() -> Json<serde_json::Value> {
@@ -149,4 +281,194 @@ async fn list(
     let principal = app.authenticate(credentials(&headers))?;
     let Query(query) = query.map_err(|_| DomainError::Invalid("invalid query parameters"))?;
     Ok(Json(app.list(principal, query).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        grpc::GrpcCore,
+        proto::{self, core_service_server::CoreService},
+    };
+    use axum::{
+        body::{to_bytes, Body},
+        http::Request as HttpRequest,
+    };
+    use spector_core::{AppendOutcome, EventPage, EventStore, TenantId};
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+    use tower::ServiceExt;
+
+    #[derive(Default)]
+    struct Store(AtomicUsize);
+
+    #[async_trait::async_trait]
+    impl EventStore for Store {
+        async fn append(&self, _: TenantId, _: NewEvent) -> Result<AppendOutcome, DomainError> {
+            Err(DomainError::Unavailable)
+        }
+
+        async fn list(&self, _: TenantId, _: EventQuery) -> Result<EventPage, DomainError> {
+            Err(DomainError::Unavailable)
+        }
+
+        async fn ready(&self) -> Result<(), DomainError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
+    }
+
+    async fn get_path(router: Router, path: &str) -> Response {
+        router
+            .oneshot(
+                HttpRequest::builder()
+                    .uri(path)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn duplicate_credentials_fail_and_api_responses_are_private() {
+        let token = "test_token_0123456789abcdefghijklmno";
+        let auth = spector_config::AuthRegistry::from_json(
+            &serde_json::json!([{"tenant_id":uuid::Uuid::new_v4(),"token":token,"scope":"read_only"}]).to_string()
+        ).unwrap();
+        let app = App::new(Arc::new(Store::default()), auth, 2, Duration::from_secs(1));
+        let op = router(app.clone(), Duration::from_secs(1));
+        let bearer = format!("Bearer {token}");
+        let req = HttpRequest::builder()
+            .uri("/v1/info")
+            .header(header::AUTHORIZATION, &bearer)
+            .header(header::AUTHORIZATION, &bearer)
+            .body(Body::empty())
+            .unwrap();
+        let response = op.clone().oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            response.headers()[header::CACHE_CONTROL],
+            "private, no-store"
+        );
+        assert_eq!(
+            response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+            "nosniff"
+        );
+        let req = HttpRequest::builder()
+            .uri("/v1/info")
+            .header(header::AUTHORIZATION, &bearer)
+            .body(Body::empty())
+            .unwrap();
+        let response = op.oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CACHE_CONTROL],
+            "private, no-store"
+        );
+        let mut grpc = tonic::Request::new(proto::InfoRequest {});
+        let metadata: tonic::metadata::MetadataValue<_> = bearer.parse().unwrap();
+        grpc.metadata_mut()
+            .append("authorization", metadata.clone());
+        grpc.metadata_mut().append("authorization", metadata);
+        assert_eq!(
+            GrpcCore::new(app).get_info(grpc).await.unwrap_err().code(),
+            tonic::Code::Unauthenticated
+        );
+    }
+
+    #[tokio::test]
+    async fn overload_releases_slots_metrics_isolated_and_health_bypasses() {
+        let store = Arc::new(Store::default());
+        let auth = spector_config::AuthRegistry::from_json(
+            &serde_json::json!([{
+                "tenant_id": uuid::Uuid::new_v4(),
+                "token": "test_token_0123456789abcdefghijklmno",
+                "scope": "read_only"
+            }])
+            .to_string(),
+        )
+        .unwrap();
+        let app = App::new(store.clone(), auth, 1, Duration::from_secs(1));
+        let op = router(app.clone(), Duration::from_secs(1));
+        let passenger = mobile_router(app.clone(), Duration::from_secs(1));
+        let metrics = observability_router(app.clone());
+        let grpc = GrpcCore::new(app.clone());
+        let held = app.reliability().admit(Transport::Operator).unwrap();
+        let busy = get_path(passenger.clone(), "/v1/mobile/session").await;
+        assert_eq!(busy.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(busy.headers()[header::RETRY_AFTER], "1");
+        let status = grpc
+            .get_info(tonic::Request::new(proto::InfoRequest {}))
+            .await
+            .unwrap_err();
+        assert_eq!(status.code(), tonic::Code::Unavailable);
+        assert_eq!(
+            get_path(op.clone(), "/health/live").await.status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            get_path(passenger.clone(), "/health/ready").await.status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            get_path(op.clone(), "/health/ready").await.status(),
+            StatusCode::OK
+        );
+        assert_eq!(store.0.load(Ordering::Relaxed), 1);
+        held.finish(Outcome::Success);
+        assert_eq!(
+            get_path(op.clone(), "/v1/info").await.status(),
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            get_path(passenger, "/v1/reliability").await.status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get_path(op.clone(), "/v1/reliability").await.status(),
+            StatusCode::NOT_FOUND
+        );
+        let response = get_path(metrics, "/v1/reliability").await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let data = to_bytes(response.into_body(), 65536).await.unwrap();
+        let data: serde_json::Value = serde_json::from_slice(&data).unwrap();
+        assert_eq!(data["transports"][1]["counts"]["rejected"], 1);
+        assert_eq!(data["transports"][2]["counts"]["rejected"], 1);
+        app.begin_draining();
+        assert_eq!(
+            get_path(op.clone(), "/health/ready").await.status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        assert_eq!(get_path(op, "/health/live").await.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn outer_deadline_is_counted_and_releases_permit() {
+        let reliability = Reliability::new(1);
+        let router = Router::new()
+            .route(
+                "/slow",
+                get(|| async { std::future::pending::<()>().await }),
+            )
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                Duration::from_millis(10),
+            ))
+            .layer(middleware::from_fn_with_state(
+                (reliability.clone(), Transport::Operator),
+                observe,
+            ));
+        assert_eq!(
+            get_path(router, "/slow").await.status(),
+            StatusCode::REQUEST_TIMEOUT
+        );
+        let counts = &reliability.snapshot()["transports"][0]["counts"];
+        assert_eq!(counts["timeout"], 1);
+        assert_eq!(counts["in_flight"], 0);
+        assert!(reliability.admit(Transport::Operator).is_some());
+    }
 }

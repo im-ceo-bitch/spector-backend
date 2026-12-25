@@ -223,3 +223,20 @@ fn bounded_work_and_duplicate_invariant() {
         identity(2).vehicle_id
     );
 }
+
+#[test]
+fn internal_census_does_not_inherit_public_page_limit() {
+    let rows: Vec<_> = (2..=202).map(|n| input(n, 46.67)).collect();
+    let paged = rank_candidates(query(), NOW, rows.clone()).unwrap();
+    let complete = census_candidates(query(), NOW, rows).unwrap();
+    assert_eq!(paged.candidates.len(), 10);
+    assert_eq!(complete.candidates.len(), 201);
+    assert!(matches!(
+        census_candidates(
+            query(),
+            NOW,
+            vec![input(2, 46.67); MAX_NEARBY_CANDIDATES + 1]
+        ),
+        Err(FleetError::Budget)
+    ));
+}

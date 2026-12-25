@@ -1,9 +1,10 @@
 use crate::{
     proto::{self, core_service_server::CoreService},
+    reliability::{Outcome, Transport},
     App,
 };
 use spector_core::{DomainError, Event, EventQuery, NewEvent, Principal};
-use tonic::{Request, Response, Status};
+use tonic::{Code, Request, Response, Status};
 
 #[derive(Clone)]
 pub struct GrpcCore {
@@ -21,16 +22,43 @@ impl GrpcCore {
             .max_encoding_message_size(16 * 1024 * 1024)
     }
 
+    // Tonic RPC contract returns Status by value.
+    #[allow(clippy::result_large_err)]
+    async fn observe<T>(
+        &self,
+        work: impl std::future::Future<Output = Result<Response<T>, Status>>,
+    ) -> Result<Response<T>, Status> {
+        let guard = self
+            .app
+            .reliability()
+            .admit(Transport::Grpc)
+            .ok_or_else(|| Status::unavailable("server busy or draining"))?;
+        let response =
+            tokio::time::timeout(self.app.timeout + std::time::Duration::from_secs(1), work)
+                .await
+                .unwrap_or_else(|_| Err(Status::deadline_exceeded("request deadline exceeded")));
+        guard.finish(match &response {
+            Ok(_) => Outcome::Success,
+            Err(status) => match status.code() {
+                Code::DeadlineExceeded => Outcome::Timeout,
+                Code::Cancelled => Outcome::Cancelled,
+                Code::ResourceExhausted | Code::Unavailable => Outcome::Unavailable,
+                Code::Internal | Code::Unknown | Code::DataLoss => Outcome::ServerError,
+                _ => Outcome::ClientError,
+            },
+        });
+        response
+    }
+
     #[allow(clippy::result_large_err)]
     fn principal<T>(&self, request: &Request<T>) -> Result<Principal, Status> {
-        self.app
-            .authenticate(
-                request
-                    .metadata()
-                    .get("authorization")
-                    .and_then(|v| v.to_str().ok()),
-            )
-            .map_err(status)
+        let all = request.metadata().get_all("authorization");
+        let mut values = all.iter();
+        let value = values.next().and_then(|value| value.to_str().ok());
+        if values.next().is_some() {
+            return Err(status(DomainError::Unauthenticated));
+        }
+        self.app.authenticate(value).map_err(status)
     }
 }
 
@@ -69,15 +97,18 @@ impl CoreService for GrpcCore {
         &self,
         request: Request<proto::InfoRequest>,
     ) -> Result<Response<proto::InfoResponse>, Status> {
-        self.principal(&request)?;
-        let i = self.app.info();
-        Ok(Response::new(proto::InfoResponse {
-            name: i.name.into(),
-            version: i.version.into(),
-            api_version: i.api_version.into(),
-            capabilities: i.capabilities.iter().map(|s| (*s).into()).collect(),
-            runtime_mode: i.runtime_mode.as_str().into(),
-        }))
+        self.observe(async {
+            self.principal(&request)?;
+            let i = self.app.info();
+            Ok(Response::new(proto::InfoResponse {
+                name: i.name.into(),
+                version: i.version.into(),
+                api_version: i.api_version.into(),
+                capabilities: i.capabilities.iter().map(|s| (*s).into()).collect(),
+                runtime_mode: i.runtime_mode.as_str().into(),
+            }))
+        })
+        .await
     }
 
     async fn check_ready(
@@ -92,54 +123,60 @@ impl CoreService for GrpcCore {
         &self,
         request: Request<proto::AppendEventRequest>,
     ) -> Result<Response<proto::AppendEventResponse>, Status> {
-        let principal = self.principal(&request)?;
-        let body = request.into_inner();
-        let payload = serde_json::from_str(&body.payload_json)
-            .map_err(|_| Status::invalid_argument("invalid JSON payload"))?;
-        let outcome = self
-            .app
-            .append(
-                principal,
-                NewEvent {
-                    kind: body.kind,
-                    idempotency_key: body.idempotency_key,
-                    payload,
-                },
-            )
-            .await
-            .map_err(status)?;
-        Ok(Response::new(proto::AppendEventResponse {
-            event: Some(wire(outcome.event)?),
-            created: outcome.created,
-        }))
+        self.observe(async {
+            let principal = self.principal(&request)?;
+            let body = request.into_inner();
+            let payload = serde_json::from_str(&body.payload_json)
+                .map_err(|_| Status::invalid_argument("invalid JSON payload"))?;
+            let outcome = self
+                .app
+                .append(
+                    principal,
+                    NewEvent {
+                        kind: body.kind,
+                        idempotency_key: body.idempotency_key,
+                        payload,
+                    },
+                )
+                .await
+                .map_err(status)?;
+            Ok(Response::new(proto::AppendEventResponse {
+                event: Some(wire(outcome.event)?),
+                created: outcome.created,
+            }))
+        })
+        .await
     }
 
     async fn list_events(
         &self,
         request: Request<proto::ListEventsRequest>,
     ) -> Result<Response<proto::ListEventsResponse>, Status> {
-        let principal = self.principal(&request)?;
-        let body = request.into_inner();
-        let page = self
-            .app
-            .list(
-                principal,
-                EventQuery {
-                    after: body.after,
-                    limit: body.limit.unwrap_or(50),
-                },
-            )
-            .await
-            .map_err(status)?;
-        let events = page
-            .events
-            .into_iter()
-            .map(wire)
-            .collect::<Result<_, _>>()?;
-        Ok(Response::new(proto::ListEventsResponse {
-            events,
-            next_after: page.next_after,
-            has_more: page.has_more,
-        }))
+        self.observe(async {
+            let principal = self.principal(&request)?;
+            let body = request.into_inner();
+            let page = self
+                .app
+                .list(
+                    principal,
+                    EventQuery {
+                        after: body.after,
+                        limit: body.limit.unwrap_or(50),
+                    },
+                )
+                .await
+                .map_err(status)?;
+            let events = page
+                .events
+                .into_iter()
+                .map(wire)
+                .collect::<Result<_, _>>()?;
+            Ok(Response::new(proto::ListEventsResponse {
+                events,
+                next_after: page.next_after,
+                has_more: page.has_more,
+            }))
+        })
+        .await
     }
 }

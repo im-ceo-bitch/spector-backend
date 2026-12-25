@@ -1,0 +1,202 @@
+{
+  "seed": 42,
+  "start_at_ms": 1797915600000,
+  "tick_seconds": 30,
+  "batch_size": 12,
+  "max_pickup_seconds": 900,
+  "pickup_sla_seconds": 480,
+  "economics": {
+    "cost_per_km_halalas": 65,
+    "cost_per_busy_hour_halalas": 1800
+  },
+  "name": "Jeddah–Makkah synthetic pilgrim corridor",
+  "tariff": {
+    "id": "c8c8a477-e636-4aca-9df5-ab95f70c7306",
+    "code": "synthetic-jeddah-makkah",
+    "version": 1,
+    "market": "saudi_national",
+    "service_class": "comfort",
+    "kind": "app_upfront",
+    "source": "synthetic",
+    "approval_ref": "no-operator-approval-demo-only",
+    "graph_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "valid_from_ms": 1700000000000,
+    "valid_until_ms": 1800000000000,
+    "quote_ttl_seconds": 120,
+    "base_halalas": 500,
+    "per_km_halalas": 160,
+    "per_minute_halalas": 35,
+    "booking_halalas": 100,
+    "fixed_discount_halalas": 0,
+    "multiplier_bps": 10000,
+    "max_multiplier_bps": 10000,
+    "min_halalas": 1000,
+    "max_halalas": 100000,
+    "tax": {
+      "mode": "inclusive",
+      "vat_bps": 1500,
+      "treatment_ref": "synthetic-demo-only"
+    },
+    "platform_share_bps": 1500,
+    "avoid_tolls": false
+  },
+  "zones": [
+    {
+      "id": "jed",
+      "name": "Jeddah airport / مطار جدة",
+      "center": {
+        "lon": 39.16,
+        "lat": 21.67
+      },
+      "initial_vehicles": 330,
+      "local_pickup": {
+        "meters": 1200,
+        "seconds": 180
+      },
+      "local_ride": {
+        "meters": 8000,
+        "seconds": 720
+      }
+    },
+    {
+      "id": "jeddah",
+      "name": "Jeddah city / جدة",
+      "center": {
+        "lon": 39.19,
+        "lat": 21.54
+      },
+      "initial_vehicles": 200,
+      "local_pickup": {
+        "meters": 1100,
+        "seconds": 150
+      },
+      "local_ride": {
+        "meters": 6000,
+        "seconds": 600
+      }
+    },
+    {
+      "id": "makkah",
+      "name": "Makkah outskirts / مكة",
+      "center": {
+        "lon": 39.83,
+        "lat": 21.42
+      },
+      "initial_vehicles": 500,
+      "local_pickup": {
+        "meters": 1300,
+        "seconds": 200
+      },
+      "local_ride": {
+        "meters": 7000,
+        "seconds": 840
+      }
+    }
+  ],
+  "routes": {
+    "kind": "assumed",
+    "rows": [
+      [
+        null,
+        {
+          "meters": 19000,
+          "seconds": 1140
+        },
+        {
+          "meters": 90000,
+          "seconds": 5100
+        }
+      ],
+      [
+        {
+          "meters": 18500,
+          "seconds": 1200
+        },
+        null,
+        {
+          "meters": 82000,
+          "seconds": 4800
+        }
+      ],
+      [
+        {
+          "meters": 92000,
+          "seconds": 5400
+        },
+        {
+          "meters": 83000,
+          "seconds": 4920
+        },
+        null
+      ]
+    ]
+  },
+  "phases": [
+    {
+      "name": "Arrival surge",
+      "duration_seconds": 7200,
+      "requests": 1500,
+      "traffic_bps": 11000,
+      "flows": [
+        {
+          "from": 0,
+          "to": 2,
+          "weight": 80
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "weight": 20
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "weight": 15
+        },
+        {
+          "from": 2,
+          "to": 2,
+          "weight": 30
+        },
+        {
+          "from": 2,
+          "to": 0,
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "name": "Regional return",
+      "duration_seconds": 14400,
+      "requests": 3000,
+      "traffic_bps": 12500,
+      "flows": [
+        {
+          "from": 2,
+          "to": 0,
+          "weight": 50
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "weight": 25
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "weight": 25
+        },
+        {
+          "from": 1,
+          "to": 1,
+          "weight": 15
+        },
+        {
+          "from": 2,
+          "to": 2,
+          "weight": 25
+        }
+      ]
+    }
+  ]
+}

@@ -27,8 +27,26 @@ impl RTreeObject for Entry {
     }
 }
 
+pub(crate) enum GraphRef<'g> {
+    Borrowed(&'g RoadGraph),
+    Shared(std::sync::Arc<RoadGraph>),
+}
+impl std::ops::Deref for GraphRef<'_> {
+    type Target = RoadGraph;
+    fn deref(&self) -> &RoadGraph {
+        match self {
+            Self::Borrowed(g) => g,
+            Self::Shared(g) => g,
+        }
+    }
+}
+impl Engine<'static> {
+    pub fn from_shared(artifact: Artifact, graph: std::sync::Arc<RoadGraph>) -> Result<Self> {
+        Self::from_graph(artifact, GraphRef::Shared(graph))
+    }
+}
 pub struct Engine<'g> {
-    pub(crate) graph: &'g RoadGraph,
+    pub(crate) graph: GraphRef<'g>,
     pub(crate) artifact: Artifact,
     spatial: RTree<Entry>,
     reader: IndexReader,
@@ -42,6 +60,9 @@ pub struct Engine<'g> {
 }
 impl<'g> Engine<'g> {
     pub fn new(artifact: Artifact, graph: &'g RoadGraph) -> Result<Self> {
+        Self::from_graph(artifact, GraphRef::Borrowed(graph))
+    }
+    fn from_graph(artifact: Artifact, graph: GraphRef<'g>) -> Result<Self> {
         storage::validate(&artifact)?;
         ensure!(
             artifact.source == graph.artifact().source

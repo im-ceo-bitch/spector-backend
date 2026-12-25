@@ -3307,6 +3307,7 @@ dependencies = [
 name = "spector-api"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "axum 0.8.9",
  "prost 0.13.5",
@@ -3315,12 +3316,20 @@ dependencies = [
  "serde_json",
  "spector-config",
  "spector-core",
+ "spector-demand",
  "spector-dispatch",
+ "spector-enterprise",
  "spector-eta",
  "spector-fleet",
+ "spector-geocoding",
+ "spector-mobile",
+ "spector-mobility",
+ "spector-pricing",
+ "spector-simulation",
  "spector-telemetry",
  "spector-traffic",
  "spector-trip",
+ "subtle",
  "time",
  "tokio",
  "tokio-stream",
@@ -3358,6 +3367,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "spector-demand"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "spector-core",
+ "spector-fleet",
+ "spector-telemetry",
+ "time",
+]
+
+[[package]]
 name = "spector-dispatch"
 version = "0.13.0"
 dependencies = [
@@ -3369,6 +3390,22 @@ dependencies = [
  "spector-fleet",
  "spector-telemetry",
  "spector-traffic",
+ "spector-trip",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "spector-enterprise"
+version = "0.17.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "sha2",
+ "spector-core",
+ "spector-fleet",
+ "spector-telemetry",
  "spector-trip",
  "thiserror 2.0.21",
  "uuid",
@@ -3473,6 +3510,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "spector-mobile"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "spector-core",
+ "spector-fleet",
+ "spector-pricing",
+ "spector-telemetry",
+ "spector-trip",
+ "uuid",
+]
+
+[[package]]
+name = "spector-mobility"
+version = "0.16.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "spector-core",
+ "spector-dispatch",
+ "spector-eta",
+ "spector-fleet",
+ "spector-telemetry",
+ "spector-trip",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "spector-pricing"
+version = "0.14.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "spector-core",
+ "spector-eta",
+ "spector-fleet",
+ "spector-telemetry",
+ "spector-traffic",
+ "spector-trip",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "spector-road-graph"
 version = "0.3.0"
 dependencies = [
@@ -3528,7 +3611,11 @@ dependencies = [
  "spector-api",
  "spector-config",
  "spector-core",
+ "spector-demand",
  "spector-eta",
+ "spector-geocoding",
+ "spector-maps-delivery",
+ "spector-simulation",
  "spector-storage",
  "spector-telemetry",
  "spector-traffic",
@@ -3544,16 +3631,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "spector-simulation"
+version = "0.18.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "rand 0.8.8",
+ "rand_chacha 0.3.1",
+ "serde",
+ "serde_json",
+ "sha2",
+ "spector-core",
+ "spector-dispatch",
+ "spector-fleet",
+ "spector-pricing",
+ "spector-road-graph",
+ "spector-route-matrix",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "spector-storage"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "serde_json",
  "spector-core",
+ "spector-demand",
  "spector-dispatch",
+ "spector-enterprise",
  "spector-eta",
  "spector-fleet",
  "spector-map-data",
+ "spector-mobile",
+ "spector-mobility",
+ "spector-pricing",
  "spector-road-graph",
  "spector-telemetry",
  "spector-traffic",

@@ -1,0 +1,319 @@
+{
+  "seed": 42,
+  "start_at_ms": 1797915600000,
+  "tick_seconds": 30,
+  "batch_size": 12,
+  "max_pickup_seconds": 900,
+  "pickup_sla_seconds": 480,
+  "economics": {
+    "cost_per_km_halalas": 65,
+    "cost_per_busy_hour_halalas": 1800
+  },
+  "name": "Riyadh synthetic airport and city demand",
+  "tariff": {
+    "id": "c8c8a477-e636-4aca-9df5-ab95f70c7306",
+    "code": "synthetic-demo-only",
+    "version": 1,
+    "market": "riyadh",
+    "service_class": "comfort",
+    "kind": "app_upfront",
+    "source": "synthetic",
+    "approval_ref": "no-operator-approval-demo-only",
+    "graph_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "valid_from_ms": 1700000000000,
+    "valid_until_ms": 1800000000000,
+    "quote_ttl_seconds": 120,
+    "base_halalas": 500,
+    "per_km_halalas": 160,
+    "per_minute_halalas": 35,
+    "booking_halalas": 100,
+    "fixed_discount_halalas": 0,
+    "multiplier_bps": 10000,
+    "max_multiplier_bps": 10000,
+    "min_halalas": 1000,
+    "max_halalas": 100000,
+    "tax": {
+      "mode": "inclusive",
+      "vat_bps": 1500,
+      "treatment_ref": "synthetic-demo-only"
+    },
+    "platform_share_bps": 1500,
+    "avoid_tolls": false
+  },
+  "zones": [
+    {
+      "id": "ruh",
+      "name": "Riyadh airport / مطار الرياض",
+      "center": {
+        "lon": 46.7,
+        "lat": 24.96
+      },
+      "initial_vehicles": 250,
+      "local_pickup": {
+        "meters": 1500,
+        "seconds": 180
+      },
+      "local_ride": {
+        "meters": 9000,
+        "seconds": 720
+      }
+    },
+    {
+      "id": "north",
+      "name": "North Riyadh / شمال الرياض",
+      "center": {
+        "lon": 46.63,
+        "lat": 24.81
+      },
+      "initial_vehicles": 500,
+      "local_pickup": {
+        "meters": 1000,
+        "seconds": 120
+      },
+      "local_ride": {
+        "meters": 5500,
+        "seconds": 540
+      }
+    },
+    {
+      "id": "center",
+      "name": "Central Riyadh / وسط الرياض",
+      "center": {
+        "lon": 46.68,
+        "lat": 24.71
+      },
+      "initial_vehicles": 600,
+      "local_pickup": {
+        "meters": 1100,
+        "seconds": 150
+      },
+      "local_ride": {
+        "meters": 6000,
+        "seconds": 600
+      }
+    },
+    {
+      "id": "east",
+      "name": "East Riyadh / شرق الرياض",
+      "center": {
+        "lon": 46.79,
+        "lat": 24.74
+      },
+      "initial_vehicles": 350,
+      "local_pickup": {
+        "meters": 900,
+        "seconds": 120
+      },
+      "local_ride": {
+        "meters": 5000,
+        "seconds": 480
+      }
+    }
+  ],
+  "routes": {
+    "kind": "assumed",
+    "rows": [
+      [
+        null,
+        {
+          "meters": 19000,
+          "seconds": 1200
+        },
+        {
+          "meters": 29000,
+          "seconds": 1800
+        },
+        {
+          "meters": 22000,
+          "seconds": 1500
+        }
+      ],
+      [
+        {
+          "meters": 18500,
+          "seconds": 1140
+        },
+        null,
+        {
+          "meters": 11500,
+          "seconds": 660
+        },
+        {
+          "meters": 14000,
+          "seconds": 840
+        }
+      ],
+      [
+        {
+          "meters": 30000,
+          "seconds": 1860
+        },
+        {
+          "meters": 12000,
+          "seconds": 720
+        },
+        null,
+        {
+          "meters": 9000,
+          "seconds": 540
+        }
+      ],
+      [
+        {
+          "meters": 22000,
+          "seconds": 1440
+        },
+        {
+          "meters": 13000,
+          "seconds": 780
+        },
+        {
+          "meters": 8500,
+          "seconds": 510
+        },
+        null
+      ]
+    ]
+  },
+  "phases": [
+    {
+      "name": "Morning airport arrivals",
+      "duration_seconds": 7200,
+      "requests": 4000,
+      "traffic_bps": 10500,
+      "flows": [
+        {
+          "from": 0,
+          "to": 1,
+          "weight": 30
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "weight": 40
+        },
+        {
+          "from": 0,
+          "to": 3,
+          "weight": 20
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "weight": 10
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "weight": 8
+        },
+        {
+          "from": 3,
+          "to": 2,
+          "weight": 10
+        },
+        {
+          "from": 2,
+          "to": 0,
+          "weight": 12
+        },
+        {
+          "from": 1,
+          "to": 1,
+          "weight": 12
+        }
+      ]
+    },
+    {
+      "name": "Daytime city travel",
+      "duration_seconds": 14400,
+      "requests": 8500,
+      "traffic_bps": 12000,
+      "flows": [
+        {
+          "from": 1,
+          "to": 2,
+          "weight": 30
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "weight": 30
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "weight": 30
+        },
+        {
+          "from": 3,
+          "to": 2,
+          "weight": 30
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "weight": 10
+        },
+        {
+          "from": 2,
+          "to": 0,
+          "weight": 10
+        },
+        {
+          "from": 3,
+          "to": 3,
+          "weight": 20
+        },
+        {
+          "from": 1,
+          "to": 1,
+          "weight": 20
+        }
+      ]
+    },
+    {
+      "name": "Evening peak",
+      "duration_seconds": 7200,
+      "requests": 6500,
+      "traffic_bps": 14500,
+      "flows": [
+        {
+          "from": 2,
+          "to": 1,
+          "weight": 35
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "weight": 20
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "weight": 35
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "weight": 15
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "weight": 25
+        },
+        {
+          "from": 2,
+          "to": 2,
+          "weight": 20
+        },
+        {
+          "from": 3,
+          "to": 0,
+          "weight": 10
+        }
+      ]
+    }
+  ]
+}

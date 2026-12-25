@@ -1,11 +1,12 @@
 # Spector Backend — optional Cloudflare deployment handoff
 
-**Updated Block 13 strategy:** use the local MacBook Sandbox first (see MACBOOK_SANDBOX.md). Use free Cloudflare ingress/static assets and bounded data services per HYBRID_INFRASTRUCTURE.md. Cloudflare Containers deployment remains optional and needs a real reachable PostgreSQL instance; the Mac-local database URL must not be used in GitHub Secrets for cloud deployment. The historical Block 11 handoff checks below describe the supplied repo workflows, not a new remote deployment.
+**Block 20:** the historical auto-migrating Container workflow described below is Sandbox-only. Production requires explicit migration, digest-file credentials, restricted PostgreSQL role and loopback serving behind a trusted TLS ingress. See [Production release](PRODUCTION_RELEASE.md). Do not start the legacy paid deployment automatically.
 
-This source-only cumulative update targets the repository snapshot
-`spector-backend-main.zip` supplied on 2026-12-22. The cumulative archive contains all
-production source of blocks 01–13, migrations 0001–0006, native Rust
-Dockerfile, Cargo workspace/lockfile, examples and validation documents.
+**Updated Block 14 strategy:** use the local MacBook Sandbox first (see MACBOOK_SANDBOX.md). Use free Cloudflare ingress/static assets and bounded data services per HYBRID_INFRASTRUCTURE.md. Cloudflare Containers deployment remains optional and needs a real reachable PostgreSQL instance; the Mac-local database URL must not be used in GitHub Secrets for cloud deployment. The historical Block 11 handoff checks below describe the supplied repo workflows, not a new remote deployment.
+
+The source-only cumulative update is applied over the user’s existing Block 12/13 repository. The local cumulative source tree contains blocks 01–14 and migrations 0001–0007. The current delivery is an overlay of additions/changes relative to Block 12, not a full repository; see UPDATE_FROM_BLOCK_12.md. It contains only new or changed source, Cargo workspace/lockfile and
+validation documents. Unchanged Dockerfile, examples and earlier code
+remain in the installed repository.
 
 ## Applying the archive
 

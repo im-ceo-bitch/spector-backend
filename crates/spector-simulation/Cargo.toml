@@ -1,0 +1,26 @@
+[package]
+name = "spector-simulation"
+version = "0.18.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+spector-core.workspace = true
+spector-dispatch.workspace = true
+spector-pricing.workspace = true
+spector-fleet.workspace = true
+spector-road-graph = { path = "../spector-road-graph", version = "0.3.0" }
+spector-route-matrix = { path = "../spector-route-matrix", version = "0.5.0" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+rand = "0.8.8"
+rand_chacha = "0.3.1"
+anyhow.workspace = true
+clap = { version = "4.5", features = ["derive"] }
+
+[lints]
+workspace = true

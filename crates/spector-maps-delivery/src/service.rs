@@ -53,6 +53,16 @@ pub fn router(
     glyphs: Option<String>,
     concurrency: usize,
 ) -> Result<Router> {
+    Ok(content_router(pack, base, glyphs, concurrency)?
+        .route("/health/live", get(|| async { StatusCode::NO_CONTENT }))
+        .fallback(|| async { error(StatusCode::NOT_FOUND, "not_found") }))
+}
+pub fn content_router(
+    pack: Pack,
+    base: &str,
+    glyphs: Option<String>,
+    concurrency: usize,
+) -> Result<Router> {
     let url = validate_url(base)?;
     ensure!(url.path() == "/", "base URL must be an origin, not a path");
     if let Some(t) = &glyphs {
@@ -76,12 +86,10 @@ pub fn router(
         permits: Arc::new(Semaphore::new(concurrency)),
     };
     Ok(Router::new()
-        .route("/health/live", get(|| async { StatusCode::NO_CONTENT }))
         .route("/maps/current.json", get(current))
         .route("/maps/{version}/tilejson.json", get(tilejson))
         .route("/maps/{version}/{style}", get(style))
         .route("/maps/{version}/tiles/{z}/{x}/{file}", get(tile))
-        .fallback(|| async { error(StatusCode::NOT_FOUND, "not_found") })
         .layer(
             CorsLayer::new()
                 .allow_origin(Any)

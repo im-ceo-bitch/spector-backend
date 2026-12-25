@@ -56,3 +56,7 @@ silently change remote workflows or provision a tunnel. No cloud deployment
 or native installation on the user's Mac has been executed. Separate
 Infrastructure/Enterprise Integration work must inventory the account,
 install and test the gateway, configure secrets, and verify billing.
+
+## Simulation & Sandbox (18)
+
+Block 18 simulation CPU and memory run locally on the native Mac/Linux process, with existing free ingress for private polling if configured. No added Cloudflare service or persistent simulator database. Export a completed report before process restart.

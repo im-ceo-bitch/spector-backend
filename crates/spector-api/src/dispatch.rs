@@ -21,7 +21,7 @@ use tokio::sync::OwnedSemaphorePermit;
 use uuid::Uuid;
 
 #[derive(Debug)]
-enum Error {
+pub(crate) enum Error {
     Domain(DomainError),
     Dispatch(DispatchError),
     TooLarge,
@@ -186,60 +186,72 @@ async fn execute(
     p.require_write()?;
     let id = path(id)?;
     let request = body(value)?;
-    let permit = permit(&app)?;
-    let store = app.dispatch.as_ref().ok_or(DomainError::Unavailable)?;
-    let result = tokio::time::timeout(app.timeout, async {
-        if let Some(decision) = store
-            .dispatch_lookup(p.tenant, id, request.dispatch_id)
-            .await?
-        {
-            if decision.plan.request != request {
-                return Err(DispatchError::Conflict.into());
-            }
-            return Ok(Outcome {
-                decision,
-                replayed: true,
-            });
-        }
-        let (plan, _permit) = match app.dispatch_plan(p, id, request.clone(), permit).await {
-            Ok(planned) => planned,
-            Err(e @ Error::Dispatch(DispatchError::Conflict)) => {
-                // The first caller may have committed after our initial lookup.
-                if let Some(decision) = store
-                    .dispatch_lookup(p.tenant, id, request.dispatch_id)
-                    .await?
-                {
-                    if decision.plan.request != request {
-                        return Err(DispatchError::Conflict.into());
-                    }
-                    return Ok(Outcome {
-                        decision,
-                        replayed: true,
-                    });
-                }
-                return Err(e);
-            }
-            Err(e) => return Err(e),
-        };
-        if plan.ranked.is_empty() {
-            return store
-                .dispatch_commit(p.tenant, &plan, None)
-                .await
-                .map_err(Error::from);
-        }
-        for index in 0..plan.ranked.len().min(MAX_CLAIM_ATTEMPTS) {
-            match store.dispatch_commit(p.tenant, &plan, Some(index)).await {
-                Ok(o) => return Ok(o),
-                Err(DispatchError::SupplyChanged) => continue,
-                Err(e) => return Err(e.into()),
-            }
-        }
-        Err(DispatchError::SupplyChanged.into())
-    })
-    .await
-    .map_err(|_| DomainError::Unavailable)??;
-    Ok(Json(result))
+    Ok(Json(app.dispatch_for(p, id, request).await?))
 }
+impl App {
+    pub(crate) async fn dispatch_for(
+        &self,
+        p: Principal,
+        id: Uuid,
+        request: DispatchRequest,
+    ) -> Result<Outcome, Error> {
+        request.validate()?;
+        let permit = permit(self)?;
+        let store = self.dispatch.as_ref().ok_or(DomainError::Unavailable)?;
+        let result = tokio::time::timeout(self.timeout, async {
+            if let Some(decision) = store
+                .dispatch_lookup(p.tenant, id, request.dispatch_id)
+                .await?
+            {
+                if decision.plan.request != request {
+                    return Err(DispatchError::Conflict.into());
+                }
+                return Ok(Outcome {
+                    decision,
+                    replayed: true,
+                });
+            }
+            let (plan, _permit) = match self.dispatch_plan(p, id, request.clone(), permit).await {
+                Ok(planned) => planned,
+                Err(e @ Error::Dispatch(DispatchError::Conflict)) => {
+                    // The first caller may have committed after our initial lookup.
+                    if let Some(decision) = store
+                        .dispatch_lookup(p.tenant, id, request.dispatch_id)
+                        .await?
+                    {
+                        if decision.plan.request != request {
+                            return Err(DispatchError::Conflict.into());
+                        }
+                        return Ok(Outcome {
+                            decision,
+                            replayed: true,
+                        });
+                    }
+                    return Err(e);
+                }
+                Err(e) => return Err(e),
+            };
+            if plan.ranked.is_empty() {
+                return store
+                    .dispatch_commit(p.tenant, &plan, None)
+                    .await
+                    .map_err(Error::from);
+            }
+            for index in 0..plan.ranked.len().min(MAX_CLAIM_ATTEMPTS) {
+                match store.dispatch_commit(p.tenant, &plan, Some(index)).await {
+                    Ok(o) => return Ok(o),
+                    Err(DispatchError::SupplyChanged) => continue,
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            Err(DispatchError::SupplyChanged.into())
+        })
+        .await
+        .map_err(|_| DomainError::Unavailable)??;
+        Ok(result)
+    }
+}
+
 async fn details(
     State(app): State<App>,
     headers: HeaderMap,

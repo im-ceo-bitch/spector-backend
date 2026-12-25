@@ -1,7 +1,7 @@
 # Spector Backend — Blocks 01–12 · Core, Maps, Routing, Telemetry, Traffic, ETA, Hybrid Fleet & Trips
 Core 0.1.0 / Map Data 0.2.0 / Road Graph 0.3.0 / Routing 0.4.0 / Route Matrix 0.5.0 / Geocoding 0.6.0 / Maps Delivery 0.7.0 / Location & Telemetry 0.8.0 / Traffic Intelligence 0.9.0 / ETA 0.10.0 / Hybrid Fleet 0.11.0 / Trip Lifecycle 0.12.0 | Private source distribution | First market: Saudi Arabia
 
-This repository is the native Rust foundation of Spector Maps and Spector Mobility. Block 02 adds a native map ingestion/catalog CLI and immutable dataset library. See docs/MAP_DATA.md for actual map import commands. Block 03 compiles a pinned OSM dataset into a direction-aware Saudi taxi graph with explicit turn restrictions and nearby-road queries. See docs/ROAD_GRAPH.md. Block 04 adds a direction- and turn-aware Rust route engine, static fastest/shortest objectives, endpoint snapping and route geometry. See docs/ROUTING.md. Block 05 adds bounded, directed origin–destination matrices with shared one-to-many searches, deduplication and explicit reachability statuses. See docs/ROUTE_MATRIX.md. Block 06 adds Saudi bilingual geocoding, reverse nearby-place lookup and evidence-based pickup candidates, optionally checked through Route Matrix. See docs/GEOCODING.md. Block 07 publishes source-pinned regional MVT/PMTiles archives and serves immutable XYZ tiles, TileJSON and MapLibre styles through a separate read-only Rust origin. See docs/MAPS_DELIVERY.md. Block 08 adds durable tenant-scoped GPS ingestion, current locations, history and nearby queries; see docs/TELEMETRY.md. Block 09 derives private directional traffic snapshots from persisted fleet GPS, publishes to PostgreSQL, and serves graph-bound speed estimates and explicit unknown/fallback; see docs/TRAFFIC.md. Block 10 adds a graph-pinned, traffic-aware route and two-leg ride ETA engine, with authenticated REST and explicit location/snapshot quality; see docs/ETA.md. Block 11 adds a persistent hybrid fleet registry, exclusive renewable availability sessions and GPS-filtered nearby supply; see docs/FLEET.md. Block 12 adds the deterministic trip state machine, transactional supply claims, idempotent commands, ordered journal and deployment mode isolation; see docs/TRIP.md. Block 13 adds traffic-aware dispatch, atomic automatic supply claims with decision audit, and reusable optimal batch matching; see docs/DISPATCH.md.
+This repository is the native Rust foundation of Spector Maps and Spector Mobility. Block 02 adds a native map ingestion/catalog CLI and immutable dataset library. See docs/MAP_DATA.md for actual map import commands. Block 03 compiles a pinned OSM dataset into a direction-aware Saudi taxi graph with explicit turn restrictions and nearby-road queries. See docs/ROAD_GRAPH.md. Block 04 adds a direction- and turn-aware Rust route engine, static fastest/shortest objectives, endpoint snapping and route geometry. See docs/ROUTING.md. Block 05 adds bounded, directed origin–destination matrices with shared one-to-many searches, deduplication and explicit reachability statuses. See docs/ROUTE_MATRIX.md. Block 06 adds Saudi bilingual geocoding, reverse nearby-place lookup and evidence-based pickup candidates, optionally checked through Route Matrix. See docs/GEOCODING.md. Block 07 publishes source-pinned regional MVT/PMTiles archives and serves immutable XYZ tiles, TileJSON and MapLibre styles through a separate read-only Rust origin. See docs/MAPS_DELIVERY.md. Block 08 adds durable tenant-scoped GPS ingestion, current locations, history and nearby queries; see docs/TELEMETRY.md. Block 09 derives private directional traffic snapshots from persisted fleet GPS, publishes to PostgreSQL, and serves graph-bound speed estimates and explicit unknown/fallback; see docs/TRAFFIC.md. Block 10 adds a graph-pinned, traffic-aware route and two-leg ride ETA engine, with authenticated REST and explicit location/snapshot quality; see docs/ETA.md. Block 11 adds a persistent hybrid fleet registry, exclusive renewable availability sessions and GPS-filtered nearby supply; see docs/FLEET.md. Block 12 adds the deterministic trip state machine, transactional supply claims, idempotent commands, ordered journal and deployment mode isolation; see docs/TRIP.md. Block 13 adds traffic-aware dispatch, atomic automatic supply claims with decision audit, and reusable optimal batch matching; see docs/DISPATCH.md. Block 14 adds SAR-halalas pricing, immutable operator tariff versions, route-based quotes and upfront fare agreements; see docs/PRICING.md. Block 15 adds Saudi-time zone-level demand forecasting, coverage attestations, GPS-qualified supply census and advisory redistribution; see docs/DEMAND.md. Block 16 adds operator-approved airport FIFO queues, atomic route-checked airport assignment and directed regional ETA planning; see docs/MOBILITY.md.
 Block 01 is a concrete service: authenticated REST and gRPC interfaces over a
 PostgreSQL-backed, tenant-scoped event journal. Routing, matrices and geocoding are provided as local Rust libraries and operator CLIs; authenticated ETA routing REST is delivered in Block 10; general routing gRPC, driver matching, future-condition forecasting and traffic simulation remain later work.
 
@@ -70,6 +70,17 @@ See [TRIP.md](docs/TRIP.md) for durable trip state, explicit operator commands, 
 ## Dispatch
 See [DISPATCH.md](docs/DISPATCH.md) for preview, execution, replay and deterministic batch matching; [HYBRID_INFRASTRUCTURE.md](docs/HYBRID_INFRASTRUCTURE.md) for the free Cloudflare/native MacBook split.
 
+## Airport and regional mobility
+
+See [docs/MOBILITY.md](docs/MOBILITY.md) for operator policies, queue admission/reservation, route-checked airport claims and regional preview.
+
+## Demand intelligence
+
+See [docs/DEMAND.md](docs/DEMAND.md) for private coverage and analysis APIs, limits, forecast semantics and integration.
+
+## Pricing and fare
+See [PRICING.md](docs/PRICING.md) for tariff, tax, quote and fare lifecycle. The new delivery is a cumulative overlay from Block 13; see [UPDATE_FROM_BLOCK_12.md](docs/UPDATE_FROM_BLOCK_12.md).
+
 ## Native development
 ```sh
 cargo fmt --all -- --check
@@ -100,6 +111,9 @@ backup/restore policies. See docs/OPERATIONS.md. Compose is development only.
 - crates/spector-server: executable, lifecycle, diagnostics and configuration.
 - crates/spector-map-data: verified OSM PBF, GeoJSON/GeoJSONL, GeoParquet import, version catalog, rollback, read API and operator CLI.
 - crates/spector-routing: pinned-graph A* route search, static objectives, endpoint snaps and route geometry.
+- crates/spector-mobility: airport queue and directed regional mobility policy/decision contracts.
+- crates/spector-demand: coverage-aware seasonal demand analysis and advisory vehicle redistribution.
+- crates/spector-pricing: exact halala calculations, Saudi tariff versioning, immutable quote and agreement contracts.
 - crates/spector-dispatch: graph-aware pickup ranking, bounded claims and optimal batch matching.
 - crates/spector-trip: deterministic lifecycle and versioned assignment commands, durable journal contracts.
 - crates/spector-fleet: hybrid registry, expiring driver/vehicle sessions, bounded GPS-based candidate selection.
@@ -119,3 +133,38 @@ Extract into a new repository or inspect before applying to an existing tree.
 No deployment, cloud resource or external repository is modified by this archive.
 Next: Block 13, Dispatch Engine. Do not add placeholder routing endpoints or claim
 production scale before measurement.
+
+## Block 17 — Enterprise Integration Engine
+
+Native Rust partner REST API with scoped credentials, durable transactional pull/ack feed and idempotent owned-trip intake. See [Enterprise integration](docs/ENTERPRISE.md). Migration 0010 captures a one-time current-state snapshot; use a separate dedicated sandbox DB.
+
+## Block 18 — Simulation & Sandbox Engine
+
+Deterministic virtual mobility workloads up to one million ride requests; compare greedy ETA against shared exact dispatch assignment with SAR economics. Offline CLI and bounded sandbox-only asynchronous REST jobs. [Scenario specification and report interpretation](docs/SIMULATION.md). No simulated trip is written to production tables.
+
+## Passenger iOS integration
+
+Use [Mobile Integration 1.0](docs/MOBILE_INTEGRATION.md) for the isolated passenger Rust listener, pairing, native iOS flow and synthetic Saudi pilot. Operator APIs and sandbox simulation remain private.
+
+### Mobile integration 2.0
+See [MOBILE_INTEGRATION.md](docs/MOBILE_INTEGRATION.md) for attributed native tiles, pinned geocoding, demand/fleet context, airport/corridor policy binding, and isolated simulation.
+
+## Block 19 — Reliability & Performance Engine
+
+Shared fail-fast REST/gRPC admission, a separate map-response budget, bounded
+dependency probes, per-connection PostgreSQL deadlines, private loopback
+diagnostics and cooperative drain. Native Sandbox launcher defaults to a
+32-request budget, 8 database connections and 2 route-computation workers.
+No new dependency or migration. See [reliability runbook](docs/RELIABILITY.md)
+and [validation evidence](docs/RELIABILITY_VALIDATION.md).
+
+## Block 20 — Production, Security & Commercial Release
+
+Production startup is deliberately fail-closed: digest-file operator auth,
+explicit DBA migrations, exact migration checksums and deployment identity,
+restricted runtime SQL login, loopback-only backend, verified remote DB TLS,
+pinned routing artifact and non-cacheable private API responses. Includes
+native release, backup/restore and operator handoff tooling.
+See [production release](docs/PRODUCTION_RELEASE.md) and
+[validation](docs/PRODUCTION_VALIDATION.md). Sandbox and mobile contracts remain
+backward compatible. A partner pilot still needs acceptance and deployment.

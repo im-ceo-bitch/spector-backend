@@ -265,8 +265,28 @@ pub fn plan(
     traffic: Option<SnapshotSlice>,
     now: i64,
 ) -> Result<Plan, DispatchError> {
+    plan_with_snap_guard(
+        engine,
+        trip,
+        request,
+        candidates,
+        traffic,
+        now,
+        |_, _, _| true,
+    )
+}
+/// Existing dispatch planning with a trusted route endpoint guard.
+pub fn plan_with_snap_guard(
+    engine: &EtaEngine,
+    trip: &Trip,
+    request: DispatchRequest,
+    candidates: CandidateResult,
+    traffic: Option<SnapshotSlice>,
+    now: i64,
+    guard: impl Fn(Coordinate, Coordinate, Coordinate) -> bool,
+) -> Result<Plan, DispatchError> {
     request.query(trip)?;
-    let batch = engine.pickup_batch(
+    let batch = engine.pickup_batch_with_snap_guard(
         PickupBatchRequest {
             graph_sha256: request.graph_sha256.clone(),
             origins: candidates.candidates.iter().map(|c| c.coordinate).collect(),
@@ -276,6 +296,7 @@ pub fn plan(
         },
         traffic,
         now,
+        guard,
     )?;
     rank(trip, request, candidates, batch)
 }
@@ -330,7 +351,6 @@ pub struct BatchPlan {
     pub total_pickup_seconds: u64,
 }
 pub fn match_batch(plans: &[Plan]) -> Result<BatchPlan, DispatchError> {
-    use pathfinding::{kuhn_munkres::kuhn_munkres_min, matrix::Matrix};
     use std::collections::{BTreeMap, BTreeSet};
     if plans.len() > MAX_BATCH_TRIPS {
         return Err(DispatchError::Invalid("batch trip limit exceeded"));
@@ -398,33 +418,31 @@ pub fn match_batch(plans: &[Plan]) -> Result<BatchPlan, DispatchError> {
         indexes.push(row);
     }
     let vehicle_ids: Vec<_> = vehicles.keys().copied().collect();
-    let rows = ordered.len();
-    // Each row has its own dummy column. One lost match costs more than
-    // every possible feasible ETA combined; impossible edges cost still more.
-    let unmatched_penalty = 1800_i64 * rows as i64 + 1;
-    let blocked_penalty = unmatched_penalty * (rows as i64 + 1);
-    let matrix = Matrix::from_fn(rows, vehicle_ids.len() + rows, |(i, j)| {
-        if j >= vehicle_ids.len() {
-            return unmatched_penalty;
-        }
-        indexes[i]
-            .get(&vehicle_ids[j])
-            .map_or(blocked_penalty, |k| {
-                ordered[i].ranked[*k].quote.pickup_seconds as i64
-            })
-    });
-    let (_, assignment) = kuhn_munkres_min(&matrix);
+    let costs: Vec<Vec<Option<u32>>> = indexes
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            vehicle_ids
+                .iter()
+                .map(|id| {
+                    row.get(id)
+                        .map(|k| ordered[i].ranked[*k].quote.pickup_seconds as u32)
+                })
+                .collect()
+        })
+        .collect();
+    let assignment = minimum_pickup_assignment(&costs)?;
     let mut result = BatchPlan {
         matched: vec![],
         unmatched_trip_ids: vec![],
         total_pickup_seconds: 0,
     };
-    for (i, j) in assignment.into_iter().enumerate() {
+    for (i, assigned) in assignment.into_iter().enumerate() {
         let p = ordered[i];
-        if j >= vehicle_ids.len() {
+        let Some(j) = assigned else {
             result.unmatched_trip_ids.push(p.trip_id);
             continue;
-        }
+        };
         let k = *indexes[i]
             .get(&vehicle_ids[j])
             .ok_or(DispatchError::Internal)?;
@@ -438,4 +456,54 @@ pub fn match_batch(plans: &[Plan]) -> Result<BatchPlan, DispatchError> {
         });
     }
     Ok(result)
+}
+
+// Shared bounded assignment primitive used by live dispatch and offline sandbox.
+// Rows/columns are stable caller-owned order; None is an impossible edge.
+// Each real column is exclusive. Maximize cardinality, then minimize ETA.
+pub const MAX_ASSIGNMENT_COLUMNS: usize = 512;
+pub fn minimum_pickup_assignment(
+    costs: &[Vec<Option<u32>>],
+) -> Result<Vec<Option<usize>>, DispatchError> {
+    use pathfinding::{kuhn_munkres::kuhn_munkres_min, matrix::Matrix};
+    if costs.is_empty() {
+        return Ok(vec![]);
+    }
+    let rows = costs.len();
+    let cols = costs[0].len();
+    if rows > MAX_BATCH_TRIPS
+        || cols > MAX_ASSIGNMENT_COLUMNS
+        || costs
+            .iter()
+            .any(|r| r.len() != cols || r.iter().flatten().any(|&s| s > 1800))
+    {
+        return Err(DispatchError::Invalid("assignment matrix exceeds bounds"));
+    }
+    if cols == 0 {
+        return Ok(vec![None; rows]);
+    }
+    // One lost match costs more than the entire feasible ETA sum.
+    let unmatched_penalty = 1800_i64 * rows as i64 + 1;
+    let blocked_penalty = unmatched_penalty * (rows as i64 + 1);
+    let matrix = Matrix::from_fn(rows, cols + rows, |(i, j)| {
+        if j >= cols {
+            unmatched_penalty
+        } else {
+            costs[i][j].map_or(blocked_penalty, i64::from)
+        }
+    });
+    let (_, assignment) = kuhn_munkres_min(&matrix);
+    assignment
+        .into_iter()
+        .enumerate()
+        .map(|(i, j)| {
+            if j >= cols {
+                Ok(None)
+            } else if costs[i][j].is_some() {
+                Ok(Some(j))
+            } else {
+                Err(DispatchError::Internal)
+            }
+        })
+        .collect()
 }

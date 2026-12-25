@@ -126,3 +126,20 @@ rules are new Rust code.
 
 ## Block 12
 Reuse Fleet candidate quality/ranking and GeoRust WGS84 distance, SQLx/PostgreSQL locks, foreign keys and partial indexes, Tokio/Axum, Serde, UUID and thiserror. No new third-party crates.
+
+## Block 14
+Pricing reuses the existing ETA, trip, fleet and PostgreSQL workspace crates. Integer SAR halala arithmetic uses the standard library; no new external dependency.
+
+## Block 15
+Demand reuses existing fleet/telemetry WGS84 candidate qualification, trip creation records, SQLx/PostgreSQL, serde and time; native Rust integer weighted baseline. No additional external dependency.
+
+## Block 16
+Mobility reuses existing Fleet, Trip, Dispatch, ETA, telemetry/GeoRust, SQLx/PostgreSQL, async-trait, serde, thiserror and uuid. No additional external dependency.
+
+## Enterprise integration (17)
+
+Block 17 reuses workspace Axum, SQLx/PostgreSQL, serde, UUID, async-trait, thiserror and sha2; no new external dependency is introduced.
+
+## Simulation & Sandbox (18)
+
+Block 18 reuses already locked rand 0.8.8 / rand_chacha 0.3.1, sha2, pathfinding via spector-dispatch, clap, serde and existing routing/pricing crates. No new external package/version.

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "measurement": "actual_local_http_round_trips",
+  "profile": "operator-events",
+  "platform": "Linux x86_64",
+  "concurrency": 2,
+  "attempted": 200,
+  "statuses": {
+    "200": 200
+  },
+  "elapsed_seconds": 0.096541,
+  "attempts_per_second": 2071.66,
+  "successful_per_second": 2071.66,
+  "successful_latency_ms": {
+    "p50": 0.829,
+    "p95": 1.375,
+    "p99": 2.92,
+    "max": 3.374
+  },
+  "all_attempt_latency_ms": {
+    "p50": 0.829,
+    "p95": 1.375,
+    "p99": 2.92,
+    "max": 3.374
+  },
+  "automatic_retries": 0,
+  "thresholds_passed": true
+}

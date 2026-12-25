@@ -96,13 +96,24 @@ pub struct RowStats {
     pub search: spector_routing::model::SearchStats,
 }
 pub struct MatrixEngine<'g> {
-    graph: &'g RoadGraph,
+    source: Provenance,
+    graph_profile: String,
     router: Router<'g>,
+}
+impl MatrixEngine<'static> {
+    pub fn from_shared(graph: std::sync::Arc<RoadGraph>) -> Result<Self, MatrixError> {
+        Ok(Self {
+            source: graph.artifact().source.clone(),
+            graph_profile: graph.artifact().profile.clone(),
+            router: Router::from_shared(graph).map_err(MatrixError::Router)?,
+        })
+    }
 }
 impl<'g> MatrixEngine<'g> {
     pub fn new(graph: &'g RoadGraph) -> Result<Self, MatrixError> {
         Ok(Self {
-            graph,
+            source: graph.artifact().source.clone(),
+            graph_profile: graph.artifact().profile.clone(),
             router: Router::new(graph).map_err(MatrixError::Router)?,
         })
     }
@@ -176,8 +187,8 @@ impl<'g> MatrixEngine<'g> {
             schema_version: MATRIX_SCHEMA,
             cost_model: COST_MODEL,
             graph_sha256: self.router.graph_sha256().into(),
-            graph_profile: self.graph.artifact().profile.clone(),
-            source: self.graph.artifact().source.clone(),
+            graph_profile: self.graph_profile.clone(),
+            source: self.source.clone(),
             options: request.options,
             origins: request.origins,
             destinations: request.destinations,

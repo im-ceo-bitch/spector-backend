@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
-default-members = ["crates/spector-server", "crates/spector-map-data", "crates/spector-road-graph", "crates/spector-routing", "crates/spector-route-matrix", "crates/spector-geocoding", "crates/spector-maps-delivery", "crates/spector-telemetry", "crates/spector-traffic", "crates/spector-eta", "crates/spector-fleet", "crates/spector-trip", "crates/spector-dispatch"]
+default-members = ["crates/spector-server", "crates/spector-map-data", "crates/spector-road-graph", "crates/spector-routing", "crates/spector-route-matrix", "crates/spector-geocoding", "crates/spector-maps-delivery", "crates/spector-telemetry", "crates/spector-traffic", "crates/spector-eta", "crates/spector-fleet", "crates/spector-trip", "crates/spector-dispatch", "crates/spector-pricing", "crates/spector-demand", "crates/spector-mobility", "crates/spector-enterprise", "crates/spector-simulation"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,7 @@ rust-version = "1.100.1"
 publish = false
 
 [workspace.dependencies]
+spector-mobile = { path = "crates/spector-mobile", version = "0.1.0" }
 spector-core = { path = "crates/spector-core", version = "0.1.0" }
 spector-config = { path = "crates/spector-config", version = "0.1.0" }
 spector-storage = { path = "crates/spector-storage", version = "0.1.0" }
@@ -17,6 +18,13 @@ spector-api = { path = "crates/spector-api", version = "0.1.0" }
 spector-fleet = { path = "crates/spector-fleet", version = "0.11.0" }
 spector-trip = { path = "crates/spector-trip", version = "0.12.0" }
 spector-dispatch = { path = "crates/spector-dispatch", version = "0.13.0" }
+spector-simulation = { path = "crates/spector-simulation", version = "0.18.0" }
+spector-enterprise = { path = "crates/spector-enterprise", version = "0.17.0" }
+spector-mobility = { path = "crates/spector-mobility", version = "0.16.0" }
+spector-geocoding = { path = "crates/spector-geocoding", version = "0.6.0" }
+spector-maps-delivery = { path = "crates/spector-maps-delivery", version = "0.7.0" }
+spector-demand = { path = "crates/spector-demand", version = "0.15.0" }
+spector-pricing = { path = "crates/spector-pricing", version = "0.14.0" }
 spector-eta = { path = "crates/spector-eta", version = "0.10.0" }
 spector-traffic = { path = "crates/spector-traffic", version = "0.9.0" }
 spector-telemetry = { path = "crates/spector-telemetry", version = "0.8.0" }

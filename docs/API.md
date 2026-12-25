@@ -110,3 +110,25 @@ traffic graph. Existing paths remain unchanged.
 
 ## Trip lifecycle v1
 See [TRIP.md](TRIP.md) for five private REST operations, explicit command schemas, optimistic revisions, replay, journal pagination and active claims. GET /v1/info and additive gRPC info runtime_mode advertise the deployment environment.
+
+## Block 14 — pricing and fare
+See PRICING.md for private tenant tariff, quote, acceptance and completed-trip fare endpoints. No money capture or fiscal receipt.
+
+## Block 15 — demand intelligence
+
+- POST /v1/demand/coverage — immutable tenant/slot completed-intake attestation (write scope).
+- POST /v1/demand/analysis — bounded private zone forecast, supply census and advisory transfer preview (read scope).
+
+See [DEMAND.md](DEMAND.md) for schemas, coverage semantics, examples and limits.
+
+## Block 16 — airport and regional mobility
+
+Authenticated policy publish/list/detail/retire, airport FIFO queue snapshot/join/withdraw/claim/audit, and directed regional ETA preview. See [MOBILITY.md](MOBILITY.md) for routes, request types, authority model and limits.
+
+## Enterprise integration (17)
+
+The /v1/enterprise API uses distinct operator/connector authentication and versioned pull/ack contracts. See [Enterprise integration](ENTERPRISE.md).
+
+## Simulation & Sandbox (18)
+
+The /v1/sandbox/runs endpoints support native sandbox job submission, status/list, and cooperative cancellation. They are forbidden in Production. See [Simulation specification](SIMULATION.md).

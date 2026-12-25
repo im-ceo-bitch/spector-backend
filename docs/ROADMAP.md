@@ -14,13 +14,13 @@ The approved sequence is:
 11 Hybrid Fleet Engine — durable hybrid registry, exclusive expiring sessions and authenticated GPS-qualified supply candidates delivered
 12 Trip Lifecycle Engine — deterministic state machine, atomic supply claims, idempotent commands and journal
 13 Dispatch Engine — traffic-aware route-pair ranking, atomic idempotent dispatch, bounded fallback, pure optimal batch matching
-14 Pricing & Fare Engine
-15 Demand Intelligence Engine
-16 Airport & Regional Mobility
-17 Enterprise Integration
-18 Simulation & Sandbox
-19 Benchmark & Performance
-20 Production, Security & Commercial Release
+14 Pricing & Fare Engine — exact SAR tariff rules, VAT, route quotes, operator retirement, upfront fare lock/final record, meter estimate-only
+15 Demand Intelligence Engine — Saudi-time coverage-aware forecasts, bounded live GPS supply census and advisory zone rebalancing
+16 Airport & Regional Mobility — immutable operator policies, GPS-qualified FIFO queue, exclusive cross-engine reservation, atomic route-checked trip claim and directed regional ETA preview
+17 Enterprise Integration Engine — scoped connectors, transactional event feed, durable pull/ack, owned-trip intake, rotation and revocation
+18 Simulation & Sandbox Engine — seeded streamed workloads, shared batch matcher and fare engine, directed route matrix, comparative metrics, bounded native job API and CLI
+19 Reliability & Performance — shared admission, isolated map budget, dependency readiness, private observations, DB-side timeouts, drain and local benchmark tools
+20 Production, Security & Commercial Release — hardened production startup, migration and DB role separation, private digest credentials, graph pinning, backup/restore, native packaging and partner handoff
 
 No future-block stubs are masquerading as completed functionality. New crates
 are introduced when their real implementation begins. Maintain a single Cargo

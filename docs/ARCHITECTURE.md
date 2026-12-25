@@ -125,3 +125,19 @@ external service or dependency.
 
 ## Block 12
 Pure Trip lifecycle; transactional SQLx adapter locks trip then provider/driver/vehicle/session (never the reverse). One atomic state update + active supply reservation + immutable ordered journal. Fleet queries exclude assigned supply. Deployment database mode prevents accidental Sandbox/Production reuse.
+
+## Block 15 demand intelligence
+
+The portable spector-demand crate uses existing trip/fleet/telemetry primitives. PostgreSQL supplies tenant-scoped immutable creation counts, attestation state and fleet qualification from one read-only repeatable-read snapshot; the bounded model returns zone metrics and advisory transfers. API shares auth/concurrency/timeout and never mutates other engines. Migration 0008 adds coverage and indexed windows.
+
+## Block 16 airport and regional mobility
+
+The spector-mobility domain contains immutable operator policy, zone, queue and corridor contracts. The SQLx adapter serializes queue admission/claim by policy row; shared fleet locking fences airport waiting supply from generic assignments and live census. Existing ETA/Dispatch plan supplies graph-pinned evidence, commit combines FIFO ticket, Trip revision/journal and claim audit atomically. Directed regional preview reuses ETA without mutating business state. 0009 migration is required.
+
+## Enterprise integration (17)
+
+Block 17 adds spector-enterprise (pure Rust domain/port), spector-api private routes, and PostgreSQL transactional source projections via deferred constraint triggers. No external message broker or paid service. See [Enterprise integration](ENTERPRISE.md).
+
+## Simulation & Sandbox (18)
+
+Block 18 adds spector-simulation, a pure streamed virtual-time engine plus CLI, and a bounded process-local background computation manager in spector-api. Shared assignment and fare primitives and optional actual pinned route matrix; no DB writes or promotion of synthetic data.

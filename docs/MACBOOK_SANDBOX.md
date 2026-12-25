@@ -45,8 +45,7 @@ database tooling.
 For a public demo, use Cloudflare Static Assets for the interface and
 publish only deliberately exported synthetic analytics. The private
 operator API must not be exposed directly using the public tunnel or
-embedded shared token; a dedicated authenticated/restricted demo gateway
-is later work. If remote interactive access is required, consider a
+embedded shared token. The dedicated authenticated mobile sandbox origin is now available on loopback 8081; see MOBILE_INTEGRATION.md. If remote interactive access is required, consider a
 separate secured Cloudflare Tunnel / Access configuration after testing,
 including owner authorization and request budgets. Do not expose port
 5432 or put Mac-local DATABASE_URL into a Cloudflare Container's runtime.
@@ -70,3 +69,7 @@ may still trigger after applying an update and fail if DATABASE_URL is
 not set. For local-only work, use the repository checkout on the Mac
 and keep cloud deployment manual/disabled. No GitHub secret or cloud
 database is required for the local Compose path.
+
+## Simulation & Sandbox (18)
+
+Run Block 18 simulations natively via spector-simulation CLI or private Sandbox API. Only one job per origin computes concurrently; bounded fleet inventory and summaries instead of a million retained requests. See [Simulation](SIMULATION.md).
