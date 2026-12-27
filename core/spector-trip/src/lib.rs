@@ -44,6 +44,7 @@ macro_rules! string_enum {
     };
 }
 mod recovery;
+pub mod rescue;
 pub use recovery::*;
 string_enum!(TripState {
     Requested=>"requested", Assigned=>"assigned", Accepted=>"accepted", Arrived=>"arrived",

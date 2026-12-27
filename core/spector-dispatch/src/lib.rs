@@ -19,6 +19,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 mod queue;
+pub mod rescue;
 pub use queue::*;
 mod eta_decisions;
 pub use eta_decisions::*;
@@ -297,6 +298,17 @@ pub fn rank(
     batch: PickupBatch,
 ) -> Result<Plan, DispatchError> {
     request.query(trip)?;
+    rank_checked(trip, request, candidates, batch)
+}
+
+// Shared cost projection only. Public rank() remains Requested-only.
+// Rescue validates Accepted snapshots separately and never emits a Plan for commit.
+fn rank_checked(
+    trip: &Trip,
+    request: DispatchRequest,
+    candidates: CandidateResult,
+    batch: PickupBatch,
+) -> Result<Plan, DispatchError> {
     let route_evaluation = validate_batch_contract(&request.graph_sha256, &batch)?;
     let now = batch.context.evaluated_at_ms;
     if batch.context.graph_sha256 != request.graph_sha256

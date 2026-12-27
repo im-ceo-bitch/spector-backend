@@ -49,6 +49,20 @@ impl TripControl {
     /// Already acknowledged pickup/in-progress states never auto-release.
     pub fn guard(&self, trip: &Trip, action: &Action, now: i64) -> Result<(), TripError> {
         self.validate(trip)?;
+        // A voluntary reassignment must not strand an accepted passenger
+        // after the last legal offer. Involuntary releases are unaffected.
+        if matches!(
+            action,
+            Action::Release {
+                reason: ReleaseReason::OperatorReassign
+            }
+        ) && (now < trip.updated_at_ms
+            || trip.assignment.is_none()
+            || !(1..MAX_ASSIGNMENT_ATTEMPTS).contains(&self.assignment_attempts)
+            || now >= self.request_deadline_ms)
+        {
+            return Err(TripError::Conflict);
+        }
         if matches!(action, Action::Assign { .. })
             && (self.assignment_attempts >= MAX_ASSIGNMENT_ATTEMPTS
                 || now >= self.request_deadline_ms)
@@ -212,6 +226,7 @@ impl RecoveryCommand {
             }
             _ => return Err(TripError::IllegalTransition),
         };
+        control.guard(trip, &transition, now)?;
         Ok((
             kind,
             Command {
