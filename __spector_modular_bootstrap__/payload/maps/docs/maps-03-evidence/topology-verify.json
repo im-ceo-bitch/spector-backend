@@ -1,0 +1,46 @@
+{
+  "integrity_gate": "passed",
+  "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+  "compressed_file_sha256": "6a31d74faaa19d57ebd593d43784eadc8fa181fd980d3ca90144b67694e31349",
+  "compressed_bytes": 21849443,
+  "source_pbf_sha256": "c91b93f749d0460839d7a8835bdb762d71a9490ea56186f0e024e296a051345e",
+  "verified_nodes": 383061,
+  "verified_directed_edges": 769364,
+  "source_highway_ways": 122256,
+  "source_restriction_relations": 345,
+  "graph_bounds": {
+    "west": 46.264489700000006,
+    "south": 24.298166100000003,
+    "east": 47.392774,
+    "north": 25.403879200000002
+  },
+  "directed_edges_by_class": {
+    "residential": 415480,
+    "motorway": 9423,
+    "secondary": 33020,
+    "tertiary": 72150,
+    "primary": 25163,
+    "service": 153169,
+    "trunk": 3208,
+    "living_street": 30196,
+    "unclassified": 27555
+  },
+  "directed_edges_by_feature": {
+    "bridge": 2343,
+    "tunnel": 659,
+    "link": 24213,
+    "roundabout": 10017,
+    "toll": 0
+  },
+  "compiled_path_rule_types": {
+    "no": 8,
+    "only": 8
+  },
+  "not_validated": [
+    "physical road access",
+    "actual legal maneuvers",
+    "complete national coverage",
+    "posted speed accuracy",
+    "independent field routing corpus"
+  ]
+}

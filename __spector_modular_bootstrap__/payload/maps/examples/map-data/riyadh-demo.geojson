@@ -1,0 +1,8 @@
+{
+  "type":"FeatureCollection",
+  "features":[
+    {"type":"Feature","id":"demo-connector-a","geometry":{"type":"Point","coordinates":[46.675,24.696]},"properties":{"theme":"transportation","type":"connector","version":1}},
+    {"type":"Feature","id":"demo-connector-b","geometry":{"type":"Point","coordinates":[46.677,24.698]},"properties":{"theme":"transportation","type":"connector","version":1}},
+    {"type":"Feature","id":"demo-segment","geometry":{"type":"LineString","coordinates":[[46.675,24.696],[46.677,24.698]]},"properties":{"theme":"transportation","type":"segment","version":1,"connectors":[{"connector_id":"demo-connector-a","at":0},{"connector_id":"demo-connector-b","at":1}],"class":"residential","subtype":"road"}}
+  ]
+}

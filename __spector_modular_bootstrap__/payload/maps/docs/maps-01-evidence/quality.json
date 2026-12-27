@@ -1,0 +1,39 @@
+{
+  "activated": false,
+  "errors": [],
+  "integrity_gate": "passed",
+  "normalized_records_sha256": "63ac60448841df23e8c92b33260ff44e47689533ef6b58652ee446144b76d57a",
+  "not_validated": [
+    "real-world map completeness",
+    "routing legality",
+    "POI accuracy",
+    "national coverage",
+    "data/license rights beyond manifest declaration"
+  ],
+  "overture_themes": [
+    "places"
+  ],
+  "source_manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+  "source_scope": "osm+overture",
+  "steps": [
+    {
+      "elapsed_seconds": 0.207,
+      "sampled_peak_group_rss_bytes": 1396736,
+      "step": "manifest"
+    },
+    {
+      "elapsed_seconds": 111.204,
+      "sampled_peak_group_rss_bytes": 811814912,
+      "step": "sync"
+    },
+    {
+      "elapsed_seconds": 48.114,
+      "sampled_peak_group_rss_bytes": 755519488,
+      "step": "audit"
+    }
+  ],
+  "warnings": {
+    "missing_overture_connectors": 0,
+    "missing_relation_members": 1317
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "region": "saudi-geocoding-synthetic",
+  "release": "v1",
+  "strict_references": false,
+  "inputs": [
+    {
+      "dataset": "osm",
+      "provider": "open_street_map",
+      "format": "osm_pbf",
+      "upstream_release": "synthetic",
+      "theme": null,
+      "license": "ODbL-1.0",
+      "attribution": "OpenStreetMap format; invented Spector fixture (not real places)",
+      "source_url": "https://www.openstreetmap.org/",
+      "sha256": "850ecea8be0e8ddd092db71cdaf8180c1747cbcabb644a8810e8c8c4a40a494e",
+      "bytes": 1429,
+      "file": "saudi-geocoding.osm.pbf"
+    }
+  ]
+}

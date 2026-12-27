@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Spector Mobility Lab</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i="skip">Skip to content</a>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>SPECTOR <small>MOBILITY LAB</small></span></div>
+    <div class="top-actions">
+      <span class="status-pill"><span id="connection-dot" class="dot"></span><span id="connection">Disconnected</span></span>
+      <button id="language" class="quiet" type="button" aria-label="Change language">العربية</button>
+      <button id="lock" class="quiet" type="button" hidden data-i="lock">Lock</button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="gate" class="gate">
+      <div class="gate-copy">
+        <span class="eyebrow" data-i="private">PRIVATE SANDBOX</span>
+        <h1 data-i="gateTitle">Test mobility.<br>Measure what matters.</h1>
+        <p data-i="gateDesc">Run controlled experiments with the Spector Rust engine. Compare two dispatch policies under the same synthetic Saudi workload.</p>
+      </div>
+      <form id="connect-form" class="panel gate-form">
+        <h2 data-i="access">Access the workspace</h2>
+        <p class="muted" data-i="tokenDesc">Enter the operator token from your local Lab service. It is held in memory only.</p>
+        <label for="token" data-i="token">Lab access token</label>
+        <input type="password" id="token" autocomplete="off" spellcheck="false" maxlength="64" minlength="64" required dir="ltr">
+        <button type="submit" class="primary" id="connect" data-i="connect">Connect to Lab</button>
+      </form>
+    </section>
+    <div id="workspace" class="workspace" hidden>
+      <aside class="sidebar">
+        <span class="nav-label" data-i="workspace">WORKSPACE</span>
+        <nav aria-label="Workspace">
+          <button type="button" data-view="studio" class="nav active" aria-current="page"><span aria-hidden="true">◈</span><span data-i="studio">Simulation studio</span></button>
+          <button type="button" data-view="history" class="nav"><span aria-hidden="true">≡</span><span data-i="history">Run registry</span><span id="nav-count" class="nav-count">0</span></button>
+          <button type="button" data-view="report" class="nav"><span aria-hidden="true">▤</span><span data-i="report">Evidence</span></button>
+        </nav>
+        <div class="sidebar-bottom">
+          <span class="nav-label" data-i="environment">ENVIRONMENT</span>
+          <p><span class="dot synthetic"></span> <span data-i="synthetic">Sandbox · Synthetic data</span></p>
+          <p class="muted" data-i="singleWorker">One computation at a time</p>
+          <p id="build-label" class="muted code"></p>
+          <button type="button" id="refresh" class="quiet" data-i="refresh">Refresh</button>
+        </div>
+      </aside>
+      <div class="content">
+        <section id="studio-view" class="view">
+          <div class="page-heading">
+            <div><p class="eyebrow" data-i="experiment">CONTROLLED EXPERIMENT</p><h1 data-i="studio">Simulation studio</h1><p class="muted" data-i="studioDesc">Configure a Saudi synthetic workload and compare real engine outputs.</p></div>
+            <span id="route-mode-badge" class="badge" data-i="assumed">Assumed route matrix</span>
+          </div>
+          <div class="studio-grid">
+            <form id="scenario-form" class="panel">
+              <div class="panel-head"><h2 data-i="configuration">Configuration</h2><span class="muted" data-i="v1">Schema v1</span></div>
+              <label for="preset" data-i="preset">Scenario preset</label>
+              <select id="preset">
+                <option value="riyadh-airport" data-i="riyadh">Riyadh · airport & city</option>
+                <option value="jeddah-makkah" data-i="jeddah">Jeddah · Makkah corridor</option>
+                <option value="million-requests" data-i="million">Riyadh · million logical requests</option>
+              </select>
+              <p id="spatial-availability" class="muted small" hidden></p>
+              <div class="field-grid">
+                <div><label for="seed" data-i="seed">Random seed</label><input id="seed" type="number" min="0" max="9007199254740991" step="1" required></div>
+                <div><label for="requests" data-i="requests">Logical requests</label><input id="requests" type="number" min="1" max="1000000" step="1" required></div>
+                <div><label for="fleet" data-i="fleet">Fleet vehicles</label><input id="fleet" type="number" min="1" max="100000" step="1" required></div>
+                <div><label for="scenario-name" data-i="name">Run name</label><input id="scenario-name" maxlength="120" required></div>
+              </div>
+              <section id="generator-panel" class="generator-panel" hidden aria-labelledby="generator-title">
+                <div class="rule"></div>
+                <h3 id="generator-title" data-i="generatorTitle">Saudi scenario generator</h3>
+                <p class="muted small" data-i="generatorDesc">Choose modeled region and demand pattern. Use the seed, request count, fleet and name above to generate a full 24-hour scenario in Rust.</p>
+                <div class="field-grid">
+                  <div><label for="gen-region" data-i="genRegion">Region</label><select id="gen-region"></select></div>
+                  <div><label for="gen-profile" data-i="genProfile">Demand profile</label><select id="gen-profile"></select></div>
+                  <div><label for="gen-traffic" data-i="genTraffic">Traffic scale (%)</label><input id="gen-traffic" type="number" min="75" max="150" step="1" value="100"></div>
+                </div>
+                <div class="inline-actions"><button id="generate" type="button" class="secondary" data-i="generate">Generate scenario</button></div>
+                <p class="muted small" id="gen-status" aria-live="polite"></p>
+              </section>
+              <p class="muted small" data-i="scaleDesc">Changing totals preserves preset proportions using integer allocation. Other assumptions remain unchanged.</p>
+              <section id="spatial-settings" class="twin-settings" hidden>
+                <div class="rule"></div>
+                <h3 data-i="spatialTitle">Riyadh road network</h3>
+                <p id="spatial-source" class="muted small code"></p>
+                <p class="muted small" data-i="spatialExplain">Road distances are calculated from the pinned graph. Demand and travel-time multipliers are simulated; anchors are not approved curb locations.</p>
+                <label class="check-row"><input id="corridor-enabled" type="checkbox"><span data-i="corridorEnabled">Stress one directed corridor</span></label>
+                <fieldset id="corridor-fields" hidden>
+                  <legend data-i="corridorSettings">Directed travel-time perturbation</legend>
+                  <div class="field-grid">
+                    <div><label for="corridor-from" data-i="corridorFrom">From zone</label><select id="corridor-from"></select></div>
+                    <div><label for="corridor-to" data-i="corridorTo">To zone</label><select id="corridor-to"></select></div>
+                    <div><label for="corridor-start" data-i="corridorStart">First affected phase</label><select id="corridor-start"></select></div>
+                    <div><label for="corridor-end" data-i="corridorEnd">Last affected phase</label><select id="corridor-end"></select></div>
+                    <div><label for="corridor-factor" data-i="corridorFactor">Extra time factor (%)</label><input id="corridor-factor" type="number" min="100" max="200" step="1" value="150" required></div>
+                  </div>
+                </fieldset>
+              </section>
+              <section id="twin-settings" class="twin-settings" hidden>
+                <div class="rule"></div>
+                <label for="simulation-mode" data-i="mode">Simulation mode</label>
+                <select id="simulation-mode"><option value="coarse" data-i="coarse">Fast comparison</option><option value="twin" data-i="twinMode">Detailed hybrid digital twin</option></select>
+                <fieldset id="twin-fields" hidden>
+                  <legend data-i="twinParameters">Hybrid fleet assumptions</legend>
+                  <p class="muted small" data-i="twinDesc">Street and airport curb requests use local FIFO; app requests compete for remaining supply. Rates are synthetic assumptions.</p>
+                  <div class="field-grid">
+                    <div><label for="twin-street_hail_bps" data-i="street_hail_bps">Street hail (%)</label><input id="twin-street_hail_bps" type="number" min="0" max="100" step="1" value="35" required></div>
+                    <div><label for="twin-driver_reject_bps" data-i="driver_reject_bps">Driver rejection (%)</label><input id="twin-driver_reject_bps" type="number" min="0" max="100" step="1" value="5" required></div>
+                    <div><label for="twin-passenger_cancel_bps" data-i="passenger_cancel_bps">Pre-pickup cancellation (%)</label><input id="twin-passenger_cancel_bps" type="number" min="0" max="100" step="1" value="3" required></div>
+                    <div><label for="twin-pickup_failure_bps" data-i="pickup_failure_bps">Pickup failure (%)</label><input id="twin-pickup_failure_bps" type="number" min="0" max="100" step="1" value="1" required></div>
+                    <div><label for="twin-initial_offline_bps" data-i="initial_offline_bps">Initially offline (%)</label><input id="twin-initial_offline_bps" type="number" min="0" max="100" step="1" value="8" required></div>
+                    <div><label for="twin-offer_seconds" data-i="offer_seconds">Offer time (sec)</label><input id="twin-offer_seconds" type="number" min="1" max="120" step="1" value="15" required></div>
+                    <div><label for="twin-patience_seconds" data-i="patience_seconds">Pickup patience (sec)</label><input id="twin-patience_seconds" type="number" min="1" max="3600" step="1" value="600" required></div>
+                    <div><label for="twin-recovery_seconds" data-i="recovery_seconds">Recovery time (sec)</label><input id="twin-recovery_seconds" type="number" min="1" max="86400" step="1" value="300" required></div>
+                  </div>
+                  <label class="check-row"><input id="twin-airport_fifo" type="checkbox" checked><span data-i="airport_fifo">Reserve airport curb fleet (RUH/JED/MED/DMM)</span></label>
+                </fieldset>
+              </section>
+              <section id="benchmark-settings" class="twin-settings" hidden>
+                <div class="rule"></div><h3 data-i="benchTitle">Algorithm Lab</h3>
+                <label class="check-row"><input id="bench-enabled" type="checkbox"><span data-i="benchEnable">Run a paired multi-seed benchmark</span></label>
+                <fieldset id="bench-fields" hidden>
+                  <legend data-i="benchPlan">Experiment design</legend>
+                  <p class="muted small" data-i="benchExplain">Identical workload and constraints for both policies. The base seed and consecutive seeds are retained, including losses and ties. Sensitivity arms vary one factor at a time; 100% disables an arm.</p>
+                  <div class="field-grid">
+                    <div><label for="bench-repetitions" data-i="benchSeeds">Seed pairs (3–12)</label><input id="bench-repetitions" type="number" min="3" max="12" step="1" value="3" required></div>
+                    <div><label for="bench-demand" data-i="benchDemand">Demand sensitivity (%)</label><input id="bench-demand" type="number" min="100" max="200" step="1" value="125" required></div>
+                    <div><label for="bench-traffic" data-i="benchTraffic">Traffic sensitivity (%)</label><input id="bench-traffic" type="number" min="100" max="150" step="1" value="100" required></div>
+                  </div>
+                  <p id="bench-estimate" class="muted small" aria-live="polite"></p>
+                </fieldset>
+              </section>
+              <section id="commercial-settings" class="twin-settings" hidden>
+                <div class="rule"></div><h3 data-i="econTitle">Commercial intelligence</h3>
+                <label class="check-row"><input id="econ-enabled" type="checkbox" checked><span data-i="econEnable">Include horizon economics (SAR)</span></label>
+                <fieldset id="econ-fields" hidden disabled>
+                  <legend data-i="econAssumptions">Illustrative cost assumptions</legend>
+                  <p class="muted small" data-i="econInputNote">These inputs are hypothetical, not Saudi operator rates. They do not change fares, assignments or demand.</p>
+                  <div class="field-grid">
+                    <div><label for="econ-distance_per_km_halalas" data-i="distance_per_km_halalas">Distance · SAR/km</label><input id="econ-distance_per_km_halalas" type="number" min="0" max="1000" step="0.01" value="0.65" required></div>
+                    <div><label for="econ-busy_per_hour_halalas" data-i="busy_per_hour_halalas">Incremental busy time · SAR/h</label><input id="econ-busy_per_hour_halalas" type="number" min="0" max="1000" step="0.01" value="18.00" required></div>
+                    <div><label for="econ-fleet_per_hour_halalas" data-i="fleet_per_hour_halalas">Fleet capacity · SAR/vehicle-h</label><input id="econ-fleet_per_hour_halalas" type="number" min="0" max="1000" step="0.01" value="4.00" required></div>
+                    <div><label for="econ-platform_per_completed_halalas" data-i="platform_per_completed_halalas">Platform cost · SAR/completed trip</label><input id="econ-platform_per_completed_halalas" type="number" min="0" max="1000" step="0.01" value="0.50" required></div>
+                    <div><label for="econ-low_cost_bps" data-i="low_cost_bps">Low cost (%)</label><input id="econ-low_cost_bps" type="number" min="50" max="100" step="0.01" value="80" required></div>
+                    <div><label for="econ-high_cost_bps" data-i="high_cost_bps">High cost (%)</label><input id="econ-high_cost_bps" type="number" min="100" max="200" step="0.01" value="120" required></div>
+                  </div>
+                  <p id="econ-error" class="muted small" aria-live="polite"></p>
+                </fieldset>
+              </section>
+              <details class="advanced"><summary data-i="advanced">Inspect / edit exact scenario JSON</summary>
+                <label for="scenario-json" class="sr" data-i="json">Scenario JSON</label>
+                <textarea id="scenario-json" rows="12" spellcheck="false" dir="ltr"></textarea>
+                <div class="inline-actions"><button type="button" class="secondary" id="apply-json" data-i="applyJSON">Apply JSON</button><button type="button" class="quiet" id="restore-json" data-i="restoreJSON">Restore editor</button></div>
+              </details>
+              <div class="inline-actions"><button type="submit" id="launch" class="primary" disabled data-i="launch">Run experiment</button><button id="reset" type="button" class="quiet" disabled data-i="reset">Reset to preset</button></div>
+              <p class="muted small" data-i="queueHint">Runs are queued and stored locally. A repeated submission uses the same run ID until acknowledged.</p>
+            </form>
+            <div class="right-stack">
+              <section class="panel summary" aria-labelledby="design-title">
+                <div class="panel-head"><h2 id="design-title" data-i="workload">Workload preview</h2></div>
+                <div class="summary-grid">
+                  <div><span class="muted" data-i="requests">Logical requests</span><strong id="preview-requests">—</strong></div>
+                  <div><span class="muted" data-i="fleet">Fleet vehicles</span><strong id="preview-fleet">—</strong></div>
+                  <div><span class="muted" data-i="zones">Zones</span><strong id="preview-zones">—</strong></div>
+                  <div><span class="muted" data-i="horizon">Virtual hours</span><strong id="preview-duration">—</strong></div>
+                </div>
+                <div class="rule"></div>
+                <h3 data-i="zoneFleet">Initial allocation</h3>
+                <div id="zone-list" class="zone-list"></div>
+              </section>
+              <section id="demand-panel" class="panel" hidden aria-labelledby="demand-title">
+                <div class="panel-head"><h2 id="demand-title" data-i="hourlyDemand">Hourly synthetic demand</h2><span class="badge neutral" data-i="ast">AST</span></div>
+                <p class="muted small" data-i="hourlyDesc">Exact request allocation, not observed traffic or concurrency.</p>
+                <div id="hour-grid" class="hour-grid"></div>
+                <div class="rule"></div>
+                <label for="od-hour" data-i="odHour">OD sampling weights by hour</label>
+                <select id="od-hour"></select>
+                <p id="od-traffic" class="muted small"></p>
+                <div class="table-wrap"><table class="od-table"><thead id="od-head"></thead><tbody id="od-body"></tbody></table></div>
+                <p class="muted small" data-i="odDesc">Origin rows, destination columns. Percent of all OD sampling weight; not realized trip counts.</p>
+                <p class="muted small code" id="catalog-label"></p>
+              </section>
+              <section class="panel">
+                <div class="panel-head"><h2 data-i="activeRun">Selected run</h2><span id="current-state" class="badge neutral">—</span></div>
+                <p class="muted small code" id="current-id">—</p>
+                <progress id="progress" max="1" value="0" aria-label="Processed logical requests"></progress>
+                <p id="progress-label" class="muted" aria-live="polite">—</p>
+                <div class="inline-actions"><button type="button" id="cancel" class="secondary" disabled data-i="cancel">Cancel run</button><button type="button" id="open-report" class="quiet" disabled data-i="viewEvidence">View evidence</button></div>
+              </section>
+            </div>
+          </div>
+        </section>
+        <section id="history-view" class="view" hidden>
+          <div class="page-heading"><div><h1 data-i="history">Run registry</h1><p class="muted" data-i="historyDesc">Durable experiments stored in the dedicated Lab database.</p></div><span id="history-limit" class="badge neutral"></span></div>
+          <div class="panel table-wrap">
+            <table><thead><tr><th data-i="name">Run name</th><th data-i="status">Status</th><th data-i="requests">Logical requests</th><th data-i="created">Created (Riyadh)</th><th data-i="actions">Actions</th></tr></thead><tbody id="runs"></tbody></table>
+            <p id="history-empty" class="muted" data-i="noRuns">No experiments yet.</p>
+          </div>
+        </section>
+        <section id="report-view" class="view" hidden>
+          <div class="page-heading"><div><h1 data-i="report">Evidence</h1><p id="report-caption" class="muted" data-i="reportDesc">Select a completed experiment to inspect its output.</p></div><button id="export" class="secondary" disabled data-i="export">Export JSON</button></div>
+          <div id="report-empty" class="panel"><p data-i="reportDesc">Select a completed experiment to inspect its output.</p></div>
+          <div id="report-body" hidden>
+            <p id="report-disclaimer" class="callout" data-i="disclaimer">Synthetic results · assumed route matrix · modeled economics, not measured operating profit or concurrent users.</p>
+            <section id="commercial-results" class="panel commercial-panel" hidden>
+              <div class="panel-head"><h2 data-i="econTitle">Commercial intelligence</h2><span class="muted small" dir="ltr">SAR · halala</span></div>
+              <p class="callout" data-i="econNotice">Synthetic horizon contribution, not actual operating profit. Completed trips earn modeled fares; interrupted and unfinished movement still incurs modeled costs.</p>
+              <div id="econ-benchmark-select" class="field-grid" hidden><div><label for="econ-arm" data-i="benchArm">Sensitivity arm</label><select id="econ-arm"></select></div><div><label for="econ-seed" data-i="seed">Seed</label><select id="econ-seed"></select></div></div>
+              <div id="econ-metrics" class="metrics-grid"></div>
+              <div id="econ-range" hidden><h3 data-i="econSeedRange">All seed outcomes (SAR)</h3><p class="muted small" data-i="econRangeNote">Observed range, not a confidence interval. Each seed models a separate fleet horizon.</p><div class="table-wrap"><table><thead id="econ-range-head"></thead><tbody id="econ-range-body"></tbody></table></div></div>
+              <h3 data-i="econLedger">Horizon ledger</h3>
+              <div class="table-wrap"><table><thead id="econ-ledger-head"></thead><tbody id="econ-ledger-body"></tbody></table></div>
+              <h3 data-i="econSensitivity">Cost sensitivity</h3>
+              <p class="muted small" data-i="econSensitivityNote">Same trips, distance and fare snapshot; only modeled costs change. No demand elasticity or forecast.</p>
+              <div class="table-wrap"><table><thead id="econ-case-head"></thead><tbody id="econ-case-body"></tbody></table></div>
+              <details class="advanced"><summary data-i="econEvidence">Tariff, assumptions and accounting formulas</summary><dl id="econ-evidence" class="provenance"></dl><p class="muted small" data-i="econLimits">Distance is prorated linearly through the modeled segment. Idle roaming, offline recovery travel, unmodeled costs and real meter settlement are excluded; street fares use the synthetic app-fare proxy. Busy time includes offers in hybrid mode. Fleet cost covers all vehicles including offline ones. VAT is excluded from contribution.</p></details>
+            </section>
+            <p id="econ-legacy-note" class="muted small" data-i="econLegacy" hidden>Legacy projected fare metrics below use full assigned journeys; they are not horizon contribution.</p>
+            <div id="metrics" class="metrics-grid"></div>
+            <section id="single-comparison" class="panel table-wrap"><h2 data-i="comparison">Policy comparison</h2>
+              <table><thead><tr><th data-i="metric">Metric</th><th data-i="baseline">Greedy nearest ETA</th><th>Spector</th><th data-i="delta">Delta (S − B)</th></tr></thead><tbody id="comparison"></tbody></table>
+            </section>
+            <div id="benchmark-results" hidden>
+              <div id="bench-metrics" class="metrics-grid"></div>
+              <section class="panel">
+                <div class="panel-head"><h2 data-i="benchSensitivity">Sensitivity by arm</h2></div>
+                <p class="muted small" data-i="benchStatsExplain">Paired Spector − greedy deltas. Student-t 95% intervals are conditional on the synthetic seed model, not estimates of real-world effectiveness.</p>
+                <div class="table-wrap"><table><thead id="bench-arm-head"></thead><tbody id="bench-arm-body"></tbody></table></div>
+              </section>
+              <section class="panel">
+                <div class="panel-head"><h2 data-i="benchPaired">Paired statistics</h2><label class="sr" for="bench-arm" data-i="benchArm">Sensitivity arm</label><select id="bench-arm"></select></div>
+                <p id="bench-arm-info" class="muted small"></p>
+                <div class="table-wrap"><table><thead id="bench-stats-head"></thead><tbody id="bench-stats-body"></tbody></table></div>
+                <p class="muted small" data-i="benchBusyNote">Busy share is diagnostic, not proof of improved economics. Pickup P95 uses observed assigned/boarded trips; missing pairs are excluded, never set to zero.</p>
+              </section>
+              <section class="panel"><div class="panel-head"><h2 data-i="benchPairs">All seed pairs</h2><label class="sr" for="bench-pair-metric" data-i="metric">Metric</label><select id="bench-pair-metric"></select></div><div class="table-wrap"><table><thead id="bench-pair-head"></thead><tbody id="bench-pair-body"></tbody></table></div></section>
+              <section class="panel"><h2 data-i="benchParity">Core queue parity</h2><p class="muted small" data-i="benchObjective">Joint assignment maximizes feasible matches, then minimizes total pickup ETA, then prioritizes older requests in a tie. These controlled fixtures compare the real Core queue planner and the Lab adapter, not a live committed trip.</p><div id="bench-parity-cases" class="bench-cases"></div></section>
+            </div>
+            <section id="spatial-results" class="panel" hidden>
+              <h2 data-i="spatialEvidence">Road network &amp; traffic evidence</h2>
+              <p class="muted small" data-i="matrixExplain">Rows to columns, including local anchor pairs. Static road distance and modeled duration; null cells are not served. No implied live ETA or route geometry.</p>
+              <div class="field-grid">
+                <div><label for="spatial-matrix" data-i="matrixKind">Matrix</label><select id="spatial-matrix"><option value="pickup" data-i="pickupMatrix">Pickup / empty travel</option><option value="passenger" data-i="passengerMatrix">Passenger ride</option></select></div>
+                <div><label for="spatial-phase" data-i="phase">Phase</label><select id="spatial-phase"></select></div>
+              </div>
+              <div class="summary-grid spatial-summary">
+                <div><span class="muted" data-i="reachableCells">Reachable road cells</span><strong id="spatial-reachable">—</strong></div>
+                <div><span class="muted" data-i="eligibleCells">Eligible pickup cells</span><strong id="spatial-eligible">—</strong></div>
+                <div><span class="muted" data-i="odTraffic">Assumed travel-time factor</span><strong id="spatial-traffic">—</strong></div>
+                <div><span class="muted" data-i="corridorEffective">Effective corridor factor</span><strong id="spatial-effective">—</strong></div>
+              </div>
+              <div class="table-wrap"><table class="spatial-matrix"><thead id="spatial-head"></thead><tbody id="spatial-body"></tbody></table></div>
+              <p id="spatial-corridor-info" class="muted small"></p>
+              <p class="muted small"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · Geofabrik · ODbL-1.0</p>
+            </section>
+            <div id="twin-results" hidden>
+              <section class="panel"><h2 data-i="channelCompare">App and street outcomes</h2><p class="muted small" data-i="channelExplain">Outcomes partition all requests; offers, acceptances and boardings are milestones.</p><div class="table-wrap"><table><thead id="channel-head"></thead><tbody id="channel-body"></tbody></table></div></section>
+              <section class="panel"><div class="panel-head"><h2 data-i="fleetTimeline">Fleet timeline</h2><select id="twin-policy" aria-label="Policy"><option value="spector">Spector</option><option value="baseline" data-i="baseline">Greedy nearest ETA</option></select></div><p class="muted small" data-i="timelineExplain">State counts at phase boundaries. Airport idle is a subset of idle.</p><div id="twin-state-summary" class="twin-state-summary"></div><div class="table-wrap"><table><thead id="timeline-head"></thead><tbody id="timeline-body"></tbody></table></div></section>
+              <section class="panel"><h2 data-i="eventTrace">Vehicle event trace</h2><p id="trace-caption" class="muted small"></p><div class="table-wrap"><table><thead id="trace-head"></thead><tbody id="trace-body"></tbody></table></div></section>
+            </div>
+            <section class="panel"><h2 data-i="provenance">Reproducibility</h2><dl id="provenance" class="provenance"></dl></section>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div id="feedback" class="feedback" role="status" aria-live="polite" hidden><span id="feedback-message"></span><button type="button" id="dismiss" aria-label="Dismiss">×</button></div>
+  </main>
+</body>
+</html>

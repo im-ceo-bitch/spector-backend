@@ -1,0 +1,211 @@
+{
+  "date": "2026-12-26",
+  "runtime": "Linux x86_64 debug Rust 1.100.1 PostgreSQL 17.12",
+  "data_mode": "actual_pinned_graph_synthetic_demand_and_traffic",
+  "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+  "network_sha256": "f7a68a6645c54d2c93b275c412b5bf5db75f182dd070699482f95e1b160980e4",
+  "source": {
+    "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+    "dataset": "osm-riyadh",
+    "license": "ODbL-1.0",
+    "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+    "map_release": "2026-12-24-map01",
+    "region": "sa-riyadh-ruh",
+    "upstream_release": "geofabrik-gcc-261224"
+  },
+  "native_map_test_seconds": 128.41,
+  "native_map_test_note": "Elapsed complete graph load, two matrices and small native simulations; not a MacBook benchmark.",
+  "matrix": {
+    "pickup": {
+      "reachable": 25,
+      "total": 25,
+      "local_legs": [
+        {
+          "meters": 9526,
+          "seconds": 1435
+        },
+        {
+          "meters": 3908,
+          "seconds": 432
+        },
+        {
+          "meters": 3836,
+          "seconds": 358
+        },
+        {
+          "meters": 4159,
+          "seconds": 376
+        },
+        {
+          "meters": 3460,
+          "seconds": 289
+        }
+      ]
+    },
+    "passenger": {
+      "reachable": 25,
+      "total": 25,
+      "local_legs": [
+        {
+          "meters": 11823,
+          "seconds": 1653
+        },
+        {
+          "meters": 3189,
+          "seconds": 273
+        },
+        {
+          "meters": 4418,
+          "seconds": 355
+        },
+        {
+          "meters": 3396,
+          "seconds": 386
+        },
+        {
+          "meters": 2982,
+          "seconds": 307
+        }
+      ]
+    }
+  },
+  "route_cross_checks": [
+    {
+      "case": "ruh-city",
+      "matrix": "passenger",
+      "from": "ruh",
+      "to": "center",
+      "matrix_leg": {
+        "meters": 39840,
+        "seconds": 1818
+      },
+      "astar_distance_m": 39839.98429422535,
+      "astar_baseline_duration_s": 1817.9869714879237,
+      "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+      "rounded_exact_match": true
+    },
+    {
+      "case": "ruh-local-pickup",
+      "matrix": "pickup",
+      "from": "ruh",
+      "to": "ruh",
+      "matrix_leg": {
+        "meters": 9526,
+        "seconds": 1435
+      },
+      "astar_distance_m": 9525.13688085899,
+      "astar_baseline_duration_s": 1434.4631153751543,
+      "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+      "rounded_exact_match": true
+    }
+  ],
+  "api": {
+    "runs_completed": 4,
+    "requests_per_run": 360,
+    "fleet": 100,
+    "coarse_repeat_equal": true,
+    "coarse_twin_od_sha256": "5b789bb7dc1fbe2da59ec05f92cee094584e3354a3175c4826dc879174f19f9a",
+    "scenario_sha256": "1131923afecd05553fac346ac718db9f9052a98efd1395ee4a365ef43dc4b9c2",
+    "stress_plan_sha256": "282e5741fd53271ed4e1cb686204242940a0c3d5c39135faaa58dbdb22e7e8b0",
+    "no_stress_plan_sha256": "ebe42b02ca929a2a683c39a8ccb15d41b410917d7720cac2e65a8c5db04d8c3c",
+    "canonical_sorted_json_report_sha256": {
+      "coarse": "a4148813ed3a02ff02efcc059804824f06430f7c0139d41eac8fda44076b7348",
+      "repeat": "a4148813ed3a02ff02efcc059804824f06430f7c0139d41eac8fda44076b7348",
+      "twin": "c179246cc0921aea9c45ec91ac3c54567e9983158d6eced47545dcbc199e3b33",
+      "no-stress": "5bb27d5c657680edc281ac8b555696ae2e528a0827aaf06b46c6e71c0fec63a5"
+    },
+    "graph_disabled_restart_preserved_reports": true,
+    "graph_disabled_new_admission_rejected": true,
+    "mode_mismatch_rejected": true,
+    "phase_6_zero_based": {
+      "global_bps": 11500,
+      "stress_effective_bps": 17250,
+      "passenger_ruh_to_center_no_stress_seconds": 2091,
+      "passenger_ruh_to_center_stress_seconds": 3137,
+      "reverse_no_stress_seconds": 3677,
+      "reverse_stress_seconds": 3677,
+      "eligible_pickup_cells_during_stress": 5
+    },
+    "coarse_counts": {
+      "baseline": {
+        "assigned": 333,
+        "completed_by_horizon": 327,
+        "in_flight_at_horizon": 6,
+        "no_eligible_supply": 27,
+        "no_passenger_route": 0,
+        "pickup_sla_met": 226,
+        "requests": 360
+      },
+      "spector": {
+        "assigned": 333,
+        "completed_by_horizon": 327,
+        "in_flight_at_horizon": 6,
+        "no_eligible_supply": 27,
+        "no_passenger_route": 0,
+        "pickup_sla_met": 226,
+        "requests": 360
+      }
+    },
+    "detailed_counts": {
+      "baseline": {
+        "app": {
+          "accepted": 201,
+          "active_at_horizon": 4,
+          "boarded": 163,
+          "completed": 161,
+          "driver_rejected": 10,
+          "no_route": 0,
+          "no_supply": 26,
+          "offered": 212,
+          "passenger_cancelled": 34,
+          "pickup_failed": 3,
+          "requests": 238
+        },
+        "street": {
+          "accepted": 104,
+          "active_at_horizon": 1,
+          "boarded": 94,
+          "completed": 93,
+          "driver_rejected": 5,
+          "no_route": 0,
+          "no_supply": 13,
+          "offered": 109,
+          "passenger_cancelled": 9,
+          "pickup_failed": 1,
+          "requests": 122
+        },
+        "events": 1170
+      },
+      "spector": {
+        "app": {
+          "accepted": 201,
+          "active_at_horizon": 4,
+          "boarded": 163,
+          "completed": 161,
+          "driver_rejected": 10,
+          "no_route": 0,
+          "no_supply": 26,
+          "offered": 212,
+          "passenger_cancelled": 34,
+          "pickup_failed": 3,
+          "requests": 238
+        },
+        "street": {
+          "accepted": 104,
+          "active_at_horizon": 1,
+          "boarded": 94,
+          "completed": 93,
+          "driver_rejected": 5,
+          "no_route": 0,
+          "no_supply": 13,
+          "offered": 109,
+          "passenger_cancelled": 9,
+          "pickup_failed": 1,
+          "requests": 122
+        },
+        "events": 1170
+      }
+    },
+    "note": "Small QA workload; both comparison policies tied on service counts. No evidence of superiority or commercial operating metrics."
+  }
+}

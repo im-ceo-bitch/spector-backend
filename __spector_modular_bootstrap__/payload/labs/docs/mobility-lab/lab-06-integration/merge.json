@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "crates/spector-api/src/mobile/intelligence.rs",
+      "merged_sha256": "c02581392c15beca2c519d8ee7ea2a4dfd2d86b37c189363702ac473101a3029",
+      "inputs": {
+        "906fbec9d63d5a45c13c991ae84de86cb4d07ecd778e2e9362db5d174c4bb38f": {
+          "side": "core",
+          "patch": "1-core.patch"
+        },
+        "4ed6040dc499685a1fe8b034f6373e489574a93cfa86299f393e55f14480d4c6": {
+          "side": "maps",
+          "patch": "1-maps.patch"
+        }
+      }
+    },
+    {
+      "path": "crates/spector-server/src/main.rs",
+      "merged_sha256": "a1a02a35a4d7ac775f38ae432e1d5b36bc06c7d2695bce56218e86c8c4ebe032",
+      "inputs": {
+        "408d66384cb0a0c1001bddc63d9f96ca8d621b03543f986fdf4413f05c4bcc75": {
+          "side": "core",
+          "patch": "2-core.patch"
+        },
+        "29607d76098c7c9134a8b9931ddd24b39a8c38a1e238b1100b72d36824d94c27": {
+          "side": "maps",
+          "patch": "2-maps.patch"
+        }
+      }
+    },
+    {
+      "path": "scripts/mobile-smoke.sh",
+      "merged_sha256": "623f8001335d502357c9da33786e493de95c0e4ac8f21f545f04ad13807ed06b",
+      "inputs": {
+        "1b388bc1ba7ffa7a638b7b8a144582bde32a49c0bc05732ccb125cdea4b860e6": {
+          "side": "core",
+          "patch": "3-core.patch"
+        },
+        "cb99ca642f9f27d962bfaa380817b5c23430fb92c5119207690370174254cf80": {
+          "side": "maps",
+          "patch": "3-maps.patch"
+        }
+      }
+    }
+  ]
+}

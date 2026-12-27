@@ -1,0 +1,5 @@
+{
+  "origins": [{"lon":46.6702,"lat":24.700},{"lon":46.6718,"lat":24.700},{"lon":46.6702,"lat":24.700}],
+  "destinations": [{"lon":46.6718,"lat":24.700},{"lon":46.671,"lat":24.7008},{"lon":46.6702,"lat":24.700},{"lon":47.0,"lat":25.0}],
+  "options": {"objective":"fastest","snap_radius_m":10.0}
+}

@@ -1,0 +1,5 @@
+    Checking spector-geocoding v0.6.0 (REPOSITORY/crates/spector-geocoding)
+    Checking spector-maps-delivery v0.7.0 (REPOSITORY/crates/spector-maps-delivery)
+    Checking spector-api v0.1.0 (REPOSITORY/crates/spector-api)
+    Checking spector-server v0.1.0 (REPOSITORY/crates/spector-server)
+    Finished `dev` profile [unoptimized] target(s) in 4.40s

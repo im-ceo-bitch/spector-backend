@@ -1,0 +1,3 @@
+    Checking spector-api v0.1.0 (<repo>/crates/spector-api)
+    Checking spector-server v0.1.0 (<repo>/crates/spector-server)
+    Finished `dev` profile [unoptimized] target(s) in 5.00s

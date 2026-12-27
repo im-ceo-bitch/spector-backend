@@ -1,0 +1,23 @@
+{
+  "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+  "sha256": "e079c3a6fdd78cc3e7b0db962d8ab1a804a37e6f32d1a7d5df056c861b235f5b",
+  "source": {
+    "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+    "dataset": "osm-riyadh",
+    "license": "ODbL-1.0",
+    "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+    "map_release": "2026-12-24-map01",
+    "region": "sa-riyadh-ruh",
+    "upstream_release": "geofabrik-gcc-261224"
+  },
+  "stats": {
+    "indexed_places": 124321,
+    "mapped_pickup_evidence": 589,
+    "missing_or_invalid_geometry": 32,
+    "outside_envelope": 0,
+    "pickup_excluded_ways": 206,
+    "source_nodes": 1054073,
+    "source_relations": 851,
+    "source_ways": 232292
+  }
+}

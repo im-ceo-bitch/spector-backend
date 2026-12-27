@@ -1,0 +1,25 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Spector aggregate replay envelope v1 (contract only; partner execution disabled)",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","data_mode","region","catalog_sha256","authorization_sha256","total_requests","suppressed_requests","cells"],
+  "properties":{
+    "schema_version":{"const":1},
+    "data_mode":{"enum":["synthetic_fixture","partner_aggregated"]},
+    "region":{"enum":["riyadh","jeddah_makkah","madinah","eastern"]},
+    "catalog_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "authorization_sha256":{"type":["string","null"],"pattern":"^[0-9a-f]{64}$"},
+    "total_requests":{"type":"integer","minimum":1,"maximum":1000000},
+    "suppressed_requests":{"type":"integer","minimum":0,"maximum":1000000},
+    "cells":{"type":"array","minItems":1,"maxItems":600,"items":{"type":"object","additionalProperties":false,
+      "required":["hour","from_zone","to_zone","requests"],
+      "properties":{"hour":{"type":"integer","minimum":0,"maximum":23},"from_zone":{"type":"string","pattern":"^[a-z0-9_]{1,40}$"},"to_zone":{"type":"string","pattern":"^[a-z0-9_]{1,40}$"},"requests":{"type":"integer","minimum":10,"maximum":1000000}}
+    }}
+  },
+  "allOf":[
+    {"if":{"properties":{"data_mode":{"const":"synthetic_fixture"}}},"then":{"properties":{"authorization_sha256":{"const":null}}}},
+    {"if":{"properties":{"data_mode":{"const":"partner_aggregated"}}},"then":{"properties":{"authorization_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}
+  ],
+  "$comment":"Runtime validates catalog hash, zone membership, unique OD/hour cells, region-specific cell cap and exact total including suppression. Minimum cell size is a design guard, not proof of anonymity. A digest is not authorization. LAB-02 rejects partner_aggregated and never runs replay cells. No real data on the demo Mac."
+}

@@ -1,0 +1,257 @@
+{
+  "block": "LAB-01\u201303",
+  "delivery": "source-overlay",
+  "base_archive": "spector-backend-main 2.zip",
+  "base_sha256": "73352153d642e7225645bcda0a6313cd82d1e1506de7af827d3a29a1fcc6668f",
+  "previous_overlay": "spector-backend-update-lab-01-02-cumulative.zip",
+  "previous_overlay_sha256": "a90626a0eb0021d76fc2840a5db2264fe467ad4df0a4e7e6595cd4bcb7cdbbef",
+  "runtime_acceptance": "open",
+  "files": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "cbde3438dbbff4070eab6451e50b717784a0abd5b20931d82403d15fab972d7a",
+      "bytes": 127243,
+      "operation": "replace"
+    },
+    {
+      "path": "crates/spector-lab/Cargo.toml",
+      "sha256": "0820d0aa7138c393eba81463523eaa8e30c240caf69d6dfa10f2ed85c3c28283",
+      "bytes": 549,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/data/saudi-catalog-v1.json",
+      "sha256": "9a6ad557e3dac0e90883352f4008433ff109b5cf7c9f70428f0376089444231d",
+      "bytes": 5966,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/db/001-foundation.sql",
+      "sha256": "68c4c906f6e821d305e2d9a9e7dc9d6f2794bec7c76c41f0edee59b0cf5d1c0d",
+      "bytes": 2603,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/db/002-scenario-provenance.sql",
+      "sha256": "9cc87e68bf287d9bb75ddee7563d159428797141abd2584be650a45d1292724b",
+      "bytes": 808,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/db/003-hybrid-twin.sql",
+      "sha256": "74191eb479e5049308cca9cbeb374f1f0731e0f933158a993f14c405a789d4c6",
+      "bytes": 596,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/api.rs",
+      "sha256": "7e39b0ca09848660ef2abee29053dccc0ff646a9dca7ebe688024d51e0921d60",
+      "bytes": 13156,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/lib.rs",
+      "sha256": "3691756a08536cf28b80acf7df6d7ed66330ad019aea68782f7db373449d711f",
+      "bytes": 94,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/main.rs",
+      "sha256": "b3cc7d82537fe18cc692b8106d3a4015dec452f7e6fe40a09c80cf3f73a36fac",
+      "bytes": 3462,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/model.rs",
+      "sha256": "f3c98669c76a8e91ee483d6b8c1f3ea1abec1a65df19c0ad567eae8588246ec3",
+      "bytes": 4053,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/replay.rs",
+      "sha256": "b09da4055472543be60ce9473cd69116f6ad23b106d1ea661278b5e86fd7d82d",
+      "bytes": 4967,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/scenarios.rs",
+      "sha256": "764253a907fcbf04f541ba6537d611dfb36d6ab0150a95820bcb489e3dea8cb5",
+      "bytes": 15976,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/store.rs",
+      "sha256": "b207357e6105532f6214a352b01bfad5c62563554f7288df630af2405c78097f",
+      "bytes": 7662,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/src/worker.rs",
+      "sha256": "f992fda1e8f15abe4d46eb6e63687e9313f9df4dcc6fea69168fe27c1c2d2115",
+      "bytes": 5977,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-lab/tests/postgres_lifecycle.rs",
+      "sha256": "8effb17c238ad4ec2ba5850a350acea8879ee1c7d985fa7a2c7a16c52e9c7014",
+      "bytes": 8308,
+      "operation": "add"
+    },
+    {
+      "path": "crates/spector-simulation/src/engine.rs",
+      "sha256": "62079f6f92385a6bda7de72927f104dc12d92237012c50715e9c35ccc848bb11",
+      "bytes": 19457,
+      "operation": "replace"
+    },
+    {
+      "path": "crates/spector-simulation/src/lib.rs",
+      "sha256": "41e7872373f2121d6f12a595ec8f0c29dc4da32e1fdccdca7cc4f7cef39d7e8c",
+      "bytes": 442,
+      "operation": "replace"
+    },
+    {
+      "path": "crates/spector-simulation/src/twin.rs",
+      "sha256": "ab0372bd8e11e00207723189305a86466ff6a97eec7eae1af22c950fbf9bebd5",
+      "bytes": 24940,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/LAB-01.md",
+      "sha256": "f1a79c2d444a130ba8dcf4cf61eb2adc5279ad85e676c301bec4fb2c5fd12f39",
+      "bytes": 9839,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/LAB-02-VALIDATION.md",
+      "sha256": "acd959c677f5125cecca64f7ceba7de9977c7ca6bcf6925d414a760050e5f1a7",
+      "bytes": 2338,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/LAB-02.md",
+      "sha256": "2f6a3051a2aef8a890acdc8d3a1833336f959443ba567ece42e1aa069893f6a1",
+      "bytes": 9064,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/LAB-03-VALIDATION.md",
+      "sha256": "e01d00c68e55f31f8c27c59ec9df8fcc694d45df4046b591bc6190255b9d8100",
+      "bytes": 1769,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/LAB-03.md",
+      "sha256": "5afaf7e5c959fa406f55843d2d3f35a45a60f6df0328022894e732c7075a9d4a",
+      "bytes": 10017,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/VALIDATION.md",
+      "sha256": "12e0c2915ebc0b27a1b1402ab8e60a5c2580995d651e616d5302fda0828ec2d3",
+      "bytes": 2661,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/aggregate-replay-v1.schema.json",
+      "sha256": "f592c56bed2754a1b74684fd25512aed15297fe3a388104fa1ce8b0c94b66c44",
+      "bytes": 1918,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/lab-01-overlay-manifest.json",
+      "sha256": "e5bc00d02aaeef62adfb8eb25a2d403a0cf85849c2a2370d6c6ec571e153fa82",
+      "bytes": 4489,
+      "operation": "add"
+    },
+    {
+      "path": "docs/mobility-lab/lab-02-overlay-manifest.json",
+      "sha256": "dcd46616395a20ca601994556029bb31b520b660bb74e143f2c823b9085cfc6f",
+      "bytes": 6662,
+      "operation": "add"
+    },
+    {
+      "path": "scripts/lab-merge-lock.py",
+      "sha256": "cf82297bb504d93028b7d9f55fb429a346a90d19ccc1530fa92948389aa99147",
+      "bytes": 1816,
+      "operation": "add"
+    },
+    {
+      "path": "scripts/lab-smoke.py",
+      "sha256": "1a24ccd33f1ede1ede0185cb2f9bddd1cb39122a8b2dcb5e2145e34c62c5e85b",
+      "bytes": 2779,
+      "operation": "add"
+    },
+    {
+      "path": "scripts/lab02-smoke.py",
+      "sha256": "cb189e86f75f92ef968d6ab9c8d345f692e474506f40d8591e850605fddf7145",
+      "bytes": 3643,
+      "operation": "add"
+    },
+    {
+      "path": "scripts/lab03-smoke.py",
+      "sha256": "132eca28397fac47bb1ad76ba4a504bbad77d04f61298bd3f65aa956cff16d67",
+      "bytes": 3066,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/index.html",
+      "sha256": "69d0a9036db5560fb254089225865f176f247d0c2f740517dd60690eb3586b26",
+      "bytes": 16313,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/package-lock.json",
+      "sha256": "53788c685cf206f7dd600bbe7fa1bbd33e63282bfa066dd10e3ff9c034126a6a",
+      "bytes": 185,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/package.json",
+      "sha256": "6e8e08a2e1e71aecd3a4f5fe49f859cd9ad22d88c9b1abff8c5784c776b83e31",
+      "bytes": 245,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/src/app.js",
+      "sha256": "7fc6819203b860275dc1ea4e01fbf62627d4d79e222c7b01767c1cbdce8f021b",
+      "bytes": 48007,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/src/contracts.js",
+      "sha256": "f9d1b7dac82e352a42a672d326592e9822d019db5f8b446efab52361a4b20328",
+      "bytes": 14615,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/src/styles.css",
+      "sha256": "fa7dc029f06c823dd537a60c306440138d749dd2bb0cb759cb40d71f4fe8fb72",
+      "bytes": 12475,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/tests/browser-fixture.cjs",
+      "sha256": "f5f17da7401ef109f19b94c2c489604a5ecdf8fbee388f4aad541724c59c7697",
+      "bytes": 9358,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/tests/contracts.test.js",
+      "sha256": "583d1939e33a820fef7e312d56ff224f2961ea442c6191f17ccb0bf4a7b1c0d9",
+      "bytes": 2658,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/tests/scenarios.test.js",
+      "sha256": "9b906f116a9ecc8298ddba831d646f176073b63892384cba528892ba5ffe7ae1",
+      "bytes": 4207,
+      "operation": "add"
+    },
+    {
+      "path": "spector-mobility-lab/tests/twin.test.js",
+      "sha256": "348efff0f2f6071851aa0eeb0575774708364be54fac85cb80f843f7996b50f2",
+      "bytes": 3781,
+      "operation": "add"
+    }
+  ]
+}

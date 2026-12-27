@@ -1,0 +1,34 @@
+{
+  "inputs": [
+    {
+      "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+      "bytes": 10124116,
+      "dataset": "osm-riyadh",
+      "file": "sources/region.osm.pbf",
+      "format": "osm_pbf",
+      "license": "ODbL-1.0",
+      "provider": "open_street_map",
+      "sha256": "c91b93f749d0460839d7a8835bdb762d71a9490ea56186f0e024e296a051345e",
+      "source_url": "https://download.geofabrik.de/asia/gcc-states/gcc-states-261224.osm.pbf",
+      "theme": null,
+      "upstream_release": "geofabrik-gcc-261224"
+    },
+    {
+      "attribution": "Overture Maps Foundation; source attribution per feature; CDLA-Permissive-2.0 sources only",
+      "bytes": 4577884,
+      "dataset": "overture-places-cdla",
+      "file": "sources/overture-00.parquet",
+      "format": "geo_parquet",
+      "license": "CDLA-Permissive-2.0",
+      "provider": "overture",
+      "sha256": "3a7de9e03a36f9be5fc85cf0165e70036cbb8b96f2f582407a512060765c3f58",
+      "source_url": "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-12-16.0/theme=places/type=place/",
+      "theme": "places",
+      "upstream_release": "2026-12-16.0"
+    }
+  ],
+  "region": "sa-riyadh-ruh",
+  "release": "2026-12-24-map01",
+  "schema_version": 1,
+  "strict_references": false
+}

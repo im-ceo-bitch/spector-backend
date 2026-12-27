@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.18.0",
+  "runtime_mode": "sandbox",
+  "synthetic": true,
+  "scenario_name": "Riyadh synthetic airport and city demand",
+  "scenario_sha256": "de30f2bb469b8c1589d744c193023399a4a09183b21025cfa96aeb5a6bdd559c",
+  "workload_sha256": "a939fb84a75cb61aa6049515ca071db82ddd332bba84836ed1e8338dcdc9810c",
+  "seed": 42,
+  "time_zone": "Asia/Riyadh",
+  "start_at_ms": 1797915600000,
+  "horizon_seconds": 28800,
+  "fleet_size": 1700,
+  "total_requests": 19000,
+  "currency": "SAR",
+  "route_evidence": {
+    "kind": "assumed"
+  },
+  "baseline": {
+    "policy": "greedy_nearest_eta",
+    "metrics": {
+      "counts": {
+        "requests": 19000,
+        "assigned": 16071,
+        "completed_by_horizon": 15223,
+        "in_flight_at_horizon": 848,
+        "no_passenger_route": 0,
+        "no_eligible_supply": 2929,
+        "pickup_sla_met": 15746
+      },
+      "assignment_rate_bps": 8458,
+      "pickup_sla_rate_bps": 9797,
+      "mean_pickup_seconds": 202,
+      "p50_pickup_seconds": 189,
+      "p95_pickup_seconds": 248,
+      "deadhead_meters": 19491000,
+      "passenger_meters": 193825500,
+      "busy_vehicle_seconds_in_horizon": 17933187,
+      "utilization_bps": 3662,
+      "projected_money": {
+        "gross_halalas": 49729193,
+        "net_halalas": 43244297,
+        "vat_halalas": 6484896,
+        "platform_halalas": 6486155,
+        "supplier_halalas": 36758142,
+        "estimated_variable_cost_halalas": 23143554,
+        "supplier_contribution_halalas": 13614588
+      },
+      "completed_money": {
+        "gross_halalas": 46865240,
+        "net_halalas": 40753918,
+        "vat_halalas": 6111322,
+        "platform_halalas": 6112581,
+        "supplier_halalas": 34641337,
+        "estimated_variable_cost_halalas": 21703235,
+        "supplier_contribution_halalas": 12938102
+      }
+    },
+    "zones": [
+      {
+        "zone_id": "ruh",
+        "origin_counts": {
+          "requests": 3587,
+          "assigned": 1320,
+          "completed_by_horizon": 1240,
+          "in_flight_at_horizon": 80,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 2267,
+          "pickup_sla_met": 1320
+        },
+        "available_at_horizon": 0
+      },
+      {
+        "zone_id": "north",
+        "origin_counts": {
+          "requests": 4407,
+          "assigned": 4407,
+          "completed_by_horizon": 4159,
+          "in_flight_at_horizon": 248,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 0,
+          "pickup_sla_met": 4407
+        },
+        "available_at_horizon": 852
+      },
+      {
+        "zone_id": "center",
+        "origin_counts": {
+          "requests": 7107,
+          "assigned": 6632,
+          "completed_by_horizon": 6333,
+          "in_flight_at_horizon": 299,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 475,
+          "pickup_sla_met": 6397
+        },
+        "available_at_horizon": 0
+      },
+      {
+        "zone_id": "east",
+        "origin_counts": {
+          "requests": 3899,
+          "assigned": 3712,
+          "completed_by_horizon": 3491,
+          "in_flight_at_horizon": 221,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 187,
+          "pickup_sla_met": 3622
+        },
+        "available_at_horizon": 0
+      }
+    ],
+    "phases": [
+      {
+        "name": "Morning airport arrivals",
+        "start_second": 0,
+        "end_second": 7200,
+        "counts": {
+          "requests": 4000,
+          "assigned": 1929,
+          "completed_by_horizon": 1929,
+          "in_flight_at_horizon": 0,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 2071,
+          "pickup_sla_met": 1929
+        }
+      },
+      {
+        "name": "Daytime city travel",
+        "start_second": 7200,
+        "end_second": 21600,
+        "counts": {
+          "requests": 8500,
+          "assigned": 8500,
+          "completed_by_horizon": 8500,
+          "in_flight_at_horizon": 0,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 0,
+          "pickup_sla_met": 8500
+        }
+      },
+      {
+        "name": "Evening peak",
+        "start_second": 21600,
+        "end_second": 28800,
+        "counts": {
+          "requests": 6500,
+          "assigned": 5642,
+          "completed_by_horizon": 4794,
+          "in_flight_at_horizon": 848,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 858,
+          "pickup_sla_met": 5317
+        }
+      }
+    ],
+    "peak_busy_vehicles": 1180
+  },
+  "spector": {
+    "policy": "spector_max_cardinality_min_eta",
+    "metrics": {
+      "counts": {
+        "requests": 19000,
+        "assigned": 16078,
+        "completed_by_horizon": 15240,
+        "in_flight_at_horizon": 838,
+        "no_passenger_route": 0,
+        "no_eligible_supply": 2922,
+        "pickup_sla_met": 15808
+      },
+      "assignment_rate_bps": 8462,
+      "pickup_sla_rate_bps": 9832,
+      "mean_pickup_seconds": 200,
+      "p50_pickup_seconds": 189,
+      "p95_pickup_seconds": 247,
+      "deadhead_meters": 19069600,
+      "passenger_meters": 193809500,
+      "busy_vehicle_seconds_in_horizon": 17924890,
+      "utilization_bps": 3661,
+      "projected_money": {
+        "gross_halalas": 49730632,
+        "net_halalas": 43245548,
+        "vat_halalas": 6485084,
+        "platform_halalas": 6486343,
+        "supplier_halalas": 36759205,
+        "estimated_variable_cost_halalas": 23100150,
+        "supplier_contribution_halalas": 13659055
+      },
+      "completed_money": {
+        "gross_halalas": 46920106,
+        "net_halalas": 40801626,
+        "vat_halalas": 6118480,
+        "platform_halalas": 6119739,
+        "supplier_halalas": 34681887,
+        "estimated_variable_cost_halalas": 21717669,
+        "supplier_contribution_halalas": 12964218
+      }
+    },
+    "zones": [
+      {
+        "zone_id": "ruh",
+        "origin_counts": {
+          "requests": 3587,
+          "assigned": 1322,
+          "completed_by_horizon": 1240,
+          "in_flight_at_horizon": 82,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 2265,
+          "pickup_sla_met": 1322
+        },
+        "available_at_horizon": 0
+      },
+      {
+        "zone_id": "north",
+        "origin_counts": {
+          "requests": 4407,
+          "assigned": 4407,
+          "completed_by_horizon": 4159,
+          "in_flight_at_horizon": 248,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 0,
+          "pickup_sla_met": 4407
+        },
+        "available_at_horizon": 862
+      },
+      {
+        "zone_id": "center",
+        "origin_counts": {
+          "requests": 7107,
+          "assigned": 6652,
+          "completed_by_horizon": 6344,
+          "in_flight_at_horizon": 308,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 455,
+          "pickup_sla_met": 6435
+        },
+        "available_at_horizon": 0
+      },
+      {
+        "zone_id": "east",
+        "origin_counts": {
+          "requests": 3899,
+          "assigned": 3697,
+          "completed_by_horizon": 3497,
+          "in_flight_at_horizon": 200,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 202,
+          "pickup_sla_met": 3644
+        },
+        "available_at_horizon": 0
+      }
+    ],
+    "phases": [
+      {
+        "name": "Morning airport arrivals",
+        "start_second": 0,
+        "end_second": 7200,
+        "counts": {
+          "requests": 4000,
+          "assigned": 1929,
+          "completed_by_horizon": 1929,
+          "in_flight_at_horizon": 0,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 2071,
+          "pickup_sla_met": 1929
+        }
+      },
+      {
+        "name": "Daytime city travel",
+        "start_second": 7200,
+        "end_second": 21600,
+        "counts": {
+          "requests": 8500,
+          "assigned": 8500,
+          "completed_by_horizon": 8500,
+          "in_flight_at_horizon": 0,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 0,
+          "pickup_sla_met": 8500
+        }
+      },
+      {
+        "name": "Evening peak",
+        "start_second": 21600,
+        "end_second": 28800,
+        "counts": {
+          "requests": 6500,
+          "assigned": 5649,
+          "completed_by_horizon": 4811,
+          "in_flight_at_horizon": 838,
+          "no_passenger_route": 0,
+          "no_eligible_supply": 851,
+          "pickup_sla_met": 5379
+        }
+      }
+    ],
+    "peak_busy_vehicles": 1180
+  },
+  "delta": {
+    "assigned": 7,
+    "completed_by_horizon": 17,
+    "assignment_rate_bps": 4,
+    "p95_pickup_seconds": -1,
+    "gross_halalas": 1439,
+    "supplier_contribution_halalas": 44467,
+    "deadhead_meters": -421400
+  }
+}

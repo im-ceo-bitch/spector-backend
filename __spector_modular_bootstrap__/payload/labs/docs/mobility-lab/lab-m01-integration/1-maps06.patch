@@ -1,0 +1,86 @@
+--- a/crates/spector-server/src/main.rs
++++ b/crates/spector-server/src/main.rs
+@@ -321,6 +321,11 @@
+             app = app
+                 .with_mobile(&sessions, store.clone())
+                 .context("invalid mobile sandbox session configuration")?;
++            let mobile_batch: bool = std::env::var("SPECTOR_MOBILE_BATCH_DISPATCH")
++                .unwrap_or_else(|_| "false".into())
++                .parse()
++                .context("invalid mobile batch flag")?;
++            app = app.with_mobile_batch_dispatch(mobile_batch);
+             let mut router = http::mobile_router(app.clone(), config.request_timeout);
+             if let Some(maps) = mobile_map_routes.take() {
+                 router = router.merge(http::map_admission(maps, &app, config.request_timeout));
+@@ -389,6 +394,71 @@
+         }
+         reporter.set_service_status("", tonic_health::ServingStatus::NotServing).await;
+         reporter.set_not_serving::<spector_api::proto::core_service_server::CoreServiceServer<GrpcCore>>().await;
++        Ok(())
++    });
++    // Background recovery owns no in-memory queue. PostgreSQL row locks and
++    // due metadata coordinate independent replicas and resume after restart.
++    let recovery_store = store.clone();
++    let recovery_stop = cancel.clone();
++    servers.spawn(async move {
++        let mut interval=tokio::time::interval(std::time::Duration::from_secs(2));
++        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
++        loop {
++            tokio::select! {
++                _=recovery_stop.cancelled()=>break,
++                _=interval.tick()=>{
++                    tokio::select! {
++                        _=recovery_stop.cancelled()=>break,
++                        result=recovery_store.recover_due_trips(16)=>{
++                            match result {
++                                Ok(n) if n>0=>tracing::info!(processed=n,"trip recovery batch committed"),
++                                Ok(_)=>{},
++                                Err(e)=>tracing::warn!(error=%e,"trip recovery batch failed; durable deadlines will be retried"),
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        Ok(())
++    });
++    // Native CORE-04 scheduler: queue is durable and opt-in per ordinary trip.
++    // Startup validates bounds; defaults are small enough for pilot hardware.
++    let batch_size: u32 = std::env::var("SPECTOR_DISPATCH_BATCH_SIZE")
++        .unwrap_or_else(|_| "8".into())
++        .parse()
++        .context("invalid dispatch batch size")?;
++    let window_ms: u64 = std::env::var("SPECTOR_DISPATCH_WINDOW_MS")
++        .unwrap_or_else(|_| "1000".into())
++        .parse()
++        .context("invalid dispatch window")?;
++    anyhow::ensure!(
++        (1..=16).contains(&batch_size) && (250..=5000).contains(&window_ms),
++        "dispatch batch/window out of bounds"
++    );
++    let dispatch_app = shutdown_app.clone();
++    let dispatch_stop = cancel.clone();
++    servers.spawn(async move {
++        let mut interval=tokio::time::interval(std::time::Duration::from_millis(window_ms));
++        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
++        loop {
++            tokio::select! {
++                _=dispatch_stop.cancelled()=>break,
++                _=interval.tick()=>{
++                    tokio::select! {
++                        _=dispatch_stop.cancelled()=>break,
++                        result=tokio::time::timeout(std::time::Duration::from_secs(20),dispatch_app.dispatch_queue_tick(batch_size))=>{
++                            match result {
++                                Ok(Ok(n)) if n>0=>tracing::debug!(processed=n,"dispatch queue batch committed"),
++                                Ok(Ok(_))=>{},
++                                Ok(Err(e))=>tracing::warn!(error=%e,"dispatch queue window deferred"),
++                                Err(_)=>tracing::warn!("dispatch window timed out; durable leases recover"),
++                            }
++                        }
++                    }
++                }
++            }
++        }
+         Ok(())
+     });
+     if let Some((listener, router)) = mobile_http {

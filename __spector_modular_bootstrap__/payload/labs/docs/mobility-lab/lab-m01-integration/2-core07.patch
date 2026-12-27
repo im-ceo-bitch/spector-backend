@@ -1,0 +1,41 @@
+--- a/scripts/mobile-smoke.sh
++++ b/scripts/mobile-smoke.sh
+@@ -98,11 +98,23 @@
+ style=call('/maps/'+version+'/style-en.json',key=None,origin=edge)
+ assert style['version']==8 and 'spector' in style['sources']
+ assert call('/maps/current.json',key=None,origin=edge)['version']==version
+-assert call('/v1/mobile/search',{'query':'Synthetic Main','language':'en'},key=a)['hits']
++search=call('/v1/mobile/search',{'query':'Synthetic Main','language':'en'},key=a)
++assert search['hits'] and search['status']=='ok' and search['search_version']=='saudi-search-v2'
++assert search['graph_sha256']==sha and search['gazetteer_sha256']==json.load(open(os.environ['SPECTOR_MOBILE_GAZETTEER_PATH']))['sha256']
++assert search['overlay_sha256'] is None and all(h['address_verified'] is False and h['source']['license']=='ODbL-1.0' for h in search['hits'])
++short=call('/v1/mobile/search',{'query':'ABCD ۱۲۳۴'},key=a)
++assert short['status']=='official_short_address_unavailable' and not short['hits']
++assert not call('/v1/mobile/search',{'query':'','structured_address':{'building_number':'9999999999999999'}},key=a)['hits']
++call('/v1/mobile/search',{'query':'Synthetic Main'},key=op,expect=401)
+ rev=call('/v1/mobile/reverse',{'coordinate':{'lon':46.6705,'lat':24.7}},key=a)
+ assert rev['graph_sha256']==sha and not rev['address_verified']
+ pu=call('/v1/mobile/pickup',{'coordinate':{'lon':46.6705,'lat':24.7}},key=a)
+ assert pu['candidates'] and not pu['stopping_permission_verified']
++assert pu['pickup_version']=='saudi-pickup-v2' and pu['access_sha256'] is None
++assert pu['fallback_required'] and all(x['walking']['status']=='unavailable' for x in pu['candidates'])
++assert not pu['pedestrian_access_verified'] and not pu['curb_side_verified']
++assert pu['policy_status']=='no_applicable_operator_zone'
++call(prefix+'/pickup',{'coordinate':{'lon':46.6705,'lat':24.7},'radius_m':999},key=a,expect=400)
+ job_id=uid()
+ job=call(prefix+'/sandbox/runs',{'run_id':job_id,'requests':1000},key=a)
+ assert job['total_requests']==1000
+@@ -192,6 +204,13 @@
+ now=int(time.time()*1000)
+ def zone(lon,r):return dict(center=dict(lon=lon,lat=24.7),radius_m=r)
+ call('/v1/mobility/policies',dict(id=policy,code='mobile-airport-'+uid(),version=1,graph_sha256=sha,source='synthetic',approval_ref='fixture-only',valid_from_ms=now-60000,valid_until_ms=now+600000,service=dict(kind='airport_queue',airport_iata='RUH',terminal='Synthetic terminal',pickup=zone(46.6705,30),staging=zone(46.6703,40),fleet_ids=[p],service_class='comfort',capacity=2,ticket_ttl_seconds=300,max_pickup_radius_m=1000,max_pickup_seconds=300,avoid_tolls=False)),expect=201)
++staging_check=call(prefix+'/pickup',{'coordinate':{'lon':46.6703,'lat':24.7}},key=b)
++assert staging_check['policy_status']=='sandbox_staging_not_passenger_pickup' and not staging_check['candidates']
++unbound=call(prefix+'/pickup',{'coordinate':{'lon':46.6703,'lat':24.7}},key=a)
++assert unbound['policy_status']=='no_applicable_operator_zone'
++allowed_pickup=call(prefix+'/pickup',{'coordinate':{'lon':46.67075,'lat':24.7}},key=b)
++assert allowed_pickup['policy_status']=='sandbox_airport_zone_limited'
++
+ base='/v1/mobility/airports/'+policy
+ ticket=uid()
+ call(base+'/tickets',dict(ticket_id=ticket,session_id=s2,expected_session_revision=1),expect=201)

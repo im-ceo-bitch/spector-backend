@@ -1,0 +1,21 @@
+[package]
+name = "spector-pricing"
+version = "0.14.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+spector-core.workspace = true
+spector-trip.workspace = true
+spector-fleet.workspace = true
+spector-eta.workspace = true
+spector-telemetry.workspace = true
+spector-traffic.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

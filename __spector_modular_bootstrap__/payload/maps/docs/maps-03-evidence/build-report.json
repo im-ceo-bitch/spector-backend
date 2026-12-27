@@ -1,0 +1,41 @@
+{
+  "profile": "saudi-taxi-v1",
+  "sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+  "source": {
+    "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+    "dataset": "osm-riyadh",
+    "license": "ODbL-1.0",
+    "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+    "map_release": "2026-12-24-map01",
+    "region": "sa-riyadh-ruh",
+    "upstream_release": "geofabrik-gcc-261224"
+  },
+  "stats": {
+    "blocked_segments": 1653,
+    "compiled_via_way_relations": 16,
+    "degenerate_segments": 0,
+    "directed_edges": 769364,
+    "edges_without_posted_speed": 655738,
+    "excluded_access": 6998,
+    "excluded_conditional": 0,
+    "excluded_missing_nodes": 0,
+    "excluded_outside_envelope": 0,
+    "excluded_unsupported_road": 9940,
+    "forbidden_turns": 229,
+    "ignored_mode_restrictions": 0,
+    "largest_component_nodes": 371487,
+    "nodes": 383061,
+    "path_restrictions": 16,
+    "quarantined_junctions": 48,
+    "quarantined_restrictions": 88,
+    "quarantined_ways": 61,
+    "restriction_relations": 345,
+    "road_candidates": 105318,
+    "source_nodes": 1054073,
+    "source_ways": 232292,
+    "supported_restrictions": 241,
+    "unresolved_restrictions": 0,
+    "via_way_relations": 18,
+    "weak_components": 526
+  }
+}

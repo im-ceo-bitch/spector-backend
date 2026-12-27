@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "region": "saudi-synthetic",
+  "release": "v1",
+  "strict_references": false,
+  "inputs": [
+    {
+      "dataset": "osm",
+      "provider": "open_street_map",
+      "format": "osm_pbf",
+      "upstream_release": "synthetic-v1",
+      "theme": null,
+      "license": "ODbL-1.0",
+      "attribution": "OpenStreetMap format; Spector synthetic fixture (no real map data)",
+      "source_url": "https://example.org/spector-synthetic.osm.pbf",
+      "sha256": "4f3f59f392f5b24dc9fff3853aa314babd5c6f6b458fbd2e4a299a895092b50d",
+      "bytes": 1276,
+      "file": "saudi-synthetic.osm.pbf"
+    }
+  ]
+}

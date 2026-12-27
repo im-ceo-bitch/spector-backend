@@ -1,0 +1,9 @@
+{
+  "architecture": "spector-modular-1.0",
+  "format": "spector.modular-update.v1",
+  "owners": {"core": "core/", "maps": "maps/", "labs": "labs/"},
+  "integration_owner": ["platform/", "Cargo.toml", "Cargo.lock", ".github/", "docs/", "scripts/", "examples/", "ops/", "Dockerfile", "compose.yaml", "README.md"],
+  "source_releases": {"core":"CORE-07.1","maps":"MAPS-17","labs":"LAB-01–06 + LAB-M01 foundation"},
+  "mode": "sandbox",
+  "policy": "owner-only, per-file SHA-256 preconditions, one workspace, shared integration via reviewed PR"
+}

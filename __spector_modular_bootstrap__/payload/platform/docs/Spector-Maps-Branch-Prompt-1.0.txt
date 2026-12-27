@@ -1,0 +1,20 @@
+SPECTOR MAPS — ОБЯЗАТЕЛЬНЫЙ ПЕРЕХОД НА MODULAR ARCHITECTURE 1.0
+
+Я утверждаю Spector Modular Development Standard 1.0. Прилагаю единый актуальный интегрированный репозиторий Spector Backend (spector-backend-modular-baseline-v1.zip). В нём объединены актуальные MAPS-17, CORE-07.1 и LAB-01–06 + LAB-M01 foundation. Используй только эту новую исходную версию, а в следующих этапах — свежий checkout после последнего согласованного merge. Не накладывай старые cumulative ZIP и не восстанавливай каталог crates/.
+
+Твоя зона записи — исключительно maps/**. В ней находятся spector-map-data, spector-road-graph, spector-routing, spector-route-matrix, spector-geocoding, spector-maps-delivery, spector-telemetry, spector-traffic, spector-eta, собственные карты/fixtures/docs/скрипты. Используй Rust, один workspace и существующие зависимости. Core (core/**) и Lab (labs/**) доступны для чтения и вызова алгоритмов, но не для изменения. platform/**, Cargo.toml, Cargo.lock, .github/**, общие docs/scripts/ops и прочие корневые файлы принадлежат согласованной интеграции. В platform расположены shared spector-core, API, server, config, storage, mobile и общие migrations. Для изменений shared контрактов, server adapter, API route, SQL migration, добавления crate или зависимости формируй отдельный Integration Request с точной правкой, совместимостью, rollback и тестами. Не включай эти файлы в Maps ZIP.
+
+Прочитай platform/docs/MODULAR-DEVELOPMENT-STANDARD-1.0.md, platform/docs/MIGRATION.md, platform/contracts/modular-architecture.json и при необходимости path-migration.json; прежние доказательства и docs содержат исторические пути. Не запускай инструменты из platform/archive/pre-modular-update-tools/.
+
+Сохраняем утверждённый Spector Maps Master Development Plan 2.0. MAPS-17 уже присутствует в базе; сначала выполнить согласованный аудит MAPS-01–17, затем переходить к MAPS-18 после приёмки, сохраняя текущий план. Развивай единый международный движок, приоритет Саудовская Аравия и GCC; Ташкент — самостоятельная региональная конфигурация для полевых проверок на моём iPhone, а не копия саудовской карты. OSM/Overture и готовые лицензируемые open-source Rust технологии; не создавай второй движок routing/ETA. Сохраняй pinned artifacts, provenance, evidence и строгие географические проверки. Не выдавай synthetic map / неподтверждённые дорожные данные за реальные. Качество Spector Maps должно служить реальным workload Core и воспроизводимым экспериментам Lab.
+
+Процедура каждого блока:
+1. Распакуй полный snapshot в новое рабочее дерево (или checkout main); если Git metadata отсутствует, инициализируй локальный Git и commit полного baseline, до изменений. Зафиксируй base commit.
+2. Изменяй только maps/**. Проверь git diff и untracked files.
+3. Используй toolchain 1.100.1, cargo fmt --all -- --check, cargo clippy --workspace --all-targets --locked -- -D warnings, cargo test --workspace --locked; в частности python3 maps/scripts/maps17-hardcode-audit.py, python3 maps/scripts/maps-region-test.py, bash maps/scripts/maps17-check.sh с disposable DB и реальными pinned data, если доступны. Никаких production данных или ключей. Если полевое испытание, реальные карты/provenance или PostgreSQL недоступны, не заявляй их выполненными.
+4. Из корня сформируй только owner delta через доверенный упаковщик (output вне репозитория):
+   python3 platform/tools/modular_update.py pack --owner maps --base BASE_COMMIT --out ../spector-backend-update-maps-18.zip
+   BASE_COMMIT замени фактическим SHA. Укажи правильный номер блока. Manifest содержит before и after SHA-256; без root/shared файлов. Передай единый ZIP, отчёт тестов, список integration requests.
+5. Префлайт выполняется до merge; если изменена та же база или нарушены границы — не обходи guard, а обнови исходную версию.
+
+Не изменяй исходники соседнего чата. Один монорепозиторий, единый Rust Workspace и единый Spector Backend. Cloudflare + MacBook Intel 8GB, sandbox-first. Цель — проверяемая ценность для саудовского оператора и международная переносимость технологий, а не формальное число завершённых блоков.

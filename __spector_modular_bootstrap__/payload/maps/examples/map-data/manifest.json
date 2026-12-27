@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "region": "riyadh-demo",
+  "release": "demo-001",
+  "strict_references": true,
+  "inputs": [
+    {
+      "dataset": "demo-transportation",
+      "provider": "overture",
+      "format": "geo_json",
+      "upstream_release": "synthetic-001",
+      "theme": "transportation",
+      "license": "ODbL-1.0",
+      "attribution": "Synthetic Spector demo in Overture schema; not real Overture or OpenStreetMap data. Overture Maps / OpenStreetMap attribution policy exercised.",
+      "source_url": "https://example.org/spector-synthetic-demo.geojson",
+      "sha256": "35afa386f310e697aa61a633667995268aa79dc2868e90a7af27a1a8a0aab066",
+      "bytes": 740,
+      "file": "riyadh-demo.geojson"
+    }
+  ]
+}

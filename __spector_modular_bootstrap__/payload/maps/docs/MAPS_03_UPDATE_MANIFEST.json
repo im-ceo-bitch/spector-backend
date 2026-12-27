@@ -1,0 +1,312 @@
+{
+  "block": "MAPS-01–03 cumulative",
+  "base_archive_sha256": "73352153d642e7225645bcda0a6313cd82d1e1506de7af827d3a29a1fcc6668f",
+  "previous_maps02_archive_sha256": "1855ef5231d3ee452d723bb27724df0ce47401cd60e64d106214eb3663453314",
+  "maps01_source_data_archive_sha256": "34e2ce7e8f67c28ae97a1788dac3690f4b790b639332be8892391567c201a6c4",
+  "maps02_fusion_data_archive_sha256": "362212feb04247ab9767f9de8361919b14a51a80b81e9f160e6e6c917b0cc8bd",
+  "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+  "graph_compressed_sha256": "6a31d74faaa19d57ebd593d43784eadc8fa181fd980d3ca90144b67694e31349",
+  "graph_data_archive_sha256": "8db9181eec6f7d6905742c62bf9de96b8898a617fa7c9a2c68154c7c766f6fa2",
+  "audit_cases": 200,
+  "audit_definitive_agreements": 193,
+  "audit_mismatches": 0,
+  "protected_workflows_unchanged": true,
+  "historical_manifests_note": "Prior MAPS-01 and MAPS-02 manifests record their original payloads. Where files were extended, this current cumulative manifest is authoritative.",
+  "payload": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "250017e3506312914bcf82b2a757928820b81eb36101806c3ae7f678fc06eb2c",
+      "base_sha256": "786e40cbbf8d5011606fd8b4e5c6cb275740a2bc58bd5e2cf571d7fcf1ad032f"
+    },
+    {
+      "path": "crates/spector-map-data/Cargo.toml",
+      "sha256": "f072d5bfa90378102539933f020a291b8504f169663e6aef3a89f3a8e725cb9a",
+      "base_sha256": "0573d8408e5a252709820fe240205391f905362a8970f619f023bbb62b0fb829"
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/category.rs",
+      "sha256": "44248ca7db640db3a04ee0c0a8095024f60128cacc9646a7ad9a4a800b4a84eb",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/duplicates.rs",
+      "sha256": "7aa73f033e258500bc645906fcee82120615ca5ba279e202f2dc5c7397b32efa",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/mod.rs",
+      "sha256": "ddd29a40edca99e07945edf749fee8a2d7f2c9c5cd90155226e4efde2dcbc668",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/names.rs",
+      "sha256": "d9baf73610fefad38a492c1ed11d611e1d170223a6e7e485d29aecad70807e83",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/import.rs",
+      "sha256": "0e72e450056147cab76a7a48db709051238934507a947dbaedc093fc492684ed",
+      "base_sha256": "a0d979f51eb1bbd3131afd16eba775157fc5cc29cc889e00f1cfce5e8796191d"
+    },
+    {
+      "path": "crates/spector-map-data/src/lib.rs",
+      "sha256": "165e8e36d935955f6c7e25b0464c01923898d30817f76f81f2c0f6aa6da10879",
+      "base_sha256": "d0a132124212088a1d71f14db966b906b4e6189869bbfad2b736d06fb178dc4c"
+    },
+    {
+      "path": "crates/spector-map-data/src/main.rs",
+      "sha256": "2b8b33bda2ed067451dae787b57bb5da8758f2c2429789291fbec3a6bc05f9b5",
+      "base_sha256": "88e9e7670123746cfa903b341211dd2512b818d03b9c4d53f0ca3d960ca93c6e"
+    },
+    {
+      "path": "crates/spector-map-data/src/regional.rs",
+      "sha256": "d18f44bed6c0893314e76abe0aa9d9d40119c1d6163bcc8dd5b286f6cfbefb98",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/selection.rs",
+      "sha256": "e41b962bf3c7e7659ab37953102697a08e8888c99b2f73467eccf05122cb8a5e",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/tests/pipeline.rs",
+      "sha256": "bcb686965a5be89fdbcabb772d046d0e292947f0700308430a39240eb9711765",
+      "base_sha256": "8271071052a3fb9bb3dada4e006d142d1d972ed9e48c4ada47d887b66865296c"
+    },
+    {
+      "path": "crates/spector-road-graph/Cargo.toml",
+      "sha256": "e75276a25f8db30212458b66783d2d078c485d0abd3ef70662349233cf11c047",
+      "base_sha256": "f25e95e7b98a66e54258d340357d476d715c904fd789e714837ab71fa2b8df96"
+    },
+    {
+      "path": "crates/spector-road-graph/src/builder.rs",
+      "sha256": "ae7cf972b88d70538a55155f0737e365ab9bfaf6fea5833092284d26f296acbf",
+      "base_sha256": "8546432af07f011277d399d2019936ff3e8c5a67af920ed19b403ab382a7a43c"
+    },
+    {
+      "path": "crates/spector-road-graph/src/lib.rs",
+      "sha256": "046bab6fb8a56513c1626aadd3e336e8d3c2211f39bd95570c2617a144814232",
+      "base_sha256": "77caa441d49aeeb8ad4de35541538f11cf90bda5638d6f8ceb1ffae0c956ed58"
+    },
+    {
+      "path": "crates/spector-road-graph/src/model.rs",
+      "sha256": "4119fdc9d590d3e99e02bd2186219fc7837d282df93eedbe9c39e98d49888c28",
+      "base_sha256": "b50a8a2e174b444da2ce8a515b0029759359564084f53c18e16dde83527c08a1"
+    },
+    {
+      "path": "crates/spector-road-graph/src/path_rules.rs",
+      "sha256": "58823ae9970193628f187a26e05fcbfe19691de8385c04313df80470a08e5c66",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-road-graph/src/restriction.rs",
+      "sha256": "db4ead958fc6c6a877d1e3ed2ce627b074316f2054f2195992eb606ff6094bd4",
+      "base_sha256": "e4a44ea9d7d97b264ed6007a35ac64bf6096d94f845d7d57fe8a558e3440823c"
+    },
+    {
+      "path": "crates/spector-road-graph/src/runtime.rs",
+      "sha256": "9323d687128821aff914608585fc659f7a24b9379f168d3bfa6084ed3c2b4bc9",
+      "base_sha256": "ea7b1c8a1d3c9a05c8f03be53fa788fde5c7304d70813336ffc5fb5c42af07cc"
+    },
+    {
+      "path": "crates/spector-road-graph/src/storage.rs",
+      "sha256": "c126891c50676f35a3af9aa1b2d5217a7978ad67507919c0b793cc5de6b09337",
+      "base_sha256": "14417e9ebdad8cee1250793493d606166ac4e79331603a3591d2997bb6331ebc"
+    },
+    {
+      "path": "crates/spector-road-graph/tests/pipeline.rs",
+      "sha256": "e108c651f62ede100b4b654a54e968a1cbd536ea8a4b9a14b95aabfc06b306ab",
+      "base_sha256": "0af2219928fc020d93b5a18025a4db4b1559ed34912097f4a292f3bd6731bf86"
+    },
+    {
+      "path": "crates/spector-route-matrix/tests/matrix.rs",
+      "sha256": "c835367f3671720c562635b2927df12a9ce0409880034e0f04b4516b695f78c8",
+      "base_sha256": "10b2860344c6860e8e1f387bdb81fe516e13095d708a609702070ab2d88e6a6c"
+    },
+    {
+      "path": "crates/spector-routing/src/audit.rs",
+      "sha256": "1dfba341c0ba535becd4f2f943319c508c07a8a32560b28ca4bcc563ddff47c1",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-routing/src/main.rs",
+      "sha256": "e5c5b3d99531737658dc90803bded0aa994562dbc28bd2d56d29a61c21636414",
+      "base_sha256": "da06a1c8b37812a22e0edd5cfb4ad6aea271b7d399237913aba9d064b7ee2d73"
+    },
+    {
+      "path": "crates/spector-routing/src/model.rs",
+      "sha256": "af416dbeb6f48b9ed3fe0605c6afbac115d3ce459a3a4fc5c66ef029a98087ca",
+      "base_sha256": "089f8b1e5bd654e2c7e2cdf0b96730fb84dfea1f426792b84ac1f99dffdcc87b"
+    },
+    {
+      "path": "crates/spector-routing/src/router.rs",
+      "sha256": "e4fae28f2c0c1c353808fb4187cb65790367251322f228cb038586e1c4d2ff95",
+      "base_sha256": "2843dc8ad703b0ea0eed46676bcd2d6976fad647a447d9b67ee4d33347b94e85"
+    },
+    {
+      "path": "crates/spector-routing/tests/routing.rs",
+      "sha256": "d7a5144c18e6e1085e61951718ef90f6ece78060f4fd0cad6e383edb0e43f90f",
+      "base_sha256": "5fecec93f3ac7ab08ae331bfa707dd03aecdd18ae0ef13ce8551736d8d61ac9f"
+    },
+    {
+      "path": "docs/MAPS_01_SAUDI_FOUNDATION.md",
+      "sha256": "c74dc94ccd5066443b39e6b3809e6d42b785f8f333e49b587d16f42d9e94bf7b",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_01_UPDATE_MANIFEST.json",
+      "sha256": "c5932bd7eb3b6c993de5f8f44506db66e834fa38778cfb874c7c9f665bc2ae15",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_01_VALIDATION.md",
+      "sha256": "b99bced4079c7cad6aaba506647f74fa78c02ec15344d3bd4a4fa67eeb986b63",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_02_SAUDI_FUSION.md",
+      "sha256": "a11587df25502e278d41d55ea00f663f31edf22d52b510223f2fc777ac68e3ed",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_02_UPDATE_MANIFEST.json",
+      "sha256": "96d3ae1b814b49b4184141b32272c58dd71c99f2b0a174cbfc8902c1e4e59b3a",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_02_VALIDATION.md",
+      "sha256": "3a222f4eae5e789e68a61be54c4af6b27746e525a12894d69fec7d75ac0251eb",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_03_SAUDI_ROAD_ROUTING.md",
+      "sha256": "64bd8e8d75fd81c768bd154ec3ea2c5100a7a3c45de46253dc21246cecd5aea7",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_03_VALIDATION.md",
+      "sha256": "8b0c6d92e56917a6c8f675b08bc2ec0276fc361a5ac19fc9d31e667bb39b22e0",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/audit.json",
+      "sha256": "8bbd7ff0edac183e4f67b8549a08a14149b8117856bc22c6ee7f5b1c97789618",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/manifest.json",
+      "sha256": "89fb2fc04ae4b635e19ecfa5df727f21639238b0f0dc65cf56673bf2aa53afa8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/provenance.json",
+      "sha256": "9b70ad8b79f6c203f014f0a14518870bf2dab4709379489aff7648b33ac990cc",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/quality.json",
+      "sha256": "2576b4f64f60ff3d041411608d2c09a8c11431344c4c81df325f05b27198e9db",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/release.json",
+      "sha256": "993dc5731f61fbb9b98b413d0e5b7f6cb35f55bf94399011e07700dbf919b6a0",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/repeat-metrics.json",
+      "sha256": "910ff77fb58e45b0ea2c9d93298a4f1853521725ae08192eec7cfb5de3545425",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/report.json",
+      "sha256": "9c9e731f867c829cbce22e808ce2d8c9effd6a8b10dcdb46f201d0983b8b934f",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/run-metrics.json",
+      "sha256": "9fba0485de41ce04265662f71b55947eebf984cb66467e3bd507a171af8d24d6",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/verify.json",
+      "sha256": "1e332205a731d965116b05581a71ebe887b29132994b6c9e2c9a0f95c1b5f6d7",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/airport-route-summary.json",
+      "sha256": "fb3f3a9bb59c40753e166cdc5c02aac577bea6c6731f5eb46541ab128a2c272e",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/audit-metrics.json",
+      "sha256": "dee0a0cc5b886b006aca15a2288f56fa02f67c4eed5025d5d3765b12a723fced",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/audit-summary.json",
+      "sha256": "42190f7f9d3d5d847eda14bf657dbd8ed945f11499a4b08675ce33df0a375f07",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/build-metrics.json",
+      "sha256": "992c005f26a3021780a1b043ed42d375037a091303a7f169a69cbc255b6b8e65",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/build-report.json",
+      "sha256": "27da4d56b5283f4c4484da8e2237f37cfa16bc6081ed7542be02d0501471cabf",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/central-route-summary.json",
+      "sha256": "939bbfa525c493e318f69096f0f82e84952571ea12688980bdcfc4a4d3458cf8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/repeat-metrics.json",
+      "sha256": "90bd0b76b988fb9475e04b4fd80ed26b4860fefa8e8bfc2284ad334e5f4cf9d9",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/topology-verify.json",
+      "sha256": "57d25db2834774f49dc30ddcdbc66e888ccfd262df54181e39de6db529c398da",
+      "base_sha256": null
+    },
+    {
+      "path": "examples/maps-foundation/riyadh-ruh.json",
+      "sha256": "f5b47719dbd72d69f75e3bf8a1ce2514b8d4409773d90fe5bff0cfcb9627357d",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-fusion-verify.py",
+      "sha256": "ab47cc9a08885dc5f8275a947a75ec52670dac14a6cafc71b5569336679dfde8",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-osm-pack.py",
+      "sha256": "50733f2f998fc247628acf408b032b2d56c9de575e4fb75cb26f6a5903f3b439",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-overture.py",
+      "sha256": "e586b48d5a02abf628346860d7cbb6ce1ceb7d490456f92e9aa2446b956dcd90",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-region-test.py",
+      "sha256": "672f7981590f353235a40be4e2026c05188c9b570ebbab89e6520282aa87a63e",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-region.py",
+      "sha256": "92ccff33935f1d6666449e8d40464eee373d5cc4dae99ad2e044c0fc54be1ac9",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-road-topology-verify.py",
+      "sha256": "c99a08db83887f5452ef76d84146f4fdffed33fc25fe4349b41b783bbf15a626",
+      "base_sha256": null
+    }
+  ]
+}
