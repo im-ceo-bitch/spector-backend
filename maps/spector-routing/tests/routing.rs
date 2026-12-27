@@ -610,6 +610,17 @@ fn via_way_history_is_enforced_in_astar_matrix_and_partial_pickup_continuation()
     )?;
     assert_eq!(ids(&first), vec![0, 1]);
     assert_eq!(ids(&second), vec![1, 3, 4]);
+    // The forbidden prefix still applies if the destination ends partway
+    // through the restricted outgoing edge, including prepared directed pins.
+    let pinned = router.prepare_directed_targets(&[c(46.6725, 24.7)], &[2], request.options)?;
+    assert!(matches!(
+        pinned.search(p[0], SearchLimits::default())?.cells[0],
+        TargetCell::Unreachable
+    ));
+    assert!(matches!(
+        &pinned.search(p[1], SearchLimits::default())?.cells[0],
+        TargetCell::Reachable { metrics } if metrics.destination_snap.edge_id == 2
+    ));
     Ok(())
 }
 
@@ -724,3 +735,178 @@ fn route_and_matrix_agree_on_directed_charges_inside_one_segment() -> Result<()>
     }
     Ok(())
 }
+
+#[test]
+fn directed_arrival_compares_direct_with_loop_and_respects_ban() -> Result<()> {
+    use spector_routing::TargetCell;
+    let points = [
+        c(46.670, 24.700),
+        c(46.671, 24.700),
+        c(46.672, 24.700),
+        c(46.672, 24.701),
+        c(46.673, 24.701),
+    ];
+    let mut back = e(2, 1, 201, 20., false);
+    back.direction = Direction::Reverse;
+    let edges = [
+        e(0, 1, 200, 20., false),
+        e(1, 2, 201, 20., false),
+        back,
+        e(2, 3, 202, 20., false),
+        e(3, 4, 203, 20., false),
+        e(4, 2, 204, 20., false),
+    ];
+    let start = c(46.6705, 24.700);
+    let end = c(46.6715, 24.700);
+    for blocked in [false, true] {
+        let bans = if blocked { vec![(1, 3)] } else { vec![] };
+        let g = graph(&points, &edges, &bans)?;
+        let router = Router::new(&g)?;
+        let options = req(start, end).options;
+        let row = router
+            .prepare_directed_targets(&[end, end], &[1, 2], options)?
+            .search(start, SearchLimits::default())?;
+        let TargetCell::Reachable { metrics: direct } = &row.cells[0] else {
+            anyhow::bail!("missing direct arrival")
+        };
+        assert_eq!(direct.destination_snap.edge_id, 1);
+        if blocked {
+            assert!(matches!(row.cells[1], TargetCell::Unreachable));
+        } else {
+            let TargetCell::Reachable { metrics: around } = &row.cells[1] else {
+                anyhow::bail!("missing loop")
+            };
+            assert_eq!(around.destination_snap.edge_id, 2);
+            assert!(around.distance_m > direct.distance_m + 200.);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn directed_targets_filter_before_shortlist_and_keep_column_identity() -> Result<()> {
+    use spector_routing::TargetCell;
+    let p = [c(46.670, 24.7), c(46.671, 24.7)];
+    let edges: Vec<_> = (0..24).map(|id| e(0, 1, 210 + id, 20., id == 22)).collect();
+    let g = graph(&p, &edges, &[])?;
+    let router = Router::new(&g)?;
+    let mid = c(46.6705, 24.7);
+    let opts = RouteOptions {
+        snap_candidates: 1,
+        avoid_tolls: true,
+        ..req(p[0], mid).options
+    };
+    let targets =
+        router.prepare_directed_targets(&[mid, mid, mid, p[1], mid], &[23, 22, 0, 0, 23], opts)?;
+    let row = targets.search(p[0], SearchLimits::default())?;
+    let pruned = targets.search_pruning_disconnected(p[0], SearchLimits::default())?;
+    for r in [row, pruned] {
+        assert_eq!(r.search.destination_candidates, 3);
+        assert_eq!(r.search.origin_candidates, 1);
+        assert_eq!(r.cells.len(), 5);
+        for (col, id) in [(0, 23), (2, 0), (4, 23)] {
+            assert!(matches!(&r.cells[col], TargetCell::Reachable { metrics }
+                if metrics.destination_snap.edge_id == id && metrics.segment_count == 1));
+        }
+        for col in [1, 3] {
+            assert!(matches!(r.cells[col], TargetCell::NoDestinationSnap));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn directed_pin_respects_tolerance_slack_and_stricter_snap_radius() -> Result<()> {
+    use spector_routing::TargetCell;
+    // A different parallel road passes exactly through the queried coordinate.
+    let p = [
+        c(46.670, 24.7),
+        c(46.671, 24.7),
+        c(46.670, 24.700005),
+        c(46.671, 24.700005),
+    ];
+    let g = graph(
+        &p,
+        &[e(0, 1, 301, 20., false), e(2, 3, 302, 20., false)],
+        &[],
+    )?;
+    let router = Router::new(&g)?;
+    let pin = c(46.6705, 24.700005);
+    for (radius, slack, allowed) in [
+        (10., None, true),
+        (0.2, None, false),
+        (10., Some(0.1), false),
+    ] {
+        let opts = RouteOptions {
+            snap_radius_m: radius,
+            snap_slack_m: slack,
+            snap_candidates: 1,
+            ..Default::default()
+        };
+        let row = router
+            .prepare_directed_targets(&[pin, c(46.6705, 24.70002)], &[0, 0], opts)?
+            .search(p[0], SearchLimits::default())?;
+        if allowed {
+            assert!(matches!(&row.cells[0], TargetCell::Reachable { metrics }
+                if metrics.destination_snap.edge_id == 0 && metrics.destination_snap.distance_m > 0.5));
+        } else {
+            assert!(matches!(row.cells[0], TargetCell::NoDestinationSnap));
+        }
+        assert!(matches!(row.cells[1], TargetCell::NoDestinationSnap));
+    }
+    Ok(())
+}
+
+#[test]
+fn directed_coincident_origin_is_not_an_arrival_and_ordinary_matrix_is_unchanged() -> Result<()> {
+    use spector_routing::TargetCell;
+    let p = [c(46.670, 24.7), c(46.671, 24.7)];
+    let mut reverse = e(1, 0, 401, 20., false);
+    reverse.direction = Direction::Reverse;
+    let g = graph(&p, &[e(0, 1, 401, 20., false), reverse], &[])?;
+    let router = Router::new(&g)?;
+    let mid = c(46.6705, 24.7);
+    let opts = req(p[0], mid).options;
+    let pins = router.prepare_directed_targets(&[mid, mid], &[0, 1], opts)?;
+    for origin in [mid, c(46.6705, 24.700005)] {
+        let row = pins.search(origin, SearchLimits::default())?;
+        assert!(row
+            .cells
+            .iter()
+            .all(|cell| matches!(cell, TargetCell::Unreachable)));
+        let normal = router
+            .prepare_targets(&[mid], opts)?
+            .search(origin, SearchLimits::default())?;
+        assert!(
+            matches!(&normal.cells[0], TargetCell::Reachable { metrics } if metrics.distance_m == 0.)
+        );
+    }
+    for (destinations, edges) in [
+        (&[mid][..], &[][..]),
+        (&[mid][..], &[2][..]),
+        (&[][..], &[][..]),
+    ] {
+        assert!(matches!(
+            router.prepare_directed_targets(destinations, edges, opts),
+            Err(RouteError::InvalidRequest(_))
+        ));
+    }
+    let invalid = RouteOptions {
+        snap_candidates: 0,
+        ..opts
+    };
+    assert!(matches!(
+        router.prepare_directed_targets(&[mid], &[0], invalid),
+        Err(RouteError::InvalidRequest(_))
+    ));
+    Ok(())
+}
+
+#[path = "routing/journey.rs"]
+mod journey;
+
+#[path = "routing/fleet.rs"]
+mod fleet;
+
+#[path = "routing/trace.rs"]
+mod trace;

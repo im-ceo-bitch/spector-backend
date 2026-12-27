@@ -1,6 +1,6 @@
 //! Stable graph artifact contract, independent of the in-memory library types.
 use anyhow::{ensure, Result};
-use geo::{Distance, Geodesic, Point};
+use geo::{Bearing, Distance, Geodesic, InterpolatePoint, Point};
 use serde::{Deserialize, Serialize};
 
 pub const GRAPH_SCHEMA: u32 = 1;
@@ -34,6 +34,18 @@ impl Coordinate {
     }
     pub fn point(self) -> Point<f64> {
         Point::new(self.lon, self.lat)
+    }
+    /// Initial WGS84 heading of a non-degenerate segment, clockwise from north.
+    pub fn bearing_deg(self, other: Self) -> f64 {
+        Geodesic.bearing(self.point(), other.point())
+    }
+    /// A point on the measured edge, never outside it. Display use only.
+    pub fn between(self, other: Self, fraction: f64) -> Option<Self> {
+        if !(0.0..=1.0).contains(&fraction) {
+            return None;
+        }
+        let p = Geodesic.point_at_ratio_between(self.point(), other.point(), fraction);
+        Self::new(p.x(), p.y()).ok()
     }
     pub fn distance_m(self, other: Self) -> f64 {
         Geodesic.distance(self.point(), other.point())

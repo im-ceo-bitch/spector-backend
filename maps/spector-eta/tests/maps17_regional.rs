@@ -287,3 +287,133 @@ fn regional_pickup_and_ride_validate_all_endpoints() -> Result<()> {
         .is_err());
     Ok(())
 }
+
+#[test]
+fn live_updates_bind_the_regional_graph_and_exact_fix() -> Result<()> {
+    use spector_eta::{
+        live::{FixQuality, Leg, LiveError, Scope, Update},
+        DirectedStops, MatchedDriver,
+    };
+    use spector_routing::model::DirectedPoint;
+    let g = Arc::new(TrafficGraph::from_shared(graph()?)?);
+    let engine = EtaEngine::new(g.clone())?;
+    let s = Scope {
+        tenant_id: Uuid::new_v4(),
+        trip_id: Uuid::new_v4(),
+        vehicle_id: Uuid::new_v4(),
+        assignment_id: Uuid::new_v4(),
+        started_at_ms: NOW - 30_000,
+        leg: Leg::Pickup,
+        trip_revision: 3,
+        route_revision: 1,
+    };
+    let edge = |way, lon| DirectedPoint {
+        edge_id: g
+            .graph()
+            .artifact()
+            .edges
+            .iter()
+            .position(|e| {
+                e.osm_way == way && e.direction == spector_road_graph::model::Direction::Forward
+            })
+            .unwrap() as u32,
+        coordinate: c(lon, 41.3),
+    };
+    let pickup = edge(100, 69.25065);
+    let dropoff = edge(101, 69.2518);
+    let stops = DirectedStops {
+        graph_sha256: g.sha(),
+        pickup,
+        dropoff,
+        priority: Default::default(),
+        permitted_reversals: &[],
+    };
+    let req = RouteEtaRequest {
+        graph_sha256: g.sha().into(),
+        origin: pickup.coordinate,
+        destination: dropoff.coordinate,
+        avoid_tolls: false,
+    };
+    let mut session = engine.live_session(s, req, stops)?;
+    let point = edge(100, 69.2502);
+    let mut fix = record(s.vehicle_id, NOW - 100, point.coordinate);
+    fix.fix.accuracy_m = 18.;
+    let location = Location::at(fix, NOW);
+    let matched = MatchedDriver {
+        graph_sha256: g.sha(),
+        point,
+        vehicle_id: s.vehicle_id,
+        recorded_at_ms: NOW - 100,
+        sample_id: location.record.fix.sample_id,
+        preceding_edges: &[],
+    };
+    let run = |driver| Update {
+        scope: s,
+        now_ms: NOW,
+        location: &location,
+        driver,
+        generation: None,
+    };
+    let foreign = MatchedDriver {
+        graph_sha256: "different",
+        ..matched
+    };
+    assert!(matches!(
+        session.update(&engine, run(foreign), |_, _| true),
+        Err(LiveError::Routing(_))
+    ));
+    let result = session.update(&engine, run(matched), |_, _| true)?;
+    assert_eq!(result.context.graph_sha256, g.sha());
+    assert_eq!(result.context.snapshot_status, SnapshotStatus::Missing);
+    assert_eq!(result.fix_quality, FixQuality::Limited);
+    assert_eq!(result.raw.route.requested_origin, point.coordinate);
+    Ok(())
+}
+
+#[test]
+fn regional_tracking_preserves_uz_positions_and_rejects_foreign_fixes() -> Result<()> {
+    use spector_eta::{
+        live::{Leg, Scope},
+        tracking::{Sample, Status, TrackingError},
+    };
+    let g = Arc::new(TrafficGraph::from_shared(graph()?)?);
+    let e = EtaEngine::new(g.clone())?;
+    let s = Scope {
+        tenant_id: Uuid::new_v4(),
+        trip_id: Uuid::new_v4(),
+        vehicle_id: Uuid::new_v4(),
+        assignment_id: Uuid::new_v4(),
+        started_at_ms: NOW - 1000,
+        leg: Leg::Pickup,
+        trip_revision: 3,
+        route_revision: 1,
+    };
+    let mut tracker = e.tracker(s, &[])?;
+    let mut next = |sequence, at, coordinate| {
+        let location = Location::at(record(s.vehicle_id, at, coordinate), at + 100);
+        tracker.observe(
+            &e,
+            Sample {
+                scope: s,
+                sequence,
+                location: &location,
+                now_ms: at + 100,
+            },
+        )
+    };
+    let from = c(69.2502, 41.30);
+    let to = c(69.2507, 41.30);
+    next(1, NOW, from)?;
+    let b = next(2, NOW + 4000, to)?;
+    assert_eq!(b.status(), Status::Matched);
+    let m = b.motion().unwrap();
+    assert_eq!(m.measured_from, from);
+    assert_eq!(m.measured_to, to);
+    assert_eq!(m.to.graph_sha256, g.sha());
+    assert!((m.distance_m - from.distance_m(to)).abs() < 0.01);
+    assert!(matches!(
+        next(3, NOW + 8000, c(46.6705, 24.7)),
+        Err(TrackingError::Observation(_))
+    ));
+    Ok(())
+}

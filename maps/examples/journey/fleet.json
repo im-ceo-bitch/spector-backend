@@ -1,0 +1,28 @@
+{
+  "graph_sha256": "9fc765149fabbefd2ad1e64183076c651104c014f75e91a9caaf8ba51b223417",
+  "orders": [
+    {
+      "order_id": "restricted-exit",
+      "pickup": {"edge_id": 2, "coordinate": {"lon": 46.67208, "lat": 24.7}},
+      "dropoff": {"edge_id": 3, "coordinate": {"lon": 46.67308, "lat": 24.7}},
+      "drivers": [
+        {"vehicle_id": "near-101", "point": {"edge_id": 1, "coordinate": {"lon": 46.6718, "lat": 24.7}}, "preceding_edges": [0]},
+        {"vehicle_id": "far-100", "point": {"edge_id": 0, "coordinate": {"lon": 46.6705, "lat": 24.7}}},
+        {"vehicle_id": "twin-100", "point": {"edge_id": 0, "coordinate": {"lon": 46.6705, "lat": 24.7}}}
+      ]
+    },
+    {
+      "order_id": "shared-passenger-leg",
+      "pickup": {"edge_id": 0, "coordinate": {"lon": 46.67075, "lat": 24.7}},
+      "dropoff": {"edge_id": 1, "coordinate": {"lon": 46.67175, "lat": 24.7}},
+      "objective": "shortest",
+      "priority": "total",
+      "avoid_tolls": true,
+      "permitted_reversals": [],
+      "drivers": [
+        {"vehicle_id": "far-100", "point": {"edge_id": 0, "coordinate": {"lon": 46.6705, "lat": 24.7}}},
+        {"vehicle_id": "early-100", "point": {"edge_id": 0, "coordinate": {"lon": 46.6701, "lat": 24.7}}}
+      ]
+    }
+  ]
+}

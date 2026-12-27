@@ -829,3 +829,134 @@ fn service_bounds_filter_roads_evidence_and_request_origins() -> Result<()> {
         .all(|p| p.mapped_point.is_none() && p.road.coordinate.lon <= 46.6711));
     Ok(())
 }
+
+fn pin_at(coordinate: Coordinate) -> spector_geocoding::endpoint::EndpointRequest {
+    use spector_geocoding::endpoint::{EndpointRequest, EndpointRole};
+    EndpointRequest {
+        role: EndpointRole::Pickup,
+        coordinate,
+        site_id: None,
+        radius_m: 12.,
+        limit: 1,
+        horizontal_accuracy_m: None,
+        approach_origin: None,
+    }
+}
+
+#[test]
+fn compare_first_projection_on_both_sides_of_a_two_way_street() -> Result<()> {
+    use spector_geocoding::endpoint::EndpointRole;
+    let (g, a) = fixture()?;
+    let e = Engine::new(a, &g)?;
+    // Synthetic Palm Street is east-west and traffic keeps right.
+    // Use the actual direction of the chosen road edge as the oracle.
+    let east = |id| {
+        let edge = g.edge(id).unwrap();
+        g.artifact().nodes[edge.from as usize].coordinate.lon
+            < g.artifact().nodes[edge.to as usize].coordinate.lon
+    };
+    let (mut baseline, mut directed, mut count) = (0, 0, 0);
+    for sign in [-1., 1.] {
+        let mut stable = None;
+        for i in 0..21 {
+            for lateral in [0.00005, 0.00006, 0.00007, 0.00008, 0.00009] {
+                let point = c(46.67025 + f64::from(i) * 0.00002, 24.7 + sign * lateral);
+                let mut old = pickup(point);
+                old.limit = 1;
+                old.radius_m = 12.;
+                let old = e.pickup(old)?;
+                let expected = sign < 0.;
+                baseline += usize::from(east(old.candidates[0].road.edge_id) == expected);
+                for role in [EndpointRole::Pickup, EndpointRole::Dropoff] {
+                    let mut q = pin_at(point);
+                    q.role = role;
+                    let r = e.resolve_endpoint(q)?;
+                    let first = &r.candidates()[0].candidate;
+                    assert_eq!(first.road.osm_way, 100);
+                    assert_eq!(first.geometric_side, GeometricSide::Right);
+                    assert!(r.fallback_required()); // no mapped entrance or walking evidence here
+                    assert_eq!(
+                        first.road.edge_id,
+                        *stable.get_or_insert(first.road.edge_id)
+                    );
+                    assert_eq!(east(first.road.edge_id), expected);
+                    if role == EndpointRole::Pickup {
+                        directed += usize::from(east(first.road.edge_id) == expected);
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("synthetic two-way street, expected first-edge orientation: legacy={baseline}/{count}, directed={directed}/{count}");
+    assert_eq!(count, 210);
+    assert_eq!(directed, count);
+    Ok(())
+}
+
+#[test]
+fn a_far_stand_across_the_street_does_not_replace_a_precise_pin() -> Result<()> {
+    let (g, a) = fixture()?;
+    let e = Engine::new(a, &g)?;
+    let pin = c(46.67195, 24.69993);
+    let mut q = pin_at(pin);
+    q.radius_m = 100.;
+    q.limit = 12;
+    let r = e.resolve_endpoint(q)?;
+    let first = &r.candidates()[0].candidate;
+    assert_eq!(first.geometric_side, GeometricSide::Right);
+    assert!(first.passenger_offset_m < 8.);
+    assert!(first.source_place_id.is_none());
+    assert!(r
+        .candidates()
+        .iter()
+        .filter(|i| i.candidate.source_place_id.as_deref() == Some("node:11"))
+        .all(|i| i.candidate.geometric_side == GeometricSide::Undetermined));
+    Ok(())
+}
+
+#[test]
+fn a_mapped_walk_to_a_node_beats_an_unconnected_rank_but_requires_confirmation() -> Result<()> {
+    let (g, a, d) = access_fixture()?;
+    let tmp = tempfile::tempdir()?;
+    let path = tmp.path().join("access.json");
+    let sha = spector_geocoding::access::save(&d, &a, &g, &path)?;
+    let index = spector_geocoding::access::load(&path, &sha, &a, &g)?;
+    let e = Engine::new(a, &g)?.with_access(index)?;
+    let mut q = pin_at(c(46.671, 24.70014));
+    q.radius_m = 50.;
+    let r = e.resolve_endpoint(q)?;
+    let best = &r.candidates()[0].candidate;
+    assert_eq!(best.source_place_id.as_deref(), Some("node:41"));
+    assert_eq!(best.confidence, PickupConfidence::MappedEvidenceWithPath);
+    assert_eq!(best.geometric_side, GeometricSide::Undetermined);
+    assert!(r.fallback_required());
+    Ok(())
+}
+
+#[test]
+fn approach_never_confuses_feasible_arrival_with_the_preferred_side() -> Result<()> {
+    use spector_geocoding::endpoint::FallbackReason;
+    let (g, a) = fixture()?;
+    let e = Engine::new(a, &g)?;
+    for (driver, lat, opposite) in [
+        (46.6701, 24.69993, false),
+        (46.6709, 24.70007, false),
+        (46.6701, 24.70007, true),
+    ] {
+        let mut q = pin_at(c(46.6705, lat));
+        q.approach_origin = Some(c(driver, 24.7));
+        let r = e.resolve_endpoint(q)?;
+        let best = &r.candidates()[0].candidate;
+        assert!(!r.approach_origin_ambiguous);
+        assert!(
+            matches!(best.approach,Approach::MatchedRoad{arrival_edge_id,..} if arrival_edge_id==best.road.edge_id)
+        );
+        assert_eq!(best.geometric_side == GeometricSide::Left, opposite);
+        assert_eq!(
+            r.fallback_reasons().contains(&FallbackReason::OppositeSide),
+            opposite
+        );
+    }
+    Ok(())
+}

@@ -1,8 +1,11 @@
-//! Frozen-current-conditions road ETA and two-leg taxi planning.
+//! Road ETA, two-leg taxi planning and assignment-scoped live updates.
 //! No dispatch, fare, calibrated historical forecast or guaranteed arrival.
 use serde::{Deserialize, Serialize};
 use spector_routing::{
-    model::{Route, RouteOptions, RouteRequest, SearchLimits},
+    model::{
+        DirectedJourney, DirectedPoint, JourneyPolicy, JourneyRequest, Route, RouteOptions,
+        RouteRequest, SearchLimits,
+    },
     RouteError, Router, SpeedOverlay,
 };
 use spector_telemetry::{Coordinate, Disposition, Location, FRESH_MS};
@@ -10,6 +13,12 @@ use spector_traffic::{SnapshotMeta, SnapshotSlice, SnapshotStatus, TrafficGraph}
 use std::{collections::BTreeMap, sync::Arc};
 use thiserror::Error;
 use uuid::Uuid;
+
+pub mod accuracy;
+pub mod fleet;
+pub mod live;
+pub mod service;
+pub mod tracking;
 
 pub const SCHEMA: u32 = 1;
 pub const POLICY: &str = "saudi-eta-frozen-current-v1";
@@ -96,6 +105,32 @@ pub struct RideEtaRequest {
     #[serde(default)]
     pub pickup_wait_seconds: u32,
 }
+/// Server-side projections for a freshly validated pair of stop selections.
+/// The caller checks the original pins, roles, stop policies, access and any
+/// tighter local offsets before constructing this context. No client DTO.
+#[derive(Debug, Clone, Copy)]
+pub struct DirectedStops<'a> {
+    pub graph_sha256: &'a str,
+    pub pickup: DirectedPoint,
+    pub dropoff: DirectedPoint,
+    pub priority: spector_routing::model::JourneyPriority,
+    /// Explicit operator permissions on this graph. Pass an empty slice when absent.
+    pub permitted_reversals: &'a [(u32, u32)],
+}
+
+/// A trusted directed match for a specific telemetry sample. Never construct
+/// this from a passenger request, extrapolated position or ambiguous match.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MatchedDriver<'a> {
+    pub graph_sha256: &'a str,
+    pub vehicle_id: Uuid,
+    pub sample_id: Uuid,
+    pub recorded_at_ms: i64,
+    pub point: DirectedPoint,
+    /// Recent traversed directed edges in order, excluding the current edge.
+    pub preceding_edges: &'a [u32],
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct EstimateContext {
     pub schema_version: u32,
@@ -176,7 +211,8 @@ pub struct PickupBatchRequest {
 #[derive(Debug, Clone)]
 pub struct PickupBatch {
     pub context: EstimateContext,
-    /// Exactly one cell per origin. None means no connected legal route pair.
+    /// One cell per input slot. None means unavailable. The directed fleet
+    /// result retains the reason separately for each vehicle.
     pub quotes: Vec<Option<PickupQuote>>,
 }
 
@@ -186,6 +222,12 @@ pub struct EtaEngine {
     graph: Arc<TrafficGraph>,
     router: Router<'static>,
 }
+#[derive(Clone, Copy)]
+enum EvaluationMode {
+    Frozen,
+    Live,
+}
+
 struct Evaluation {
     context: EstimateContext,
     overlay: Option<SpeedOverlay>,
@@ -250,6 +292,17 @@ impl EtaEngine {
         generation: Option<SnapshotSlice>,
         now_ms: i64,
     ) -> Result<Evaluation, EtaError> {
+        self.evaluate(generation, now_ms, EvaluationMode::Frozen)
+    }
+
+    // Share generation validation and the graph-bound overlay with the live
+    // model. No changes to existing dispatch, pricing or preview speeds.
+    fn evaluate(
+        &self,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+        mode: EvaluationMode,
+    ) -> Result<Evaluation, EtaError> {
         if now_ms <= 0 {
             return Err(EtaError::Internal);
         }
@@ -277,7 +330,15 @@ impl EtaEngine {
                 let edge = self.graph.graph().edge(id).ok_or(EtaError::Internal)?;
                 pair_count += u64::from(observation.sample_pairs);
                 if status == SnapshotStatus::Fresh {
-                    speeds.insert(id, observation.speed_kmh.min(edge.baseline_speed_kmh));
+                    let baseline = edge.baseline_speed_kmh;
+                    let observed = observation.speed_kmh.min(baseline);
+                    let speed = match mode {
+                        EvaluationMode::Frozen => observed,
+                        EvaluationMode::Live => {
+                            live::effective_speed(observed, baseline, s.meta.expires_at_ms - now_ms)
+                        }
+                    };
+                    speeds.insert(id, speed);
                 }
             }
             if pair_count > u64::from(s.meta.eligible_pairs) {
@@ -294,10 +355,10 @@ impl EtaEngine {
         } else {
             (SnapshotStatus::Missing, None)
         };
-        let (schema_version, policy) = if self.graph.graph().region().is_legacy() {
-            (SCHEMA, POLICY)
-        } else {
-            (REGIONAL_SCHEMA, REGIONAL_POLICY)
+        let (schema_version, policy) = match mode {
+            EvaluationMode::Live => (live::SCHEMA, live::POLICY),
+            EvaluationMode::Frozen if self.graph.graph().region().is_legacy() => (SCHEMA, POLICY),
+            EvaluationMode::Frozen => (REGIONAL_SCHEMA, REGIONAL_POLICY),
         };
         Ok(Evaluation {
             context: EstimateContext {
@@ -343,6 +404,64 @@ impl EtaEngine {
             leg,
         })
     }
+
+    /// Passenger preview before assignment. Retains passenger intent for fare
+    /// evidence and the actual road endpoints for geometry and zone checks.
+    pub fn directed_route(
+        &self,
+        request: RouteEtaRequest,
+        stops: DirectedStops<'_>,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<RouteEta, RouteEtaError> {
+        self.validate_route(&request)?;
+        let evaluation = self.evaluation(generation, now_ms)?;
+        let journey = self.directed_legs(
+            stops,
+            None,
+            request.origin,
+            request.destination,
+            request.avoid_tolls,
+            &evaluation,
+        )?;
+        Ok(RouteEta {
+            context: evaluation.context,
+            leg: leg(journey.trip, evaluation.overlay.as_ref(), now_ms)?,
+        })
+    }
+
+    fn directed_legs(
+        &self,
+        stops: DirectedStops<'_>,
+        driver: Option<(MatchedDriver<'_>, Coordinate)>,
+        pickup: Coordinate,
+        dropoff: Coordinate,
+        avoid_tolls: bool,
+        evaluation: &Evaluation,
+    ) -> Result<DirectedJourney, RouteEtaError> {
+        self.validate_sha(stops.graph_sha256)?;
+        let journey = self.router.directed_journey(
+            JourneyRequest {
+                graph_sha256: stops.graph_sha256,
+                driver: driver.map(|(d, _)| d.point),
+                pickup: stops.pickup,
+                dropoff: stops.dropoff,
+                preceding_edges: driver.map(|(d, _)| d.preceding_edges).unwrap_or_default(),
+            },
+            JourneyPolicy {
+                avoid_tolls,
+                permitted_reversals: stops.permitted_reversals,
+                priority: stops.priority,
+                ..JourneyPolicy::default()
+            },
+            LIMITS,
+            evaluation.overlay.as_ref(),
+        )?;
+        // Enforces the router's final offsets to GPS (20 m) and the passenger
+        // pins (500 m). Off-road gaps never contribute to driving metrics.
+        Ok(journey.with_requested_points(driver.map(|(_, gps)| gps), pickup, dropoff)?)
+    }
+
     /// Share a single traffic generation and prepared router across the batch.
     /// Route-pair snapping checks pickup continuity and passenger reachability.
     /// On a work-budget failure discard the entire batch, never rank a subset.
@@ -417,28 +536,62 @@ impl EtaEngine {
         generation: Option<SnapshotSlice>,
         now_ms: i64,
     ) -> Result<RideEta, EtaError> {
+        self.ride_impl(request, None, location, generation, now_ms)
+            .map_err(Into::into)
+    }
+
+    /// Continuous driver → pickup → drop-off on one traffic generation.
+    /// Never retry with coordinate-only routing after a failed directed match.
+    pub fn directed_ride(
+        &self,
+        request: RideEtaRequest,
+        stops: DirectedStops<'_>,
+        driver: MatchedDriver<'_>,
+        location: Option<Location>,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<RideEta, RouteEtaError> {
+        self.ride_impl(request, Some((stops, driver)), location, generation, now_ms)
+    }
+
+    fn ride_impl(
+        &self,
+        request: RideEtaRequest,
+        directed: Option<(DirectedStops<'_>, MatchedDriver<'_>)>,
+        location: Option<Location>,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<RideEta, RouteEtaError> {
         self.validate_ride(&request)?;
         let location = location.ok_or(EtaError::VehicleUnavailable)?;
         let r = &location.record;
-        let age = now_ms
-            .checked_sub(r.fix.recorded_at_ms)
-            .ok_or(EtaError::VehicleUnavailable)?;
-        if r.vehicle_id != request.vehicle_id
-            || r.disposition != Disposition::Published
-            || r.fix.validate_in(self.graph.graph().region()).is_err()
-            || r.fix.accuracy_m > MAX_VEHICLE_ACCURACY_M
-            || !(0..=FRESH_MS).contains(&age)
-            || r.received_at_ms > now_ms
-            || r.received_at_ms <= 0
-        {
-            return Err(EtaError::VehicleUnavailable);
+        let age = self
+            .fix_age(request.vehicle_id, &location, now_ms)
+            .map_err(|_| EtaError::VehicleUnavailable)?;
+        if let Some((_, driver)) = directed {
+            if age >= FRESH_MS {
+                return Err(EtaError::VehicleUnavailable.into());
+            }
+            self.validate_sha(driver.graph_sha256)?;
+            fleet::validate_match(&location, driver).map_err(|_| EtaError::VehicleUnavailable)?;
         }
         let evaluation = self.evaluation(generation, now_ms)?;
-        let a = road_request(r.fix.coordinate, request.pickup, request.avoid_tolls);
-        let b = road_request(request.pickup, request.destination, request.avoid_tolls);
-        let (a, b) = self
-            .router
-            .route_pair(a, b, LIMITS, evaluation.overlay.as_ref())?;
+        let (a, b) = if let Some((stops, driver)) = directed {
+            let journey = self.directed_legs(
+                stops,
+                Some((driver, r.fix.coordinate)),
+                request.pickup,
+                request.destination,
+                request.avoid_tolls,
+                &evaluation,
+            )?;
+            (journey.approach.ok_or(EtaError::Internal)?, journey.trip)
+        } else {
+            let a = road_request(r.fix.coordinate, request.pickup, request.avoid_tolls);
+            let b = road_request(request.pickup, request.destination, request.avoid_tolls);
+            self.router
+                .route_pair(a, b, LIMITS, evaluation.overlay.as_ref())?
+        };
         let pickup = leg(a, evaluation.overlay.as_ref(), now_ms)?;
         let depart = arrival(
             pickup.estimated_arrival_at_ms,
@@ -488,6 +641,17 @@ fn arrival(depart: i64, seconds: u64) -> Result<i64, EtaError> {
         .ok_or(EtaError::Internal)?;
     depart.checked_add(ms).ok_or(EtaError::Internal)
 }
+fn basis(distance_m: f64, observed_segments: usize, total_segments: usize) -> EstimateBasis {
+    if distance_m == 0.0 {
+        EstimateBasis::NoRoadTravel
+    } else if observed_segments == 0 {
+        EstimateBasis::StaticBaseline
+    } else if observed_segments == total_segments {
+        EstimateBasis::FleetProbes
+    } else {
+        EstimateBasis::Mixed
+    }
+}
 fn leg(route: Route, overlay: Option<&SpeedOverlay>, depart: i64) -> Result<LegEstimate, EtaError> {
     let mut observed_segments = 0;
     let mut observed_distance = 0.0;
@@ -500,15 +664,7 @@ fn leg(route: Route, overlay: Option<&SpeedOverlay>, depart: i64) -> Result<LegE
     let total_segments = route.segments.len();
     let ratio =
         (route.distance_m > 0.0).then(|| (observed_distance / route.distance_m).clamp(0.0, 1.0));
-    let basis = if route.distance_m == 0.0 {
-        EstimateBasis::NoRoadTravel
-    } else if observed_segments == 0 {
-        EstimateBasis::StaticBaseline
-    } else if observed_segments == total_segments {
-        EstimateBasis::FleetProbes
-    } else {
-        EstimateBasis::Mixed
-    };
+    let basis = basis(route.distance_m, observed_segments, total_segments);
     let driving_seconds = seconds(route.estimated_duration_s)?;
     let baseline_driving_seconds = seconds(route.baseline_duration_s)?;
     Ok(LegEstimate {

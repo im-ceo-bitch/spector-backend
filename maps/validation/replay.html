@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Spector Maps · Pickup review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4ef;color:#162f31;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1110px,94%);margin:24px auto 38px}header,.row,nav,footer,.key{display:flex;align-items:center;gap:14px}header,footer{justify-content:space-between}header{padding-bottom:14px;border-bottom:1px solid #bccdc4}
+strong{letter-spacing:-.4px}small,.note,footer{font-size:13px;color:#526863}.tag,small{font-weight:650}.tag{letter-spacing:1.5px;font-size:12px;text-transform:uppercase;color:#006750}
+button{border:1px solid #aac2b7;background:transparent;border-radius:9px;color:inherit;padding:9px 15px;font:inherit;cursor:pointer}
+button:hover{background:#e0eae4}button:disabled{opacity:.35;cursor:default}h1{font-size:clamp(26px,4vw,43px);line-height:1.14;margin:24px 0 8px;letter-spacing:-.035em}p{margin:0 0 19px}
+article{background:white;border:1px solid #d1ddd5;border-radius:18px;overflow:hidden}
+.plot{background:#103636;color:white;padding:16px 28px}.plot small{color:#c7d9d3}
+svg{display:block;width:100%;height:auto}svg text{font-family:inherit;fill:#ebf9ef;font-size:17px;font-weight:600;paint-order:stroke;stroke:#103636;stroke-width:6}
+.key{gap:18px;flex-wrap:wrap;font-size:13px}.key span{display:flex;align-items:center;gap:7px}.dot{width:10px;height:10px;background:#66e4b2;border-radius:50%}
+.line{width:20px;height:4px;border-radius:3px;background:#72bcff}.dash{width:20px;border-bottom:2px dashed #ff978c}
+section{padding:21px 26px 17px}nav input{flex:1;min-width:10px;accent-color:#006750}nav button{padding:7px 14px;font-size:18px}#info{margin-top:13px;min-height:48px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:28px;border-top:1px solid #d5e0d8;padding-top:17px}.stats small{display:block;font-size:14px;margin-bottom:4px}
+.stats strong{display:block;font-size:25px;line-height:1.25;margin:0 0 5px}.good{color:#006750}.bad{color:#a03229}footer{margin-top:14px;align-items:start}
+#sample{min-width:89px;text-align:right}#phase{color:#92e6bb;font-weight:640}.row{justify-content:space-between}
+@media(max-width:650px){body{font-size:15px}main{margin-top:13px}section{padding:14px}.plot{padding:13px 10px}.key{gap:10px;font-size:11px}.stats{grid-template-columns:1fr;gap:14px}.stats strong{font-size:21px}#info{min-height:75px}nav{gap:7px}nav button{padding:7px 10px}.tag{font-size:10px;letter-spacing:.7px}#phase{font-size:13px}.row{gap:6px}footer{display:block}svg text{font-size:25px}footer span{display:block;margin-bottom:5px}}
+</style>
+<main>
+<header><strong>SPECTOR <span style="color:#007357">MAPS</span></strong><div class="row"><span id="tag" class="tag"></span><button id="language">RU</button></div></header>
+<h1 id="headline"></h1><p id="sub"></p>
+<article>
+<div class="plot">
+<div class="row"><div id="phase" aria-live="polite"></div><small id="sample"></small></div>
+<svg role="img" viewBox="0 0 860 306" aria-labelledby="headline sub" id="map"></svg>
+<div class="key"><span><i class="dot"></i><b id="approach"></b></span><span><i class="line"></i><b id="trip"></b></span><span><i class="dash"></i><b id="restricted"></b></span></div>
+</div>
+<section>
+<nav><button id="prev" aria-label="Previous">←</button><input type="range" id="step" min="0" value="0" max="7" aria-label="GPS"><button id="next" aria-label="Next">→</button></nav>
+<div id="info" aria-live="polite"></div>
+<div class="stats">
+<div><small id="c1"></small><strong id="d1" class="bad"></strong><div id="note1" class="note"></div></div>
+<div><small id="c2"></small><strong id="d2" class="good"></strong><div id="note2" class="note"></div></div>
+</div>
+</section>
+</article>
+<footer><span id="footer"></span><span>MAPS-06.6 · <code id="release"></code></span></footer>
+</main>
+<script type="application/json" id="result">{"approach":[{"lat":24.700000000000003,"lon":46.6705},{"lat":24.700000000000003,"lon":46.671},{"lat":24.7006,"lon":46.6715},{"lat":24.700000000000003,"lon":46.672000000000004},{"lat":24.700000000000003,"lon":46.67208}],"approach_ways":[100,104,104,102],"fixture":"saudi-journey-synthetic/v1","fleet":{"far":{"observed":{"lat":24.7,"lon":46.6705},"pin_distance_m":160.63662885620332,"quote":{"passenger_basis":"static_baseline","passenger_distance_m":101.19382899855279,"passenger_seconds":15,"pickup_basis":"mixed","pickup_distance_m":225.7505999076789,"pickup_seconds":42},"status":"quoted"},"near":{"approach_only_m":28.334272119871365,"approach_only_s":5,"observed":{"lat":24.7,"lon":46.6718},"pin_distance_m":32.30041721618216,"status":"unreachable"}},"frames":{"on_trip":[{"arrival":{"estimated_arrival_at_ms":1800000034500,"valid_until_ms":1800000027600},"matching":"matched","observed":{"accuracy_m":3.0,"coordinate":{"lat":24.7,"lon":46.67226},"recorded_at_ms":1800000022500,"valid_until_ms":1800000052500},"playback":null},{"arrival":{"estimated_arrival_at_ms":1800000033500,"valid_until_ms":1800000033500},"matching":"matched","observed":{"accuracy_m":3.0,"coordinate":{"lat":24.7,"lon":46.67275},"recorded_at_ms":1800000028500,"valid_until_ms":1800000058500},"playback":{"intervals":[{"cumulative_m":[0.0,49.58497620903307],"from_ms":1800000022500,"geometry":[{"lat":24.700000000000003,"lon":46.67226},{"lat":24.700000000000003,"lon":46.67275}],"to_ms":1800000028500}],"start_before_ms":1800000031500}},{"arrival":{"estimated_arrival_at_ms":1800000033500,"valid_until_ms":1800000033500},"matching":"matched","observed":{"accuracy_m":3.0,"coordinate":{"lat":24.7,"lon":46.67306},"recorded_at_ms":1800000032500,"valid_until_ms":1800000062500},"playback":{"intervals":[{"cumulative_m":[0.0,25.298457249677934,31.370086989342575],"from_ms":1800000028500,"geometry":[{"lat":24.700000000000003,"lon":46.67275},{"lat":24.700000000000003,"lon":46.673},{"lat":24.700000000000003,"lon":46.67306}],"to_ms":1800000032500}],"start_before_ms":1800000035500}}],"pickup":[{"arrival":{"estimated_arrival_at_ms":1800000038500,"valid_until_ms":1800000006600},"matching":"matched","observed":{"accuracy_m":3.0,"coordinate":{"lat":24.7,"lon":46.67065},"recorded_at_ms":1800000001500,"valid_until_ms":1800000031500},"playback":null},{"arrival":{"estimated_arrival_at_ms":1800000027500,"valid_until_ms":1800000012600},"matching":"matched","observed":{"accuracy_m":3.0,"coordinate":{"lat":24.7003,"lon":46.67125},"recorded_at_ms":1800000007500,"valid_until_ms":1800000037500},"playback":{"intervals":[{"cumulative_m":[0.0,35.41784014911302,77.18240274322969],"from_ms":1800000001500,"geometry":[{"lat":24.700000000000003,"lon":46.67065},{"lat":24.700000000000003,"lon":46.671},{"lat":24.7003,"lon":46.67125}],"to_ms":1800000007500}],"start_before_ms":1800000010500}},{"arrival":{"estimated_arrival_at_ms":1800000021500,"valid_until_ms":1800000018600},"matching":"matched","observed":{"accuracy_m":3.0,"coordinate":{"lat":24.7003,"lon":46.67175},"recorded_at_ms":1800000013500,"valid_until_ms":1800000043500},"playback":{"intervals":[{"cumulative_m":[0.0,41.764526950243216,83.52905390048643],"from_ms":1800000007500,"geometry":[{"lat":24.7003,"lon":46.67125},{"lat":24.7006,"lon":46.6715},{"lat":24.7003,"lon":46.67175}],"to_ms":1800000013500}],"start_before_ms":1800000016500}},{"arrival":{"estimated_arrival_at_ms":1800000020500,"valid_until_ms":1800000020500},"matching":"matched","observed":{"accuracy_m":3.0,"coordinate":{"lat":24.7,"lon":46.67206},"recorded_at_ms":1800000019500,"valid_until_ms":1800000049500},"playback":{"intervals":[{"cumulative_m":[0.0,41.764562594116676,47.83619233378131],"from_ms":1800000013500,"geometry":[{"lat":24.7003,"lon":46.67175},{"lat":24.700000000000003,"lon":46.672000000000004},{"lat":24.700000000000003,"lon":46.67206}],"to_ms":1800000019500}],"start_before_ms":1800000022500}}]},"graph_sha256":"9fc765149fabbefd2ad1e64183076c651104c014f75e91a9caaf8ba51b223417","observed_traffic_edges":1,"ride":[{"lat":24.700000000000003,"lon":46.67208},{"lat":24.700000000000003,"lon":46.673},{"lat":24.700000000000003,"lon":46.673080000000006}],"selection":{"a":{"lat":24.69986,"lon":46.67208},"a_road":{"lat":24.700000000000003,"lon":46.67208},"b":{"lat":24.69986,"lon":46.67308},"b_road":{"lat":24.700000000000003,"lon":46.673080000000006}},"synthetic":true}</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('result').textContent), {fleet,frames,selection}=data;
+const points=frames.pickup.concat(frames.on_trip), slider=el('step');
+let ru=false;
+const tr=(en,rus)=>ru?rus:en, put=(id,s)=>el(id).textContent=s;
+const num=(v,p=1)=>v.toFixed(p).replace('.',tr('.',','));
+const meters=v=>num(v)+tr(' m',' м'), sec=v=>v+tr(' s',' с');
+function plot(f){
+ const route=data.approach.concat(data.ride.slice(1));
+ const min=route[0].lon,scale=716/(selection.b.lon-min);
+ const xy=p=>[72+(p.lon-min)*scale,212-(p.lat-selection.a_road.lat)*scale/Math.cos(p.lat*Math.PI/180)];
+ const line=(list,c,w,d='')=>'<polyline points="'+list.map(p=>xy(p).join(',')).join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" fill="none" stroke-dasharray="'+d+'" stroke-linecap="round" stroke-linejoin="round"/>';
+ const dot=(p,r,c,stroke='#103636')=>'<circle cx="'+xy(p)[0]+'" cy="'+xy(p)[1]+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="3"/>';
+ const label=(p,s,dx,dy)=>'<text x="'+(xy(p)[0]+dx)+'" y="'+(xy(p)[1]+dy)+'" text-anchor="middle">'+s+'</text>';
+ let art=line([route[0],selection.b_road],'#305554',29)+line(route,'#305554',29);
+ art+=line([route[1],route[3]],'#ff978c',4,'7 9')+line(data.approach,'#66e4b2',6)+line(data.ride,'#72bcff',6);
+ for(const k of ['a','b']){
+  const mark=selection[k],road=selection[k+'_road'];
+  art+=line([road,mark],'#eaf9ee',2,'3 5')+dot(road,7,'#103636','#fff')+dot(mark,6,'white')+label(mark,k.toUpperCase(),0,32);
+ }
+ if(!f){
+  for(const [car,color,s] of [[fleet.near,'#ff978c','01'],[fleet.far,'#66e4b2','02']]){
+   art+=dot(car.observed,12,color)+label(car.observed,s,0,-25);
+  }
+ }else{
+  if(f.playback)for(const part of f.playback.intervals)art+=line(part.geometry,'#ffdf79',8);
+  art+=dot(f.observed.coordinate,12,'#ffdf79')+label(f.observed.coordinate,'GPS',0,-24);
+ }
+ el('map').innerHTML=art;
+}
+function draw(){
+ const i=Number(slider.value), f=points[i-1], ride=i>frames.pickup.length;
+ const q=fleet.far.quote;
+ document.documentElement.lang=ru?'ru':'en';
+ put('language',ru?'EN':'RU');
+ put('tag',tr('Synthetic trip','Синтетическая поездка'));
+ put('headline',tr('Can the closest car finish the trip?','Доедет ли ближайшая машина до точки Б?'));
+ put('sub',tr('A turn restriction continues through pickup A. Compare two approaches to the same stop.','Остановка в точке А сохраняет запрет сквозного проезда. Сравни два подъезда к одной точке.'));
+ put('approach',tr('Approach','Подача'));put('trip',tr('Passenger leg','Поездка'));put('restricted',tr('Restricted continuation','Запрет сквозного проезда'));
+ put('sample',i+' / '+points.length);
+ put('phase',!f?tr('Dispatch review','Проверка подачи'):(ride?tr('To B','К точке Б'):tr('To A','К точке А'))+'   ·   '+tr('ETA at fix ','ETA в момент замера ')+(f.arrival?sec((f.arrival.estimated_arrival_at_ms-f.observed.recorded_at_ms)/1000):'—'));
+ let hint=tr('Step through the GPS samples. Letters mark passenger pins. Rings show the road stops.','Листай замеры GPS стрелками. Буквы обозначают метки пассажира, кольца показывают места остановки у дороги.');
+ if(f)hint=f.playback?tr('Yellow shows the matched path since the previous fix. Distance ','Жёлтым выделен путь по графу от предыдущего замера. Длина ')+meters(f.playback.intervals[0].cumulative_m.at(-1))+'.':tr('First fix of the new leg. Previous movement is hidden.','Первый замер нового этапа. Предыдущее движение скрыто.');
+ put('info',hint);
+ put('c1',tr('Car 01 · ','Машина 01 · ')+meters(fleet.near.pin_distance_m)+tr(' from pin A',' до метки А'));
+ put('c2',tr('Car 02 · ','Машина 02 · ')+meters(fleet.far.pin_distance_m)+tr(' from pin A',' до метки А'));
+ put('d1',tr('No legal continuation','Проезд к Б запрещён'));
+ put('d2',sec(q.pickup_seconds)+tr(' to pickup',' до подачи'));
+ put('note1',tr('A separate route to A takes ','Отдельный путь до А занимает ')+sec(fleet.near.approach_only_s)+tr('. The route from this street through A to B is blocked.','. С этой улицы нельзя продолжить путь через А до Б.'));
+ put('note2',tr('The alternate approach covers ','Длина подачи в объезд составляет ')+meters(q.pickup_distance_m)+tr('. Driving time from A to B is ','. Расчётное время от А до Б ')+sec(q.passenger_seconds)+'.');
+ put('footer',tr('Synthetic network and GPS. Times are model estimates. No operator performance data.','Условные улицы и GPS. Время рассчитано моделью. Реальные данные оператора отсутствуют.'));
+ put('release',data.graph_sha256.slice(0,10));
+ el('prev').disabled=i===0;el('next').disabled=i===points.length;plot(f);
+}
+slider.max=points.length;slider.oninput=draw;
+el('prev').onclick=()=>{slider.stepDown();draw()};
+el('next').onclick=()=>{slider.stepUp();draw()};
+el('language').onclick=()=>{ru=!ru;draw()};
+draw();
+</script>
+</html>

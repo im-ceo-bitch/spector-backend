@@ -1,7 +1,7 @@
 //! MAPS-06: separately pinned pedestrian/access evidence. Ground-level,
 //! explicit OSM topology only; no geometric connection across roads/levels.
 use crate::{
-    model::{Artifact, Category, WalkingEvidence},
+    model::{Artifact, Category, GeometryKind, Place, WalkingEvidence},
     storage,
 };
 use anyhow::{ensure, Context, Result};
@@ -234,9 +234,16 @@ fn road_restricted(t: &Tags) -> bool {
                     }))
         })
 }
-fn site_category(c: Category) -> bool {
+fn eligible_site(place: &Place) -> bool {
+    // The gazetteer distinguishes validated area interiors from independent
+    // address nodes and relation labels. A label does not establish a footprint.
+    if place.category == Category::Address {
+        return (place.id.starts_with("way:") || place.id.starts_with("relation:"))
+            && place.geometry_kind == GeometryKind::AreaInteriorPoint
+            && (place.address.building_number.is_some() || place.address.full.is_some());
+    }
     matches!(
-        c,
+        place.category,
         Category::Airport
             | Category::Hotel
             | Category::Hospital
@@ -245,8 +252,30 @@ fn site_category(c: Category) -> bool {
             | Category::Transport
     )
 }
-fn site_way(t: &Tags, c: Category) -> bool {
-    if c == Category::Airport {
+fn address_outline(t: &Tags) -> bool {
+    ground(t)
+        && public_access(t)
+        && tag(t, "barrier").is_none_or(|v| v == "no")
+        && tag(t, "addr:interpolation").is_none()
+}
+fn site_way(t: &Tags, place: &Place) -> bool {
+    if place.category == Category::Address {
+        // addr:* may describe a plot or an interpolation. Require a building
+        // outline and use only entrances in its own outer node references.
+        return eligible_site(place)
+            && tag(t, "addr:housenumber").map(str::trim)
+                == place.address.building_number.as_deref()
+            && tag(t, "addr:full").map(str::trim) == place.address.full.as_deref()
+            && address_outline(t)
+            && tag(t, "type").is_none_or(|v| v == "multipolygon")
+            && tag(t, "building").is_some_and(|v| {
+                !matches!(
+                    v.trim(),
+                    "" | "no" | "construction" | "disused" | "abandoned" | "ruins" | "roof"
+                )
+            });
+    }
+    if place.category == Category::Airport {
         return tag(t, "aeroway") == Some("terminal");
     }
     tag(t, "building").is_some_and(|x| x != "no")
@@ -302,11 +331,11 @@ pub fn build(
         "OSM source required"
     );
     let graph_ways: HashSet<_> = g.artifact().edges.iter().map(|e| e.osm_way).collect();
-    let site_types: HashMap<_, _> = a
+    let site_places: HashMap<_, _> = a
         .places
         .iter()
-        .filter(|p| site_category(p.category) && in_bounds(bounds, p.coordinate))
-        .map(|p| (p.id.clone(), p.category))
+        .filter(|p| eligible_site(p) && in_bounds(bounds, p.coordinate))
+        .map(|p| (p.id.as_str(), p))
         .collect();
     let mut coords = HashMap::new();
     let mut entries = BTreeMap::new();
@@ -315,6 +344,8 @@ pub fn build(
     let mut refs_count = 0usize;
     let mut site_refs_count = 0usize;
     let mut restricted = BTreeSet::new();
+    // Candidate sites are bounded by the gazetteer and the reference budget.
+    // MAX_SITE_LINKS applies to actual links after removing empty outlines.
     let mut sites: BTreeMap<String, (Category, Vec<i64>)> = BTreeMap::new();
     let mut stats = Stats::default();
     snapshot.for_each_dataset(&a.source.dataset, |r| {
@@ -380,26 +411,24 @@ pub fn build(
                     }
                 }
                 let key = format!("way:{id}");
-                if let Some(c) = site_types
-                    .get(&key)
-                    .filter(|c| site_way(&r.properties, **c))
+                if let Some(place) = site_places
+                    .get(key.as_str())
+                    .filter(|p| site_way(&r.properties, p))
                 {
                     let rr = refs(&r);
                     site_refs_count += rr.len();
                     ensure!(
-                        rr.len() <= 50_000
-                            && site_refs_count <= MAX_EDGES
-                            && sites.len() < MAX_SITE_LINKS,
+                        rr.len() <= 50_000 && site_refs_count <= MAX_EDGES,
                         "site reference budget"
                     );
-                    sites.insert(key, (*c, rr));
+                    sites.insert(key, (place.category, rr));
                 }
             }
             "relation" => {
                 let key = format!("relation:{id}");
-                if let Some(c) = site_types
-                    .get(&key)
-                    .filter(|c| site_way(&r.properties, **c))
+                if let Some(place) = site_places
+                    .get(key.as_str())
+                    .filter(|p| site_way(&r.properties, p))
                 {
                     // Exact outer membership. No proximity-based entrance-to-building association.
                     let mut rr = Vec::new();
@@ -408,17 +437,22 @@ pub fn build(
                         .iter()
                         .filter(|m| m.kind == "way" && m.role.as_deref() == Some("outer"))
                     {
-                        if let Some(w) = snapshot.get(&a.source.dataset, "way", &m.id)? {
-                            rr.extend(refs(&w));
-                            ensure!(rr.len() <= 50_000, "site reference budget");
+                        let Some(w) = snapshot.get(&a.source.dataset, "way", &m.id)? else {
+                            if place.category == Category::Address {
+                                return Ok(());
+                            }
+                            continue;
+                        };
+                        // An outer member can carry a restriction of its own.
+                        if place.category == Category::Address && !address_outline(&w.properties) {
+                            return Ok(());
                         }
+                        rr.extend(refs(&w));
+                        ensure!(rr.len() <= 50_000, "site reference budget");
                     }
                     site_refs_count += rr.len();
-                    ensure!(
-                        site_refs_count <= MAX_EDGES && sites.len() < MAX_SITE_LINKS,
-                        "site reference budget"
-                    );
-                    sites.insert(key, (*c, rr));
+                    ensure!(site_refs_count <= MAX_EDGES, "site reference budget");
+                    sites.insert(key, (place.category, rr));
                 }
             }
             _ => {}
@@ -594,7 +628,25 @@ impl AccessArtifact {
                 .all(|id| graph_ways.contains(id)),
             "unknown restricted road"
         );
-        let places: HashMap<_, _> = a.places.iter().map(|p| (&p.id, p.category)).collect();
+        for p in a.places.iter().filter(|p| p.pickup_evidence) {
+            if let Some(id) =
+                p.id.strip_prefix("node:")
+                    .and_then(|v| v.parse::<i64>().ok())
+            {
+                if let Ok(i) = self.entries.binary_search_by_key(&id, |e| e.osm_id) {
+                    ensure!(
+                        self.entries[i].coordinate.distance_m(p.coordinate) <= 0.1,
+                        "access entry differs from gazetteer position"
+                    );
+                }
+            }
+        }
+        let places: HashMap<_, _> = a
+            .places
+            .iter()
+            .filter(|p| eligible_site(p) && in_bounds(self.bounds, p.coordinate))
+            .map(|p| (&p.id, p.category))
+            .collect();
         ensure!(
             self.sites.iter().map(|s| s.entrances.len()).sum::<usize>() <= MAX_SITE_LINKS,
             "site link count exceeds budget"
@@ -602,7 +654,6 @@ impl AccessArtifact {
         for s in &self.sites {
             ensure!(
                 places.get(&s.place_id) == Some(&s.category)
-                    && site_category(s.category)
                     && !s.entrances.is_empty()
                     && s.entrances.len() <= 4096
                     && s.entrances.windows(2).all(|w| w[0] < w[1]),
@@ -792,7 +843,7 @@ impl AccessIndex {
                 .locate_in_envelope_intersecting(&envelope(c, 8.))
                 .any(|x| self.data.blocked[x.index as usize].coordinate.distance_m(c) <= 8.)
     }
-    pub(crate) fn walk_context(&self, c: Coordinate) -> WalkContext {
+    pub(crate) fn walk_context(&self, c: Coordinate, dropoff: bool) -> WalkContext {
         if !in_bounds(self.data.bounds, c) {
             return WalkContext::Failure(WalkingEvidence::OutsideCoverage);
         }
@@ -823,9 +874,16 @@ impl AccessIndex {
         }
         let mut graph = DiGraphMap::<u32, u32>::new();
         graph.add_node(start);
+        // One local search rooted at the passenger. Reverse the graph for
+        // drop-off, so distances represent travel *towards* the passenger.
+        let edges = if dropoff {
+            &self.reverse
+        } else {
+            &self.adjacency
+        };
         for &i in &local {
             graph.add_node(i);
-            for &(j, w) in &self.adjacency[i as usize] {
+            for &(j, w) in &edges[i as usize] {
                 if local.contains(&j) && w <= MAX_WALK_CM {
                     let weight = graph.edge_weight(i, j).copied().map_or(w, |v| v.min(w));
                     graph.add_edge(i, j, weight);
@@ -836,32 +894,65 @@ impl AccessIndex {
             .into_iter()
             .filter(|(_, d)| *d <= MAX_WALK_CM)
             .collect();
-        WalkContext::Mapped {
+        WalkContext::Mapped(Box::new(WalkSearch {
             gap,
             start,
             distances,
-        }
+            graph,
+            dropoff,
+            via: None,
+        }))
     }
+
     pub(crate) fn walking(
         &self,
-        ctx: &WalkContext,
+        ctx: &mut WalkContext,
         g: &RoadGraph,
         edge_id: u32,
         c: Coordinate,
+        entry: Option<i64>,
     ) -> WalkingEvidence {
-        let WalkContext::Mapped {
-            gap,
-            start,
-            distances,
-        } = ctx
-        else {
-            return match ctx {
-                WalkContext::Failure(f) => f.clone(),
-                _ => unreachable!(),
-            };
+        let search = match ctx {
+            WalkContext::Failure(f) => return f.clone(),
+            WalkContext::Mapped(s) => s,
         };
         let Some(edge) = g.edge(edge_id) else {
             return WalkingEvidence::NoMappedRoadConnection;
+        };
+        // ID equality is essential here. Nearby but disconnected paths are
+        // insufficient evidence for the selected entrance or taxi stand.
+        let via = match entry {
+            None => search.start,
+            Some(id) => {
+                let Some(&v) = self.node_ids.get(&id) else {
+                    return WalkingEvidence::NoMappedPath;
+                };
+                if self.entry(id).is_none_or(|e| {
+                    e.coordinate
+                        .distance_m(self.data.nodes[v as usize].coordinate)
+                        > 0.1
+                }) {
+                    return WalkingEvidence::NoMappedPath;
+                }
+                v
+            }
+        };
+        let Some(&prefix) = search.distances.get(&via) else {
+            return WalkingEvidence::NoMappedPath;
+        };
+        // Candidate directions and nearby streets for one entrance are
+        // contiguous. Keep just the last continuation, not a matrix per pin.
+        let distances = if via == search.start {
+            &search.distances
+        } else {
+            if search.via.as_ref().is_none_or(|(id, _)| *id != via) {
+                let d = dijkstra(&search.graph, via, None, |e| *e.2)
+                    .into_iter()
+                    .filter(|(_, d)| *d <= MAX_WALK_CM - prefix)
+                    .collect();
+                search.via = Some((via, d));
+            }
+            &search.via.as_ref().expect("populated above").1
         };
         let mut shared = false;
         let mut best: Option<(u32, f64, u32)> = None;
@@ -877,62 +968,191 @@ impl AccessIndex {
             }
             shared = true;
             if let Some(&d) = distances.get(&j) {
-                if best.is_none_or(|(bd, bg, _)| {
-                    f64::from(d) / 100. + end_gap < f64::from(bd) / 100. + bg
+                if best.is_none_or(|(bd, bg, bi)| {
+                    let cost = f64::from(d) / 100. + end_gap;
+                    let prior = f64::from(bd) / 100. + bg;
+                    cost < prior || (entry.is_some() && cost == prior && j < bi)
                 }) {
                     best = Some((d, end_gap, j));
                 }
             }
         }
-        if let Some((d, end_gap, end)) = best {
-            let mut path = vec![end];
-            let mut current = end;
-            while current != *start {
+        let Some((d, end_gap, end)) = best else {
+            return if shared {
+                WalkingEvidence::NoMappedPath
+            } else {
+                WalkingEvidence::NoMappedRoadConnection
+            };
+        };
+        // A single anchor and two unverified gaps do not establish an access path.
+        if entry.is_some() && prefix + d == 0 {
+            return WalkingEvidence::NoMappedPath;
+        }
+        let mut path = vec![end];
+        let mut current = end;
+        let parents = if search.dropoff {
+            &self.adjacency
+        } else {
+            &self.reverse
+        };
+        for (target, costs) in [(via, distances), (search.start, &search.distances)] {
+            while current != target {
                 if path.len() >= 256 {
                     return WalkingEvidence::BudgetExceeded;
                 }
-                let current_dist = distances[&current];
-                let Some(prev) = self.reverse[current as usize]
+                let cost = costs[&current];
+                let Some(prev) = parents[current as usize]
                     .iter()
                     .filter_map(|(n, w)| {
-                        distances
+                        costs
                             .get(n)
-                            .is_some_and(|d| d.checked_add(*w) == Some(current_dist))
+                            .is_some_and(|d| d.checked_add(*w) == Some(cost))
                             .then_some(*n)
                     })
                     .min()
                 else {
                     return WalkingEvidence::NoMappedPath;
                 };
+                if entry.is_some() && path.contains(&prev) {
+                    // Do not use a detour that doubles back through the same connector.
+                    return WalkingEvidence::NoMappedPath;
+                }
                 path.push(prev);
                 current = prev;
             }
+        }
+        if !search.dropoff {
             path.reverse();
-            let geometry = path
-                .into_iter()
-                .map(|i| self.data.nodes[i as usize].coordinate)
-                .collect();
-
-            WalkingEvidence::MappedPath {
-                distance_m: f64::from(d) / 100.,
-                passenger_gap_m: *gap,
-                road_gap_m: end_gap,
-                from: self.data.nodes[*start as usize].coordinate,
-                to: self.data.nodes[end as usize].coordinate,
-                geometry,
-            }
-        } else if shared {
-            WalkingEvidence::NoMappedPath
-        } else {
-            WalkingEvidence::NoMappedRoadConnection
+        }
+        let geometry: Vec<_> = path
+            .into_iter()
+            .map(|i| self.data.nodes[i as usize].coordinate)
+            .collect();
+        WalkingEvidence::MappedPath {
+            distance_m: f64::from(prefix + d) / 100.,
+            passenger_gap_m: search.gap,
+            road_gap_m: end_gap,
+            from: geometry[0],
+            to: geometry[geometry.len() - 1],
+            geometry,
         }
     }
 }
 pub(crate) enum WalkContext {
     Failure(WalkingEvidence),
-    Mapped {
-        gap: f64,
-        start: u32,
-        distances: HashMap<u32, u32>,
-    },
+    Mapped(Box<WalkSearch>),
+}
+
+pub(crate) struct WalkSearch {
+    gap: f64,
+    start: u32,
+    distances: HashMap<u32, u32>,
+    graph: DiGraphMap<u32, u32>,
+    dropoff: bool,
+    via: Option<(u32, HashMap<u32, u32>)>,
+}
+
+#[cfg(test)]
+mod address_tests {
+    use super::*;
+    use crate::model::Address;
+    use spector_map_data::Catalog;
+    use spector_road_graph::model::BuildLimits;
+
+    #[test]
+    fn only_addressed_accessible_footprints_can_link_entrances() {
+        let mut place = Place {
+            id: "way:900".into(),
+            category: Category::Address,
+            coordinate: Coordinate {
+                lon: 46.671,
+                lat: 24.7,
+            },
+            geometry_kind: GeometryKind::AreaInteriorPoint,
+            name: None,
+            name_ar: None,
+            name_en: None,
+            names_by_locale: BTreeMap::new(),
+            aliases: vec![],
+            address: Address {
+                building_number: Some("١٢٣٤".into()),
+                ..Address::default()
+            },
+            pickup_evidence: false,
+        };
+        let mut tags = Tags::new();
+        tags.insert("addr:housenumber".into(), "١٢٣٤".into());
+        assert!(eligible_site(&place));
+        assert!(!site_way(&tags, &place));
+        tags.insert("building".into(), "apartments".into());
+        assert!(site_way(&tags, &place));
+        for (key, value) in [
+            ("addr:housenumber", "١٢٣٥"),
+            ("building", "no"),
+            ("building", "construction"),
+            ("addr:interpolation", "odd"),
+            ("access", "private"),
+            ("foot:conditional", "no @ (Mo-Fr)"),
+            ("locked", "yes"),
+            ("layer", "1"),
+            ("type", "boundary"),
+        ] {
+            let mut rejected = tags.clone();
+            rejected.insert(key.into(), value.into());
+            assert!(!site_way(&rejected, &place), "{key}={value}");
+        }
+        place.id = "relation:901".into();
+        tags.insert("type".into(), "multipolygon".into());
+        tags.remove("addr:housenumber");
+        assert!(!site_way(&tags, &place));
+        place.address.building_number = None;
+        assert!(!eligible_site(&place));
+        place.address.full = Some("1234 Palm Street".into());
+        tags.insert("addr:full".into(), "1234 Palm Street".into());
+        assert!(eligible_site(&place) && site_way(&tags, &place));
+        place.geometry_kind = GeometryKind::RelationLabel;
+        assert!(!eligible_site(&place));
+        place.id = "node:902".into();
+        place.geometry_kind = GeometryKind::MappedPoint;
+        assert!(!eligible_site(&place));
+    }
+
+    #[test]
+    fn gazetteer_alone_cannot_turn_a_hotel_entrance_into_a_residential_link() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let catalog = Catalog::new(dir.path());
+        let manifest =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/access/manifest.json");
+        catalog.sync(&manifest, true)?;
+        let snapshot = catalog.open("saudi-access-synthetic", Some("v1"))?;
+        let g = RoadGraph::new(spector_road_graph::build(
+            &snapshot,
+            "osm",
+            BuildLimits::default(),
+        )?)?;
+        let mut a = crate::build(&snapshot, "osm", &g)?;
+        let bounds = [46.66, 24.69, 46.68, 24.71];
+        let original = build(&snapshot, &a, &g, bounds)?;
+        assert!(original
+            .sites
+            .iter()
+            .any(|s| s.place_id == "way:600" && s.entrances == [41]));
+        // The source building has the exact entrance node, but no addr:housenumber.
+        let site = a.places.iter_mut().find(|p| p.id == "way:600").unwrap();
+        site.category = Category::Address;
+        site.address.building_number = Some("1234".into());
+        assert!(eligible_site(site));
+        let mut layer = build(&snapshot, &a, &g, bounds)?;
+        assert!(layer.sites.iter().all(|s| s.place_id != "way:600"));
+        // A real standalone address node cannot be linked as a building on reload.
+        layer.sites.push(Site {
+            place_id: "node:29".into(),
+            category: Category::Address,
+            entrances: vec![41],
+        });
+        layer.sites.sort_by(|a, b| a.place_id.cmp(&b.place_id));
+        layer.stats.linked_sites += 1;
+        assert!(layer.validate(&a, &g).is_err());
+        Ok(())
+    }
 }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<osm version="0.6" generator="Spector synthetic through-route tests">
+  <!-- One-way street, two south-side entrances, an alternative approach.
+       101 → 102 → 103 is prohibited even with a stop on 102. -->
+  <node id="1" version="1" lon="46.670" lat="24.700"/>
+  <node id="2" version="1" lon="46.671" lat="24.700"/>
+  <node id="3" version="1" lon="46.672" lat="24.700"/>
+  <node id="4" version="1" lon="46.673" lat="24.700"/>
+  <node id="5" version="1" lon="46.674" lat="24.700"/>
+  <node id="6" version="1" lon="46.6715" lat="24.7006"/>
+  <node id="40" version="1" lon="46.67208" lat="24.69986"/>
+  <node id="41" version="1" lon="46.67208" lat="24.69992"><tag k="entrance" v="main"/></node>
+  <node id="50" version="1" lon="46.67308" lat="24.69986"/>
+  <node id="51" version="1" lon="46.67308" lat="24.69992"><tag k="entrance" v="yes"/></node>
+  <way id="100" version="1">
+    <nd ref="1"/><nd ref="2"/>
+    <tag k="highway" v="residential"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="101" version="1">
+    <nd ref="2"/><nd ref="3"/>
+    <tag k="highway" v="residential"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="102" version="1">
+    <nd ref="3"/><nd ref="4"/>
+    <tag k="highway" v="residential"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="103" version="1">
+    <nd ref="4"/><nd ref="5"/>
+    <tag k="highway" v="residential"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="104" version="1">
+    <nd ref="2"/><nd ref="6"/><nd ref="3"/>
+    <tag k="highway" v="residential"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="500" version="1">
+    <nd ref="40"/><nd ref="41"/><nd ref="3"/>
+    <tag k="highway" v="footway"/><tag k="oneway:foot" v="yes"/>
+  </way>
+  <way id="501" version="1">
+    <nd ref="4"/><nd ref="51"/><nd ref="50"/>
+    <tag k="highway" v="footway"/><tag k="oneway:foot" v="yes"/>
+  </way>
+  <relation id="600" version="1">
+    <member type="way" ref="101" role="from"/>
+    <member type="way" ref="102" role="via"/>
+    <member type="way" ref="103" role="to"/>
+    <tag k="type" v="restriction"/><tag k="restriction" v="no_straight_on"/>
+  </relation>
+</osm>

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "region": "saudi-journey-synthetic",
+  "release": "v1",
+  "strict_references": true,
+  "inputs": [
+    {
+      "dataset": "osm",
+      "provider": "open_street_map",
+      "format": "osm_pbf",
+      "upstream_release": "synthetic",
+      "theme": null,
+      "license": "ODbL-1.0",
+      "attribution": "Spector synthetic through-route fixture in OpenStreetMap format. No observed trips.",
+      "source_url": "https://www.openstreetmap.org/",
+      "sha256": "d7d9a7d86eb3bda59dbfa1fc3beb501e3155636f8b9bfc20b21bc1265d6e6492",
+      "bytes": 504,
+      "file": "streets.osm.pbf"
+    }
+  ]
+}

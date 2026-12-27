@@ -293,3 +293,46 @@ fn bounded_endpoint_cannot_snap_to_a_halo_road() -> Result<()> {
     assert_eq!(scoped.fingerprint(), g.fingerprint());
     Ok(())
 }
+
+#[test]
+fn directed_fleet_is_pinned_to_the_regional_graph() -> Result<()> {
+    use spector_routing::{
+        fleet::{FleetCell, FleetDriver, FleetOrder},
+        model::DirectedPoint,
+        RouteError,
+    };
+    let (_dir, _catalog, a) = source()?;
+    let legacy = RoadGraph::new(a.clone())?;
+    let regional = RoadGraph::new(translated(a))?;
+    for (graph, other) in [(&legacy, &regional), (&regional, &legacy)] {
+        let r = Router::new(graph)?;
+        let (start, end) = points(graph);
+        let on_road = |fraction: f64| DirectedPoint {
+            edge_id: 0,
+            coordinate: c(
+                start.lon + (end.lon - start.lon) * fraction,
+                start.lat + (end.lat - start.lat) * fraction,
+            ),
+        };
+        let vehicles = [FleetDriver {
+            point: on_road(0.1),
+            preceding_edges: &[],
+        }];
+        let order = FleetOrder {
+            pickup: on_road(0.3),
+            dropoff: on_road(0.9),
+            drivers: &vehicles,
+            policy: Default::default(),
+        };
+        let run = |hash: &str| r.fleet_matrix(hash, &[order], Default::default(), None);
+        let m = run(graph.fingerprint())?;
+        assert!(
+            matches!(m.rows[0].cells[0],FleetCell::Reachable{approach,trip,..} if trip.distance_m > approach.distance_m)
+        );
+        assert!(matches!(
+            run(other.fingerprint()),
+            Err(RouteError::InvalidRequest(_))
+        ));
+    }
+    Ok(())
+}

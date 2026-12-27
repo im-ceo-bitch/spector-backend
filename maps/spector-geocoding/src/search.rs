@@ -324,6 +324,16 @@ impl<'g> Engine<'g> {
             .as_ref()
             .is_none_or(|s| spector_road_graph::region::in_bounds(c, s.bounds))
     }
+    // The access layer spans the full release. A visible entrance can
+    // belong to a building hidden by the current service bounds.
+    pub(crate) fn visible_site(&self, id: &str) -> bool {
+        self.service.as_ref().is_none_or(|s| {
+            self.artifact
+                .places
+                .binary_search_by(|p| p.id.as_str().cmp(id))
+                .is_ok_and(|i| s.visible[i])
+        })
+    }
     pub(crate) fn check_point(&self, c: Coordinate) -> Result<()> {
         c.validate()?;
         ensure!(

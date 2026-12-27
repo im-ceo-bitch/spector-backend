@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<osm version="0.6" generator="Spector synthetic endpoint tests">
+  <!-- Two disjoint one-way carriageways about 12 metres apart. -->
+  <node id="1" version="1" lon="46.67000" lat="24.70000"/>
+  <node id="2" version="1" lon="46.67100" lat="24.70000"/>
+  <node id="3" version="1" lon="46.67200" lat="24.70000"/>
+  <node id="4" version="1" lon="46.67000" lat="24.69989"/>
+  <node id="5" version="1" lon="46.67100" lat="24.69989"/>
+  <node id="6" version="1" lon="46.67200" lat="24.69989"/>
+  <node id="40" version="1" lon="46.67108" lat="24.70014"/>
+  <node id="41" version="1" lon="46.67108" lat="24.70008"><tag k="entrance" v="main"/></node>
+  <node id="42" version="1" lon="46.67116" lat="24.70008"/>
+  <node id="43" version="1" lon="46.67116" lat="24.70020"/>
+  <node id="44" version="1" lon="46.67100" lat="24.70020"/>
+  <node id="45" version="1" lon="46.67100" lat="24.70008"/>
+  <node id="50" version="1" lon="46.67093" lat="24.69975"/>
+  <node id="51" version="1" lon="46.67093" lat="24.69981"><tag k="entrance" v="yes"/></node>
+  <node id="52" version="1" lon="46.67100" lat="24.69981"/>
+  <node id="53" version="1" lon="46.67100" lat="24.69969"/>
+  <node id="54" version="1" lon="46.67086" lat="24.69969"/>
+  <node id="55" version="1" lon="46.67086" lat="24.69981"/>
+  <node id="60" version="1" lon="46.67109" lat="24.70010"><tag k="entrance" v="yes"/></node>
+  <node id="61" version="1" lon="46.67110" lat="24.70008"><tag k="entrance" v="yes"/><tag k="access" v="private"/></node>
+  <node id="62" version="1" lon="46.67130" lat="24.69984"><tag k="amenity" v="taxi"/></node>
+  <way id="100" version="1">
+    <nd ref="3"/><nd ref="2"/><nd ref="1"/>
+    <tag k="highway" v="residential"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="101" version="1">
+    <nd ref="4"/><nd ref="5"/><nd ref="6"/>
+    <tag k="highway" v="residential"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="500" version="1">
+    <nd ref="40"/><nd ref="41"/><nd ref="2"/>
+    <tag k="highway" v="footway"/><tag k="oneway:foot" v="yes"/>
+  </way>
+  <!-- Shorter walk skipping the actual entrance. -->
+  <way id="501" version="1">
+    <nd ref="40"/><nd ref="2"/><tag k="highway" v="footway"/><tag k="oneway:foot" v="yes"/>
+  </way>
+  <way id="502" version="1">
+    <nd ref="5"/><nd ref="51"/><nd ref="50"/>
+    <tag k="highway" v="footway"/><tag k="oneway:foot" v="yes"/>
+  </way>
+  <way id="600" version="1">
+    <nd ref="41"/><nd ref="61"/><nd ref="42"/><nd ref="43"/><nd ref="44"/><nd ref="45"/><nd ref="41"/>
+    <tag k="building" v="apartments"/><tag k="addr:housenumber" v="١٢٣٤"/>
+    <tag k="addr:street" v="شارع الاختبار"/>
+  </way>
+  <way id="601" version="1">
+    <nd ref="51"/><nd ref="52"/><nd ref="53"/><nd ref="54"/><nd ref="55"/><nd ref="51"/>
+    <tag k="building" v="yes"/><tag k="addr:housenumber" v="5678"/>
+    <tag k="addr:street" v="Test Street"/>
+  </way>
+</osm>

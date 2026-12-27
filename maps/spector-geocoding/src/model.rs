@@ -416,10 +416,10 @@ pub struct PickupRequest {
     #[serde(default)]
     pub site_id: Option<String>,
 }
-fn pickup_radius() -> f64 {
+pub(crate) fn pickup_radius() -> f64 {
     200.
 }
-fn pickup_limit() -> usize {
+pub(crate) fn pickup_limit() -> usize {
     5
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]

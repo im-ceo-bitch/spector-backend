@@ -1,8 +1,10 @@
 use anyhow::{ensure, Context, Result};
 use clap::{Parser, Subcommand};
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use spector_geocoding::{
     build,
+    endpoint::EndpointRequest,
+    journey::{StopCheck, StopSelection},
     model::{PickupRequest, ReverseRequest, SearchRequest},
     storage, Engine,
 };
@@ -92,17 +94,107 @@ enum Command {
         request: PathBuf,
     },
     Pickup {
-        gazetteer: PathBuf,
-        #[arg(long, requires = "access_sha256")]
-        access: Option<PathBuf>,
-        #[arg(long, requires = "access")]
-        access_sha256: Option<String>,
+        /// Accept EndpointRequest JSON for directed pickup or drop-off.
         #[arg(long)]
-        graph: PathBuf,
-        #[arg(long)]
-        request: PathBuf,
+        directed: bool,
+        #[command(flatten)]
+        files: StopFiles,
     },
+    /// Check selected stops and compute a directed route on the pinned graph.
+    Journey(StopFiles),
 }
+
+#[derive(clap::Args)]
+struct StopFiles {
+    gazetteer: PathBuf,
+    #[arg(long, requires = "access_sha256")]
+    access: Option<PathBuf>,
+    #[arg(long, requires = "access")]
+    access_sha256: Option<String>,
+    #[arg(long)]
+    graph: PathBuf,
+    #[arg(long)]
+    request: PathBuf,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JourneyInput {
+    graph_sha256: String,
+    pickup: StopSelection,
+    dropoff: StopSelection,
+    driver: Option<spector_routing::model::DirectedPoint>,
+    #[serde(default)]
+    preceding_edges: Vec<u32>,
+    #[serde(default)]
+    avoid_tolls: bool,
+    #[serde(default)]
+    objective: spector_routing::model::Objective,
+    #[serde(default)]
+    priority: spector_routing::model::JourneyPriority,
+    #[serde(default)]
+    permitted_reversals: Vec<(u32, u32)>,
+}
+
+impl StopFiles {
+    fn engine<'a>(&self, graph: &'a spector_road_graph::RoadGraph) -> Result<Engine<'a>> {
+        let a = storage::load(&self.gazetteer)?;
+        let layer = self
+            .access
+            .as_ref()
+            .zip(self.access_sha256.as_deref())
+            .map(|(p, h)| spector_geocoding::access::load(p, h, &a, graph))
+            .transpose()?;
+        let engine = Engine::new(a, graph)?;
+        match layer {
+            Some(index) => engine.with_access(index),
+            None => Ok(engine),
+        }
+    }
+}
+
+fn journey(files: StopFiles) -> Result<()> {
+    use spector_routing::{model::JourneyPolicy, RouteError, Router};
+    let input: JourneyInput = read(&files.request)?;
+    let graph = graph_storage::load(&files.graph)?;
+    ensure!(
+        graph.fingerprint() == input.graph_sha256,
+        "journey graph mismatch"
+    );
+    let engine = files.engine(&graph)?;
+    let selection = engine.validate_stops(input.pickup, input.dropoff, |_, _, _| true)?;
+    let StopCheck::Ready { stops } = selection else {
+        return output(&selection);
+    };
+    let router = Router::new(&graph)?;
+    let request = stops.journey_request(input.driver, &input.preceding_edges);
+    let policy = JourneyPolicy {
+        priority: input.priority,
+        objective: input.objective,
+        avoid_tolls: input.avoid_tolls,
+        permitted_reversals: &input.permitted_reversals,
+    };
+    let result = router.directed_journey(request, policy, Default::default(), None);
+    match result {
+        Ok(route) => {
+            let route = route.with_requested_points(
+                input.driver.map(|p| p.coordinate),
+                stops.pickup().requested,
+                stops.dropoff().requested,
+            )?;
+            output(&serde_json::json!({
+                "status": "routed", "stops": stops, "journey": route,
+                "operator_stop_policy_checked": false, "driver_gps_verified": false
+            }))
+        }
+        Err(RouteError::NoRoute) => output(&serde_json::json!({"status": "no_route"})),
+        Err(RouteError::NoSnap(role)) => {
+            output(&serde_json::json!({"status":"no_snap", "role": role}))
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
 fn read<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let mut bytes = Vec::new();
     File::open(path)?.take(65_537).read_to_end(&mut bytes)?;
@@ -202,26 +294,15 @@ fn main() -> Result<()> {
             let g = graph_storage::load(&graph)?;
             output(&Engine::new(storage::load(&gazetteer)?, &g)?.reverse(r)?)
         }
-        Command::Pickup {
-            gazetteer,
-            access,
-            access_sha256,
-            graph,
-            request,
-        } => {
-            let r: PickupRequest = read(&request)?;
-            let g = graph_storage::load(&graph)?;
-            let a = storage::load(&gazetteer)?;
-            let overlay = access
-                .as_ref()
-                .zip(access_sha256.as_deref())
-                .map(|(p, h)| spector_geocoding::access::load(p, h, &a, &g))
-                .transpose()?;
-            let mut engine = Engine::new(a, &g)?;
-            if let Some(index) = overlay {
-                engine = engine.with_access(index)?;
+        Command::Journey(files) => journey(files),
+        Command::Pickup { directed, files } => {
+            let graph = graph_storage::load(&files.graph)?;
+            let engine = files.engine(&graph)?;
+            if directed {
+                output(&engine.resolve_endpoint(read::<EndpointRequest>(&files.request)?)?)
+            } else {
+                output(&engine.pickup(read::<PickupRequest>(&files.request)?)?)
             }
-            output(&engine.pickup(r)?)
         }
     }
 }

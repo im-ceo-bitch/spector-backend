@@ -3,6 +3,7 @@ use spector_core::TenantId;
 use spector_eta::*;
 use spector_map_data::Catalog;
 use spector_road_graph::{build, model::BuildLimits, RoadGraph};
+use spector_routing::model::DirectedPoint;
 use spector_telemetry::{classify, Coordinate, Disposition, Fix, Location, Record, FRESH_MS};
 use spector_traffic::{SnapshotSlice, SnapshotStatus, TrafficGraph, TTL_MS};
 use std::{path::PathBuf, sync::Arc};
@@ -73,6 +74,188 @@ fn ride_request(engine: &EtaEngine, id: Uuid) -> RideEtaRequest {
         pickup_wait_seconds: 30,
         avoid_tolls: false,
     }
+}
+fn eastbound(g: &TrafficGraph, way: i64, lon: f64) -> DirectedPoint {
+    let edge = g
+        .graph()
+        .artifact()
+        .edges
+        .iter()
+        .position(|e| {
+            e.osm_way == way && e.direction == spector_road_graph::model::Direction::Forward
+        })
+        .expect("eastbound edge in road-graph fixture");
+    DirectedPoint {
+        coordinate: c(lon, 24.7),
+        edge_id: edge as u32,
+    }
+}
+fn stops(g: &TrafficGraph) -> DirectedStops<'_> {
+    DirectedStops {
+        graph_sha256: g.sha(),
+        pickup: eastbound(g, 100, 46.6705),
+        dropoff: eastbound(g, 101, 46.6718),
+        priority: Default::default(),
+        permitted_reversals: &[],
+    }
+}
+fn driver<'a>(g: &'a TrafficGraph, loc: &Location) -> MatchedDriver<'a> {
+    MatchedDriver {
+        graph_sha256: g.sha(),
+        vehicle_id: loc.record.vehicle_id,
+        sample_id: loc.record.fix.sample_id,
+        recorded_at_ms: loc.record.fix.recorded_at_ms,
+        point: eastbound(g, 100, 46.6702),
+        preceding_edges: &[],
+    }
+}
+
+#[test]
+fn directed_preview_and_assignment_keep_intent_and_one_traffic_generation() -> Result<()> {
+    let (g, e) = prepared()?;
+    let traffic = snapshot(&g)?;
+    let stops = stops(&g);
+    let mut req = request(&e, 46.6705, 46.6718);
+    req.origin.lat -= 0.0001;
+    req.destination.lat -= 0.0002;
+    let preview = e.directed_route(req.clone(), stops, Some(traffic.clone()), NOW)?;
+    let route = &preview.leg.route;
+    assert_eq!(route.requested_origin, req.origin);
+    assert_eq!(route.requested_destination, req.destination);
+    assert_eq!(route.origin_snap.edge_id, stops.pickup.edge_id);
+    assert_eq!(route.destination_snap.edge_id, stops.dropoff.edge_id);
+    assert!(route.origin_snap.distance_m > 10. && route.destination_snap.distance_m > 20.);
+    assert_eq!(route.geometry.first(), Some(&route.origin_snap.coordinate));
+    assert_eq!(
+        route.geometry.last(),
+        Some(&route.destination_snap.coordinate)
+    );
+    assert_eq!(preview.leg.coverage.basis, EstimateBasis::Mixed);
+    let v = Uuid::new_v4();
+    let mut ride = ride_request(&e, v);
+    ride.pickup = req.origin;
+    ride.destination = req.destination;
+    let loc = Location::at(record(v, NOW - 1000, 46.67021), NOW);
+    let gps = loc.record.fix.coordinate;
+    let result = e.directed_ride(ride, stops, driver(&g, &loc), Some(loc), Some(traffic), NOW)?;
+    assert_eq!(result.context.snapshot_status, SnapshotStatus::Fresh);
+    assert_eq!(result.pickup.coverage.basis, EstimateBasis::FleetProbes);
+    assert_eq!(result.passenger.coverage.basis, EstimateBasis::Mixed);
+    assert_eq!(result.pickup.route.requested_origin, gps);
+    assert!(result.pickup.route.origin_snap.distance_m > 0.5);
+    assert_eq!(result.pickup.route.requested_destination, req.origin);
+    assert_eq!(
+        result.pickup.route.geometry.last(),
+        result.passenger.route.geometry.first()
+    );
+    assert_eq!(result.passenger.route.geometry, route.geometry);
+    assert_eq!(
+        result.passenger.driving_seconds,
+        preview.leg.driving_seconds
+    );
+    assert_eq!(
+        result.passenger.estimated_departure_at_ms,
+        result.pickup.estimated_arrival_at_ms + 30_000
+    );
+    Ok(())
+}
+
+#[test]
+fn directed_ride_requires_matching_graph_and_exact_fresh_vehicle_sample() -> Result<()> {
+    let (g, e) = prepared()?;
+    let v = Uuid::new_v4();
+    let location = Location::at(record(v, NOW - 1000, 46.6702), NOW);
+    let matched = driver(&g, &location);
+    let plan = |d, loc| e.directed_ride(ride_request(&e, v), stops(&g), d, Some(loc), None, NOW);
+    for mismatch in [
+        MatchedDriver {
+            vehicle_id: Uuid::new_v4(),
+            ..matched
+        },
+        MatchedDriver {
+            sample_id: Uuid::new_v4(),
+            ..matched
+        },
+        MatchedDriver {
+            recorded_at_ms: matched.recorded_at_ms + 1,
+            ..matched
+        },
+    ] {
+        assert!(matches!(
+            plan(mismatch, location.clone()),
+            Err(RouteEtaError::Estimate(EtaError::VehicleUnavailable))
+        ));
+    }
+    let stale = Location::at(record(v, NOW - FRESH_MS - 1, 46.6702), NOW);
+    assert!(matches!(
+        plan(driver(&g, &stale), stale),
+        Err(RouteEtaError::Estimate(EtaError::VehicleUnavailable))
+    ));
+    assert!(plan(
+        MatchedDriver {
+            graph_sha256: "foreign",
+            ..matched
+        },
+        location.clone()
+    )
+    .is_err());
+    let mut impossible = location.clone();
+    impossible.record.received_at_ms = NOW - 30_000;
+    assert!(matches!(
+        plan(matched, impossible),
+        Err(RouteEtaError::Estimate(EtaError::VehicleUnavailable))
+    ));
+    let far = Location::at(record(v, NOW - 1000, 46.67045), NOW);
+    assert!(plan(driver(&g, &far), far).is_err());
+    let invalid_history = [u32::MAX];
+    assert!(plan(
+        MatchedDriver {
+            preceding_edges: &invalid_history,
+            ..matched
+        },
+        location
+    )
+    .is_err());
+    Ok(())
+}
+
+#[test]
+fn directed_preview_never_falls_back_to_a_coordinate_only_route() -> Result<()> {
+    let (g, e) = prepared()?;
+    let req = request(&e, 46.6705, 46.6718);
+    let s = stops(&g);
+    let invalid = DirectedPoint {
+        edge_id: u32::MAX,
+        ..s.dropoff
+    };
+    for wrong in [
+        DirectedStops {
+            graph_sha256: "foreign",
+            ..s
+        },
+        DirectedStops {
+            dropoff: invalid,
+            ..s
+        },
+        DirectedStops {
+            dropoff: s.pickup,
+            ..s
+        },
+    ] {
+        assert!(e.directed_route(req.clone(), wrong, None, NOW).is_err());
+    }
+    let mut foreign = snapshot(&g)?;
+    foreign.meta.graph_sha256 = "foreign".into();
+    assert!(matches!(
+        e.directed_route(req.clone(), s, Some(foreign), NOW),
+        Err(RouteEtaError::Estimate(EtaError::Internal))
+    ));
+    let far = RouteEtaRequest {
+        origin: c(46.68, 24.7),
+        ..req
+    };
+    assert!(e.directed_route(far, s, None, NOW).is_err());
+    Ok(())
 }
 #[test]
 fn partial_edge_eta_and_snapshot_statuses() -> Result<()> {
@@ -325,3 +508,17 @@ fn no_snap_survives_v2_and_only_collapses_at_the_v1_boundary() -> Result<()> {
     assert_eq!(new.leg.route.score.total, old.leg.route.score.total);
     Ok(())
 }
+
+#[path = "eta/fleet.rs"]
+mod fleet_cases;
+
+#[path = "eta/live.rs"]
+mod live_cases;
+#[path = "eta/motion.rs"]
+mod motion;
+#[path = "eta/replay.rs"]
+mod replay;
+#[path = "eta/service.rs"]
+mod service_cases;
+#[path = "eta/tracking.rs"]
+mod tracking_cases;

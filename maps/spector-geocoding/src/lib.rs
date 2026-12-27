@@ -1,7 +1,9 @@
 //! Block 06: regional geocoding and evidence-based pickup intelligence.
 pub mod access;
 mod build;
+pub mod endpoint;
 pub mod fusion;
+pub mod journey;
 pub mod model;
 pub mod normalize;
 pub mod overlay;

@@ -1,0 +1,33 @@
+[
+  {
+    "id":"north-exit",
+    "stratum":"residential",
+    "role":"pickup",
+    "request":{"coordinate":{"lon":46.67108,"lat":24.70014},"site_id":"way:600","radius_m":60,"driver_origin":{"lon":46.6718,"lat":24.7}}
+  },
+  {
+    "id":"south-arrival",
+    "stratum":"residential",
+    "role":"dropoff",
+    "request":{"coordinate":{"lon":46.67093,"lat":24.69975},"site_id":"way:601","radius_m":60,"driver_origin":{"lon":46.6702,"lat":24.69989}}
+  },
+  {
+    "id":"wrong-foot-direction",
+    "stratum":"oneway",
+    "role":"dropoff",
+    "request":{"coordinate":{"lon":46.67108,"lat":24.70014},"site_id":"way:600","radius_m":60}
+  },
+  {
+    "id":"driver-in-median",
+    "stratum":"parallel",
+    "role":"pickup",
+    "request":{"coordinate":{"lon":46.67108,"lat":24.70014},"site_id":"way:600","radius_m":60,"driver_origin":{"lon":46.6718,"lat":24.699945}}
+  },
+  {
+    "id":"weak-passenger-fix",
+    "stratum":"uncertain",
+    "role":"pickup",
+    "horizontal_accuracy_m":40,
+    "request":{"coordinate":{"lon":46.67108,"lat":24.70014},"site_id":"way:600","radius_m":60}
+  }
+]

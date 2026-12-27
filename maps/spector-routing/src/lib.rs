@@ -3,6 +3,7 @@
 //! endpoint snaps, taxi policy and static objectives to an edge-state search.
 pub mod model;
 mod router;
+pub use router::{fleet, trace};
 pub use router::{
     PreparedTargets, RouteError, Router, SpeedOverlay, TargetCell, TargetMetrics, TargetRow,
 };

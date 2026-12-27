@@ -1,5 +1,6 @@
 //! Block 05: bounded rectangular, directed route matrices on one immutable graph.
 //! Reuses the routing crate's prepared edge-state Dijkstra search; no external API.
+pub mod fleet;
 pub mod region;
 pub mod spatial;
 use serde::{Deserialize, Serialize};

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "region": "saudi-endpoints-synthetic",
+  "release": "v1",
+  "strict_references": true,
+  "inputs": [
+    {
+      "dataset": "osm",
+      "provider": "open_street_map",
+      "format": "osm_pbf",
+      "upstream_release": "synthetic",
+      "theme": null,
+      "license": "ODbL-1.0",
+      "attribution": "Spector synthetic address and access fixture in OpenStreetMap format. No observed trips.",
+      "source_url": "https://www.openstreetmap.org/",
+      "sha256": "777c64b612645c313659d5dda97d7d36e868a386b073cf3107f9c55690340a24",
+      "bytes": 594,
+      "file": "streets.osm.pbf"
+    }
+  ]
+}

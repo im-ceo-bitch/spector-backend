@@ -154,3 +154,70 @@ pub struct RouteAlternatives {
     pub candidates_attempted: usize,
     pub search_budget_exhaustions: usize,
 }
+
+/// A road projection already selected on one particular directed edge.
+/// Edge IDs must always travel with the graph fingerprint in JourneyRequest.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct DirectedPoint {
+    pub coordinate: Coordinate,
+    pub edge_id: u32,
+}
+
+/// Trusted input. Driver absence requests the passenger leg alone. For a
+/// replan, supply the contiguous traversed suffix BEFORE the current edge
+/// (the driver edge, or the pickup edge when there is no approach).
+#[derive(Debug, Clone, Copy)]
+pub struct JourneyRequest<'a> {
+    pub graph_sha256: &'a str,
+    pub driver: Option<DirectedPoint>,
+    pub pickup: DirectedPoint,
+    pub dropoff: DirectedPoint,
+    pub preceding_edges: &'a [u32],
+}
+
+/// Comparison of feasible journeys in the chosen unit (time or distance).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JourneyPriority {
+    #[default]
+    Total,
+    /// Minimize approach cost, breaking ties by the cost from A to B.
+    PickupFirst,
+}
+
+/// Operator-supplied policy on the request graph. An exception is local to
+/// one incoming → outgoing edge pair. A mapped restriction always wins.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct JourneyPolicy<'a> {
+    pub priority: JourneyPriority,
+    pub objective: Objective,
+    pub avoid_tolls: bool,
+    pub permitted_reversals: &'a [(u32, u32)],
+}
+
+/// Legs of one optimization. Search counters are split by phase, and both
+/// phases share a single operator work and output budget.
+#[derive(Debug, Clone, Serialize)]
+pub struct DirectedJourney {
+    pub priority: JourneyPriority,
+    pub approach: Option<Route>,
+    pub trip: Route,
+}
+
+/// Operator-side handoff between geocoding and a directed plan. No client
+/// deserialization. Selection identity never implies permission to stop.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StopRef<'a> {
+    pub selection_id: &'a str,
+    pub requested: Coordinate,
+    pub road: DirectedPoint,
+    pub requires_local_confirmation: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StopPair<'a> {
+    pub graph_sha256: &'a str,
+    pub pickup: StopRef<'a>,
+    pub dropoff: StopRef<'a>,
+}

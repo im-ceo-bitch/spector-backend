@@ -5,6 +5,9 @@ use serde::Serialize;
 use std::cell::RefCell;
 
 pub const MAX_TARGETS: usize = 128;
+pub(super) const MAX_PIN_OFFSET_M: f64 = 1.0;
+// Sub-millimetre differences can occur when projecting a pre-snapped point again.
+pub(super) const MIN_APPROACH_M: f64 = 0.001;
 
 /// A null road result is explicit, never represented as zero distance or time.
 #[derive(Debug, Clone, Serialize)]
@@ -42,6 +45,7 @@ pub struct PreparedTargets<'r, 'g> {
     index: DestinationIndex,
     available: Vec<bool>,
     anchor: Coordinate,
+    directed: bool,
 }
 impl<'g> Router<'g> {
     pub fn prepare_targets(
@@ -49,9 +53,56 @@ impl<'g> Router<'g> {
         destinations: &[Coordinate],
         options: RouteOptions,
     ) -> Result<PreparedTargets<'_, 'g>, RouteError> {
+        self.prepare_impl(destinations, options, None)
+    }
+
+    /// One directed edge per destination, on this router's graph release. Pass
+    /// an interior road coordinate, not the unsnapped passenger position.
+    /// A missing, ineligible or endpoint snap yields NoDestinationSnap. Offsets
+    /// are limited to one metre and any stricter radius/slack in the options.
+    /// Edge selection precedes the user shortlist but remains subject to the
+    /// graph's spatial cap. No candidate can substitute for the pinned edge.
+    /// A coincident origin has no approach direction and yields Unreachable.
+    pub fn prepare_directed_targets(
+        &self,
+        destinations: &[Coordinate],
+        edges: &[u32],
+        options: RouteOptions,
+    ) -> Result<PreparedTargets<'_, 'g>, RouteError> {
+        self.prepare_impl(destinations, options, Some(edges))
+    }
+    // Inspect all spatial hits before reducing them to the one requested
+    // edge. Shared by route geometry and directed one-to-many metrics.
+    pub(super) fn directed_snap(
+        &self,
+        point: DirectedPoint,
+        mut options: RouteOptions,
+        role: &'static str,
+    ) -> Result<Snap, RouteError> {
+        options.snap_candidates = SPATIAL_LIMIT;
+        options.snap_radius_m = options.snap_radius_m.min(MAX_PIN_OFFSET_M);
+        self.snaps(point.coordinate, options, role)?
+            .into_iter()
+            .find(|s| s.edge_id == point.edge_id && self.endpoint(s).is_none())
+            .ok_or(RouteError::NoSnap(role))
+    }
+
+    fn prepare_impl(
+        &self,
+        destinations: &[Coordinate],
+        options: RouteOptions,
+        edges: Option<&[u32]>,
+    ) -> Result<PreparedTargets<'_, 'g>, RouteError> {
         if destinations.is_empty() || destinations.len() > MAX_TARGETS {
             return Err(RouteError::InvalidRequest(
                 "destinations must number 1..128",
+            ));
+        }
+        if edges.is_some_and(|ids| {
+            ids.len() != destinations.len() || ids.iter().any(|&id| self.graph.edge(id).is_none())
+        }) {
+            return Err(RouteError::InvalidRequest(
+                "invalid directed destination pins",
             ));
         }
         for &point in destinations {
@@ -68,9 +119,22 @@ impl<'g> Router<'g> {
         let mut available = Vec::with_capacity(destinations.len());
         let mut candidates = Vec::new();
         for (i, &point) in destinations.iter().enumerate() {
-            match self.snaps(point, options, "destination") {
+            let found = match edges {
+                None => self.snaps(point, options, "destination"),
+                Some(ids) => self
+                    .directed_snap(
+                        DirectedPoint {
+                            coordinate: point,
+                            edge_id: ids[i],
+                        },
+                        options,
+                        "destination",
+                    )
+                    .map(|s| vec![s]),
+            };
+            match found {
                 Ok(snaps) => {
-                    available.push(true);
+                    available.push(!snaps.is_empty());
                     candidates.extend(snaps.into_iter().map(|s| (i, s)));
                 }
                 Err(RouteError::NoSnap(_)) => available.push(false),
@@ -83,6 +147,7 @@ impl<'g> Router<'g> {
             index: DestinationIndex::new(self, candidates),
             available,
             anchor: destinations[0],
+            directed: edges.is_some(),
         })
     }
 }
@@ -246,26 +311,39 @@ impl<'r, 'g> PreparedTargets<'r, 'g> {
                         if acc.segment_count > limits.max_segments {
                             return Err(RouteError::OutputBudget);
                         }
-                        cells[target] = TargetCell::Reachable {
-                            metrics: TargetMetrics {
-                                distance_m: acc.distance_m,
-                                baseline_duration_s: acc.duration_s,
-                                origin_snap,
-                                destination_snap,
-                                score: RouteScore {
-                                    unit: match self.options.objective {
-                                        Objective::Shortest => ScoreUnit::Millimetres,
-                                        Objective::Fastest => ScoreUnit::Milliseconds,
+                        // At zero travel, the chosen snap alone cannot establish
+                        // the direction of arrival. Do not invent a detour to do so.
+                        if self.directed
+                            && (acc.distance_m < MIN_APPROACH_M
+                                || origin.distance_m(destination_snap.coordinate) < MIN_APPROACH_M
+                                || origin_snap
+                                    .coordinate
+                                    .distance_m(destination_snap.coordinate)
+                                    < MIN_APPROACH_M)
+                        {
+                            cells[target] = TargetCell::Unreachable;
+                        } else {
+                            cells[target] = TargetCell::Reachable {
+                                metrics: TargetMetrics {
+                                    distance_m: acc.distance_m,
+                                    baseline_duration_s: acc.duration_s,
+                                    origin_snap,
+                                    destination_snap,
+                                    score: RouteScore {
+                                        unit: match self.options.objective {
+                                            Objective::Shortest => ScoreUnit::Millimetres,
+                                            Objective::Fastest => ScoreUnit::Milliseconds,
+                                        },
+                                        snap_penalty,
+                                        road_cost: acc.road_cost,
+                                        total: item.total_cost,
                                     },
-                                    snap_penalty,
-                                    road_cost: acc.road_cost,
-                                    total: item.total_cost,
+                                    segment_count: acc.segment_count,
+                                    segments_without_posted_speed: acc.missing_speed,
+                                    uses_toll_road: acc.toll,
                                 },
-                                segment_count: acc.segment_count,
-                                segments_without_posted_speed: acc.missing_speed,
-                                uses_toll_road: acc.toll,
-                            },
-                        };
+                            };
+                        }
                         remaining -= 1;
                         if remaining == 0 {
                             break;
