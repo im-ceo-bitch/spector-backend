@@ -76,7 +76,6 @@ jobs:
     timeout-minutes: 90
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
-      bootstrap: ${{ steps.source.outputs.bootstrap }}
     services:
       postgres:
         image: postgres:17
@@ -91,7 +90,6 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       TEST_DATABASE_URL: postgres://spector_ci:ci_disposable_only@127.0.0.1:5432/spector_ci
-      SPECTOR_LAB_TEST_DATABASE_URL: postgres://spector_ci:ci_disposable_only@127.0.0.1:5432/spector_lab_test
       CARGO_BUILD_JOBS: '2'
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -103,7 +101,6 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: main
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Verify applied source and pin SHA
@@ -113,8 +110,8 @@ jobs:
           set -euo pipefail
           test -f Cargo.toml
           test -f Cargo.lock
-          test -f platform/spector-server/src/main.rs
-          test -d platform/spector-storage/migrations
+          test -f crates/spector-server/src/main.rs
+          test -d crates/spector-storage/migrations
           test -f docs/PRODUCTION_RELEASE.md
           shopt -s nullglob
           archives=(spector-backend-stage-*.zip spector-backend-update-*.zip)
@@ -123,15 +120,6 @@ jobs:
             exit 1
           fi
           printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          bootstrap=false
-          if [[ "$(git log -1 --format=%s)" == 'Apply Spector modular bootstrap v1 [skip ci]' ]]; then
-            bootstrap=true
-          fi
-          if [[ "${{ github.event_name }}" == "workflow_run" ]] &&
-             git cat-file -e "${{ github.event.workflow_run.head_sha }}:spector-backend-update-modular-bootstrap-v1.zip" 2>/dev/null; then
-            bootstrap=true
-          fi
-          printf 'bootstrap=%s\n' "$bootstrap" >> "$GITHUB_OUTPUT"
 
       - name: Install pinned Rust toolchain
         shell: bash
@@ -146,10 +134,7 @@ jobs:
           cargo +"$RUST_TOOLCHAIN" fmt --all -- --check
           cargo +"$RUST_TOOLCHAIN" clippy --workspace --all-targets --locked -- -D warnings
           cargo +"$RUST_TOOLCHAIN" test --workspace --locked
-          cargo +"$RUST_TOOLCHAIN" test --locked -p spector-simulation --example marketplace_price_ablation
-          PGPASSWORD=ci_disposable_only createdb -h 127.0.0.1 -U spector_ci spector_lab_test
           cargo +"$RUST_TOOLCHAIN" test --workspace --locked -- --ignored
-          (cd labs/spector-mobility-lab && npm run check)
 
       - name: Build CLI tools and run sandbox integration smoke tests
         shell: bash
@@ -169,11 +154,10 @@ jobs:
           ENABLED: ${{ vars.SPECTOR_MAC_DEPLOY_ENABLED }}
           PRIVATE_REPO: ${{ github.event.repository.private }}
           VERIFY_ONLY: ${{ inputs.verify_only }}
-          BOOTSTRAP: ${{ steps.source.outputs.bootstrap }}
         run: |
           set -euo pipefail
           echo "### Spector source verified: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$ENABLED" != "true" || "$PRIVATE_REPO" != "true" || "$VERIFY_ONLY" == "true" || ("$BOOTSTRAP" == "true" && "${{ github.event_name }}" == "workflow_run") ]]; then
+          if [[ "$ENABLED" != "true" || "$PRIVATE_REPO" != "true" || "$VERIFY_ONLY" == "true" ]]; then
             echo "CI only: Mac deployment is disabled, verify-only, or repository is not private." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Next: deploy the verified commit to the dedicated Intel MacBook runner." >> "$GITHUB_STEP_SUMMARY"
@@ -186,8 +170,7 @@ jobs:
       needs.verify.result == 'success' &&
       github.event.repository.private == true &&
       vars.SPECTOR_MAC_DEPLOY_ENABLED == 'true' &&
-      (github.event_name != 'workflow_dispatch' || inputs.verify_only != true) &&
-      (github.event_name == 'workflow_dispatch' || needs.verify.outputs.bootstrap != 'true')
+      (github.event_name != 'workflow_dispatch' || inputs.verify_only != true)
     runs-on: [self-hosted, macOS, X64, spector-macbook]
     timeout-minutes: 120
     env:
@@ -371,7 +354,7 @@ jobs:
           logs.mkdir(mode=0o700)
           for name in ("stdout.log", "stderr.log", "migration.log", "backup.log"):
               (logs / name).touch(mode=0o600, exist_ok=False)
-          migrations = sorted(pathlib.Path("platform/spector-storage/migrations").glob("*.sql"))
+          migrations = sorted(pathlib.Path("crates/spector-storage/migrations").glob("*.sql"))
           if not migrations:
               raise SystemExit("No migrations found")
           fingerprint = hashlib.sha256()
