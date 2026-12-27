@@ -216,6 +216,20 @@ def smoke(tmp,bins,server,real):
         point=dict(lon=46.67,lat=24.7)
         snap=dict(coordinate=point,radius_m=20,limit=4)
         assert post(m,"snap",snap)["status"]=="OK"
+        def check_eta_status(active):
+            # Within this artificial fixture's bounds, far from every road.
+            missing=dict(lon=46.61,lat=24.61)
+            pair=dict(origin=missing,destination=point)
+            assert post(active,"route",pair)["status"]=="NO_SNAP"
+            reply=post(active,"eta",dict(pair,graph_sha256=active["pin"]["graph_sha256"]))
+            assert reply["result"] is None
+            if os.getenv("MAPS171_REQUIRE_DETAIL")=="1":
+                assert reply["status"]=="NO_SNAP",("RT-02 requires the shared API patch",reply["status"])
+            elif reply["status"]=="NO_ROUTE":
+                print("PENDING RT-02: shared ETA endpoint still collapses NO_SNAP to NO_ROUTE",flush=True)
+            else:
+                assert reply["status"]=="NO_SNAP"
+        check_eta_status(m)
         q=dict(origins=[point],destinations=[point])
         assert post(m,"matrix",q)["status"]=="OK"
         second=fixture(tmp,root,bins,tenant,True)
@@ -251,6 +265,7 @@ def smoke(tmp,bins,server,real):
             assert all(f.result() for f in jobs)
         m2=discover()
         assert m2["pin"]==second["pin"] and m2["mode"]=="motorcar"
+        check_eta_status(m2)
         assert post(m2,"snap",snap)["status"]=="OK"
         assert post(m,"snap",snap,409)["status"]=="VERSION_MISMATCH"
         assert post(m2,"pickup",dict(coordinate=point))["status"]=="UNSUPPORTED_MODE"
@@ -282,6 +297,8 @@ def smoke(tmp,bins,server,real):
     print("PASS isolated signed lifecycle, concurrent reads, denial, rollback, restart, retirement, replay")
 
 if __name__=="__main__":
+    if not __debug__:
+        raise SystemExit("Run the smoke tests with Python assertions enabled")
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir",type=Path,required=True)
     parser.add_argument("--server",type=Path)

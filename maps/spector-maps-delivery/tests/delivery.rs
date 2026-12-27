@@ -518,3 +518,71 @@ async fn regional_pack_localized_labels_motorcar_styles_and_policy_pins() -> Res
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn style_rotation_requires_new_pin_but_preserves_legacy_url() -> Result<()> {
+    use sha2::{Digest, Sha256};
+    let (d, snapshot, graph, gazetteer) = fixture()?;
+    let path = d.path().join("map.pmtiles");
+    let (_, sha) = pack::build(&snapshot, &graph, &gazetteer, &path, Options::default())?;
+    let origin = "http://127.0.0.1:8081";
+    let alias = format!("/maps/{sha}/style-en.json");
+    let mut pins: Vec<String> = Vec::new();
+    let mut etags: Vec<axum::http::HeaderValue> = Vec::new();
+    for labels in [false, true, false] {
+        let pack = Pack::open(&path, &sha)?;
+        let rendered = spector_maps_delivery::audit::scan(&pack, true)?;
+        assert!(rendered["display_label_codepoints"]["ar"].is_array());
+        assert!(rendered["road_structure"]["draw_level_instances"].is_object());
+        let app = service::router(
+            pack,
+            origin,
+            labels.then(|| "https://fonts.example.test/{fontstack}/{range}.pbf".to_owned()),
+            1,
+        )?;
+        let get = |url: &str| Request::builder().uri(url);
+        let current = app
+            .clone()
+            .oneshot(get("/maps/current.json").body(Body::empty())?)
+            .await?;
+        let meta: serde_json::Value =
+            serde_json::from_slice(&to_bytes(current.into_body(), 1024 * 1024).await?)?;
+        assert_eq!(meta["style_en"], format!("{origin}{alias}"));
+        let mut request = get(&alias);
+        if let Some(last) = etags.last() {
+            request = request.header("if-none-match", last);
+        }
+        let r = app.clone().oneshot(request.body(Body::empty())?).await?;
+        assert_eq!(r.status(), 200);
+        assert_eq!(r.headers()["cache-control"], "no-store");
+        let etag = r.headers()["etag"].clone();
+        let body = to_bytes(r.into_body(), 1024 * 1024).await?;
+        let hash = format!("{:x}", Sha256::digest(&body));
+        let pin = format!("/maps/{sha}/styles/{hash}/style-en.json");
+        assert_eq!(meta["pinned_styles"]["en"]["day"], format!("{origin}{pin}"));
+        let r = app.clone().oneshot(get(&pin).body(Body::empty())?).await?;
+        assert_eq!(r.status(), 200);
+        assert!(r.headers()["cache-control"].to_str()?.contains("immutable"));
+        assert_eq!(to_bytes(r.into_body(), 1024 * 1024).await?, body);
+        let r = app
+            .clone()
+            .oneshot(
+                get(&pin)
+                    .header("if-none-match", &etag)
+                    .body(Body::empty())?,
+            )
+            .await?;
+        assert_eq!(r.status(), 304);
+        if let Some(old) = pins.last() {
+            let r = app.oneshot(get(old).body(Body::empty())?).await?;
+            assert_eq!(r.status(), 404);
+            assert_eq!(r.headers()["cache-control"], "no-store");
+        }
+        pins.push(pin);
+        etags.push(etag);
+    }
+    assert_ne!(pins[0], pins[1]);
+    assert_eq!(pins[0], pins[2]);
+    assert_eq!(etags[0], etags[2]);
+    Ok(())
+}

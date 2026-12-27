@@ -46,6 +46,9 @@ enum Command {
         max_tiles: usize,
     },
     Audit {
+        /// Include per-language label glyph requirements using the display fallback chain.
+        #[arg(long)]
+        display_labels: bool,
         #[arg(long)]
         archive: PathBuf,
         #[arg(long)]
@@ -136,11 +139,18 @@ async fn main() -> Result<()> {
                 )?
             );
         }
-        Command::Audit { archive, sha256 } => {
+        Command::Audit {
+            archive,
+            sha256,
+            display_labels,
+        } => {
             let pack = Pack::open(&archive, &sha256)?;
             println!(
                 "{}",
-                serde_json::to_string_pretty(&spector_maps_delivery::audit::run(&pack)?)?
+                serde_json::to_string_pretty(&spector_maps_delivery::audit::scan(
+                    &pack,
+                    display_labels
+                )?)?
             );
         }
         Command::Inspect { archive, sha256 } => {

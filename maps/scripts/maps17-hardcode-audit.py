@@ -31,6 +31,8 @@ V1_ADAPTERS = {
 # Legacy artifact loaders, immutable wire names, V1 wrappers and validation
 # messages. The search country check gates Saudi short-address parsing.
 REVIEWED = {
+    # Explicit per-country address grammars only. No regional default in the search engine.
+    "map-data/address.rs": ['"SA"', '"UZ"', 'Self::legacy'],
     "road-graph/model.rs": ["saudi-taxi-v1", "in_saudi_envelope", "legacy_contains"],
     "road-graph/region.rs": ["legacy_contains", "legacy_bounds"] + ["LEGACY_ENVELOPE"] * 3
                             + ["Self::legacy"] * 2,

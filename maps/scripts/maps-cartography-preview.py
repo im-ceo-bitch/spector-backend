@@ -23,10 +23,16 @@ def main():
             return [((x-cx+1)*side+px*side/4096,(y-cy+1)*side+py*side/4096) for px,py in path]
         majors={"motorway","trunk","motorway_link","trunk_link","primary","primary_link"}
         # Draw same thematic ordering as style. For polygons use signed area ring orientation.
-        for layer in ["landuse","water","waterways","buildings","railways","aviation","roads-casing-minor","roads-minor","roads-casing-major","roads-major"]:
+        def level(attrs):
+            return attrs.get("layer",int(attrs.get("bridge",False))-int(attrs.get("tunnel",False)))
+        levels=sorted({level(attrs) for _,_,t in tiles for _,attrs,_ in t.get("roads",[])})
+        passes=[(key,None) for key in ["landuse","water","waterways","buildings","railways","aviation"]]
+        passes.extend((key,z) for z in levels for key in ["roads-casing-minor","roads-minor","roads-casing-major","roads-major"])
+        for layer,band in passes:
             for x,y,t in tiles:
                 key="roads" if layer.startswith("roads-") else layer
                 for typ,attrs,paths in t.get(key,[]):
+                    if band is not None and level(attrs)!=band:continue
                     cls=attrs.get("class",""); ps=[coords(path,x,y) for path in paths]
                     if typ==3:
                         color=bld if key=="buildings" else water if key=="water" else green if cls in ("park","garden","forest","grass","wood","grassland","recreation_ground","pitch") else land

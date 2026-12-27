@@ -340,7 +340,10 @@ impl Builder {
                         lanes,
                         bridge: policy::flag(&road.tags, "bridge"),
                         tunnel: policy::flag(&road.tags, "tunnel"),
-                        toll: policy::flag(&road.tags, "toll"),
+                        toll: match direction {
+                            Direction::Forward => road.policy.toll_forward,
+                            Direction::Reverse => road.policy.toll_reverse,
+                        },
                         roundabout: road.policy.roundabout,
                         link: road.policy.is_link,
                         surface: copy_tag("surface"),
@@ -583,7 +586,6 @@ fn retained_tags(mut tags: Tags) -> Tags {
                 | "surface"
                 | "bridge"
                 | "tunnel"
-                | "toll"
                 | "lanes"
                 | "lanes:forward"
                 | "lanes:backward"
@@ -669,4 +671,63 @@ fn build_with_context(
     let mut builder = Builder::new(limits, region);
     snapshot.for_each_dataset(dataset, |record| builder.add(record))?;
     builder.finish(source)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn compiled_edges_keep_access_and_charge_per_direction() -> Result<()> {
+        let mut b = Builder::new(BuildLimits::default(), RegionContext::legacy());
+        for (id, lon) in [("1", 46.67), ("2", 46.671), ("3", 46.672)] {
+            b.add(serde_json::from_value(json!({
+                "dataset":"osm", "kind":"node", "id":id, "references":[], "properties":{},
+                "geometry":{"type":"Point","coordinates":[lon,24.7]}
+            }))?)?;
+        }
+        for (id, from, to, properties) in [
+            (
+                "20",
+                "1",
+                "2",
+                json!({"highway":"residential","psv:forward":"no","motorcar":"yes"}),
+            ),
+            (
+                "54",
+                "2",
+                "3",
+                json!({"highway":"residential","toll:motorcar:forward":"yes"}),
+            ),
+        ] {
+            b.add(serde_json::from_value(json!({
+                "dataset":"osm","kind":"way","id":id,"properties":properties,
+                "references":[{"kind":"node","id":from},{"kind":"node","id":to}]
+            }))?)?;
+        }
+        let artifact = b.finish(Provenance {
+            region: "synthetic".into(),
+            map_release: "v1".into(),
+            manifest_sha256: "0".repeat(64),
+            dataset: "osm".into(),
+            upstream_release: "synthetic".into(),
+            license: "synthetic".into(),
+            attribution: "test-only".into(),
+        })?;
+        let observed: Vec<_> = artifact
+            .edges
+            .iter()
+            .map(|e| (e.osm_way, e.direction, e.toll))
+            .collect();
+        assert_eq!(
+            observed,
+            [
+                (20, Direction::Reverse, false),
+                (54, Direction::Forward, true),
+                (54, Direction::Reverse, false),
+            ]
+        );
+        Ok(())
+    }
 }

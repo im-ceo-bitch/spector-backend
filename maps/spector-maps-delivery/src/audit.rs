@@ -13,6 +13,27 @@ use std::{
 };
 
 pub fn run(pack: &Pack) -> Result<Value> {
+    scan(pack, false)
+}
+
+/// Include label candidates selected by the same locale fallback as the
+/// style. Collision placement and shaping still require a device test.
+pub fn scan(pack: &Pack, display_labels: bool) -> Result<Value> {
+    let mut display = BTreeMap::<String, BTreeSet<u32>>::new();
+    if display_labels {
+        if let Some(policy) = &pack.manifest.region_policy {
+            for lang in &policy.locales {
+                display.entry(lang.clone()).or_default();
+            }
+        } else {
+            for lang in ["ar", "en"] {
+                display.entry(lang.into()).or_default();
+            }
+        }
+    }
+    let mut observed = BTreeMap::<i8, usize>::new();
+    let mut bridges = 0usize;
+    let mut tunnels = 0usize;
     let grid = tile_grid::tms().lookup("WebMercatorQuad")?;
     let coords = tiles::enumerate(
         &grid,
@@ -75,6 +96,9 @@ pub fn run(pack: &Pack) -> Result<Value> {
                     "empty geometry or malformed tag pairs"
                 );
                 let mut id = None;
+                let mut structure = crate::source::RoadStructure::default();
+                let mut labels = BTreeMap::new();
+                let mut settlement = false;
                 for pair in f.tags.as_chunks::<2>().0 {
                     let key = layer
                         .keys
@@ -90,8 +114,46 @@ pub fn run(pack: &Pack) -> Result<Value> {
                             .as_ref()
                             .is_some_and(|p| p.locales.iter().any(|l| l == lang))
                     });
+                    let is_grade = matches!(key.as_str(), "bridge" | "tunnel" | "layer");
+                    if is_grade {
+                        ensure!(
+                            layer.name == "roads" && !pack.manifest.stats.road_levels.is_empty(),
+                            "undeclared road structure"
+                        );
+                        match key.as_str() {
+                            "bridge" | "tunnel" => {
+                                let flag = v
+                                    .bool_value
+                                    .ok_or_else(|| anyhow::anyhow!("invalid structure flag"))?;
+                                let field = if key == "bridge" {
+                                    &mut structure.bridge
+                                } else {
+                                    &mut structure.tunnel
+                                };
+                                ensure!(field.replace(flag).is_none(), "repeated structure flag");
+                            }
+                            _ => {
+                                let level = v
+                                    .double_value
+                                    .ok_or_else(|| anyhow::anyhow!("invalid road layer"))?;
+                                ensure!(
+                                    level.fract() == 0.0
+                                        && level.abs() <= f64::from(crate::model::MAX_ROAD_LAYER),
+                                    "invalid layer"
+                                );
+                                ensure!(
+                                    structure.layer.replace(level as i8).is_none(),
+                                    "repeated road layer"
+                                );
+                            }
+                        }
+                    }
+                    if key == "class" {
+                        settlement = v.string_value.as_deref() == Some("settlement");
+                    }
                     ensure!(
-                        localized
+                        is_grade
+                            || localized
                             || key == graph_field
                             || matches!(
                                 key.as_str(),
@@ -116,6 +178,9 @@ pub fn run(pack: &Pack) -> Result<Value> {
                             .ok_or_else(|| anyhow::anyhow!("invalid name"))?;
                         *languages.entry(key.clone()).or_default() += 1;
                         codepoints.extend(name.chars().map(u32::from));
+                        if display_labels {
+                            labels.insert(key.strip_prefix("name_").unwrap_or(""), name);
+                        }
                     }
                     if key == "height_m" {
                         ensure!(
@@ -124,6 +189,37 @@ pub fn run(pack: &Pack) -> Result<Value> {
                             "invalid height"
                         );
                         height_count += 1;
+                    }
+                }
+                if layer.name == "roads" && !pack.manifest.stats.road_levels.is_empty() {
+                    let level = structure.draw_level();
+                    ensure!(
+                        pack.manifest.stats.road_levels.contains(&level),
+                        "undeclared draw level"
+                    );
+                    *observed.entry(level).or_default() += 1;
+                    bridges += usize::from(structure.bridge == Some(true));
+                    tunnels += usize::from(structure.tunnel == Some(true));
+                }
+                if display_labels && !labels.is_empty() {
+                    let min_zoom = match layer.name.as_str() {
+                        "places" if settlement => 8,
+                        "places" => 10,
+                        "roads" => 12,
+                        "overture_places" => 15,
+                        _ => u8::MAX,
+                    };
+                    if coord.z() >= min_zoom {
+                        for (lang, cps) in &mut display {
+                            let fallback = if lang == "en" { "ar" } else { "en" };
+                            if let Some(label) = labels
+                                .get(lang.as_str())
+                                .or_else(|| labels.get(""))
+                                .or_else(|| labels.get(fallback))
+                            {
+                                cps.extend(label.chars().map(u32::from));
+                            }
+                        }
                     }
                 }
                 if coord.z() == pack.manifest.max_zoom {
@@ -147,11 +243,16 @@ pub fn run(pack: &Pack) -> Result<Value> {
     size_samples.sort_unstable();
     latency.sort_by(f64::total_cmp);
     let p95 = (size_samples.len() * 95).div_ceil(100).saturating_sub(1);
-    Ok(
-        json!({"archive_sha256":pack.sha256,"tiles":output_tiles,"tiles_by_zoom":counts,"layer_feature_instances":layer_counts,
+    let mut out = json!({"archive_sha256":pack.sha256,"tiles":output_tiles,"tiles_by_zoom":counts,"layer_feature_instances":layer_counts,
         "distinct_source_ids_at_max_zoom":unique.into_iter().map(|(k,v)|(k,v.len())).collect::<BTreeMap<_,_>>(),
         "name_tag_instances":languages,"height_feature_instances":height_count,"label_codepoints":codepoints,
         "raw_tile_bytes":raw_bytes,"gzip_tile_bytes":gzip_bytes,"max_raw_tile_bytes":max_raw,
-        "gzip_tile_p95_bytes":size_samples.get(p95),"local_read_decompress_p95_ms":latency.get(p95),"encoded_features":total_features}),
-    )
+        "gzip_tile_p95_bytes":size_samples.get(p95),"local_read_decompress_p95_ms":latency.get(p95),"encoded_features":total_features});
+    if display_labels {
+        out["display_label_codepoints"] = json!(display);
+    }
+    if !observed.is_empty() {
+        out["road_structure"] = json!({"draw_level_instances":observed,"bridge_instances":bridges,"tunnel_instances":tunnels});
+    }
+    Ok(out)
 }

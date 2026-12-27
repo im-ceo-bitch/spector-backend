@@ -203,6 +203,15 @@ impl<'a> Renderer<'a> {
             if let Some(member) = f.graph_member {
                 add(self.graph_field, TileValue::Bool(member));
             }
+            if let Some(flag) = f.structure.bridge {
+                add("bridge", TileValue::Bool(flag));
+            }
+            if let Some(flag) = f.structure.tunnel {
+                add("tunnel", TileValue::Bool(flag));
+            }
+            if let Some(value) = f.structure.layer {
+                add("layer", TileValue::Double(f64::from(value)));
+            }
             features.push(feature);
         }
         let tile = Tile {
@@ -255,6 +264,11 @@ mod tests {
             names: [None, None, None],
             names_by_locale: Default::default(),
             graph_member: Some(true),
+            structure: crate::source::RoadStructure {
+                bridge: Some(true),
+                tunnel: Some(false),
+                layer: Some(2),
+            },
             height_m: None,
             source_attribution: None,
             envelope: geometry.bounding_rect().unwrap(),
@@ -264,6 +278,25 @@ mod tests {
         let r = Renderer::new(&features, &grid, "taxi_graph_member");
         let (left, _) = r.tile(TileCoord::new(t.z, t.x as u32, t.y as u32)?)?;
         let (right, _) = r.tile(TileCoord::new(t.z, t.x as u32 + 1, t.y as u32)?)?;
+        for raw in [&left, &right] {
+            let tile = Tile::decode(raw.as_slice())?;
+            let layer = &tile.layers[0];
+            let props = layer.features[0]
+                .tags
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| {
+                    (
+                        layer.keys[p[0] as usize].as_str(),
+                        &layer.values[p[1] as usize],
+                    )
+                })
+                .collect::<BTreeMap<_, _>>();
+            assert_eq!(props["bridge"].bool_value, Some(true));
+            assert_eq!(props["tunnel"].bool_value, Some(false));
+            assert_eq!(props["layer"].double_value, Some(2.0));
+        }
         let l = Tile::decode(&left[..])?.layers[0].features[0]
             .to_geo()?
             .bounding_rect()

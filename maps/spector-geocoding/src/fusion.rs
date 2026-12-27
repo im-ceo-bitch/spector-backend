@@ -21,6 +21,7 @@ pub type VisualPlace = (String, [Option<String>; 3], Coordinate, String);
 pub struct Selection {
     pub provenance: FusionProvenance,
     allowed: BTreeMap<String, String>,
+    policy_pin: Option<String>,
 }
 impl Selection {
     pub fn open(snapshot: &Snapshot, path: &Path, expected: &str) -> Result<Self> {
@@ -40,6 +41,29 @@ impl Selection {
                 && report["release"] == snapshot.meta.manifest.release,
             "fusion snapshot mismatch"
         );
+        let policy_pin = report
+            .get("fusion_policy_sha256")
+            .map(|value| -> Result<String> {
+                let pin = value
+                    .as_str()
+                    .filter(|s| is_sha(s))
+                    .context("invalid fusion policy pin")?;
+                let version_input = serde_json::to_vec(&[
+                    &report["algorithm"],
+                    &report["region"],
+                    &report["release"],
+                    &report["manifest_sha256"],
+                    &report["normalized_records_sha256"],
+                    value,
+                ])?;
+                ensure!(
+                    report["fusion_version_id"]
+                        == format!("fusion-v1:{:x}", Sha256::digest(version_input)),
+                    "fusion policy/version mismatch"
+                );
+                Ok(pin.to_owned())
+            })
+            .transpose()?;
         let inputs: Vec<_> = snapshot
             .meta
             .manifest
@@ -95,7 +119,25 @@ impl Selection {
                 license: input.license.clone(),
             },
             allowed,
+            policy_pin,
         })
+    }
+    /// Check once, before either consumer starts importing a regional selection.
+    /// Previously published overlays have no policy digest and retain their original SHA.
+    pub fn validate_region(&self, region: &RegionContext) -> Result<()> {
+        if let Some(pin) = &self.policy_pin {
+            let policy = region
+                .policy()
+                .context("regional fusion requires regional graph")?;
+            let expected = spector_map_data::fusion::policy_fingerprint(
+                &policy.region_id,
+                &policy.country_iso,
+                &policy.revision,
+                &policy.locales,
+            );
+            ensure!(*pin == expected, "fusion and graph policy mismatch");
+        }
+        Ok(())
     }
     pub fn feature(&self, r: &Record) -> Result<Option<VisualPlace>> {
         Ok(self

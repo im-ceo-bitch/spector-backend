@@ -345,11 +345,15 @@ impl Engine<'_> {
             }
         }
         selected.truncate(req.limit);
-        let fallback_required = selected.is_empty()
-            || selected
-                .iter()
-                .all(|c| c.confidence != PickupConfidence::MappedEvidenceWithPath)
-            || (req.site_id.is_some() && selected.iter().all(site_priority));
+        let fallback_required = needs_fallback(selected.iter().map(|c| {
+            // Evidence cannot be pooled across different entrances or different roads.
+            // If a driver was supplied, the very same approach must be feasible.
+            (
+                c.confidence == PickupConfidence::MappedEvidenceWithPath,
+                req.site_id.is_none() || !site_priority(c),
+                req.driver_origin.is_none() || matches!(c.approach, Approach::MatchedRoad { .. }),
+            )
+        }));
         Ok(PickupResponse {
             pickup_version: self.artifact.pickup_version(),
             access_sha256: self.access_sha256().map(str::to_owned),
@@ -365,5 +369,32 @@ impl Engine<'_> {
             pedestrian_access_verified: false,
             curb_side_verified: false,
         })
+    }
+}
+
+/// Each tuple describes exactly one visible candidate after ranking and truncation.
+/// The three requirements are mapped pedestrian path, requested site and driver approach.
+fn needs_fallback(mut evidence: impl Iterator<Item = (bool, bool, bool)>) -> bool {
+    !evidence.any(|(path, site, driver)| path && site && driver)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::needs_fallback;
+
+    #[test]
+    fn path_site_and_driver_must_belong_to_the_same_visible_candidate() {
+        let hotel = (false, true, true);
+        let unrelated = (true, false, true);
+        let unreachable = (true, true, false);
+        let valid = (true, true, true);
+        for order in [
+            [hotel, unrelated, unreachable, valid],
+            [unrelated, unreachable, hotel, valid],
+        ] {
+            for limit in 0..=4 {
+                assert_eq!(needs_fallback(order.into_iter().take(limit)), limit < 4);
+            }
+        }
     }
 }

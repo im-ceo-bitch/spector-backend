@@ -2,7 +2,7 @@
 use crate::pack::Pack;
 use anyhow::{ensure, Result};
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     extract::{Path, State},
     http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
@@ -11,18 +11,24 @@ use axum::{
 };
 use pmtiles::TileCoord;
 use serde_json::json;
-use std::sync::Arc;
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeMap, sync::Arc};
 use tokio::sync::Semaphore;
 use tower_http::cors::{Any, CorsLayer};
 use url::{Host, Url};
 
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const SHORT: &str = "public, max-age=300";
+struct Style {
+    bytes: Bytes,
+    hash: String,
+}
 #[derive(Clone)]
 struct App {
     pack: Arc<Pack>,
     base: String,
-    glyphs: Option<String>,
+    styles: Arc<BTreeMap<String, Style>>,
+    labels_available: bool,
     assets: Option<crate::assets::Assets>,
     permits: Arc<Semaphore>,
 }
@@ -101,10 +107,50 @@ pub fn content_router_with_assets(
         (1..=128).contains(&concurrency),
         "invalid concurrent tile read limit"
     );
+    let base = url.as_str().trim_end_matches('/');
+    let asset_base = assets
+        .as_ref()
+        .map(|a| format!("{base}/maps/assets/{}", a.sha256));
+    let sprite_base = asset_base.as_ref().map(|a| format!("{a}/sprite"));
+    let glyphs = asset_base
+        .map(|a| format!("{a}/{{fontstack}}/{{range}}.pbf"))
+        .or(glyphs);
+    let mut styles = BTreeMap::new();
+    for lang in locales(&pack) {
+        for (dark, suffix) in [(false, ""), (true, "-dark")] {
+            let mut style = crate::style::create(
+                &format!("{base}/maps/{}/tilejson.json", pack.sha256),
+                lang,
+                dark,
+                glyphs.as_deref(),
+                sprite_base.as_deref(),
+            );
+            crate::style::order_roads(&mut style, &pack.manifest.stats.road_levels);
+            // Preserve the pre-MAPS04 external glyph stack contract.
+            if assets.is_none() && glyphs.is_some() {
+                if let Some(layers) = style["layers"].as_array_mut() {
+                    for l in layers {
+                        if l["layout"]["text-font"].is_array() {
+                            l["layout"]["text-font"] = json!(["Noto Sans Regular"]);
+                        }
+                    }
+                }
+            }
+            let bytes = Bytes::from(serde_json::to_vec(&style)?);
+            let hash = format!("{:x}", Sha256::digest(&bytes));
+            ensure!(
+                styles
+                    .insert(format!("style-{lang}{suffix}.json"), Style { bytes, hash })
+                    .is_none(),
+                "ambiguous style name"
+            );
+        }
+    }
     let state = App {
         pack: Arc::new(pack),
-        base: url.as_str().trim_end_matches('/').into(),
-        glyphs,
+        base: base.into(),
+        labels_available: glyphs.is_some(),
+        styles: Arc::new(styles),
         assets,
         permits: Arc::new(Semaphore::new(concurrency)),
     };
@@ -114,6 +160,7 @@ pub fn content_router_with_assets(
         .route("/maps/assets/{hash}/{file}", get(sprite))
         .route("/maps/{version}/tilejson.json", get(tilejson))
         .route("/maps/{version}/{style}", get(style))
+        .route("/maps/{version}/styles/{hash}/{style}", get(pinned_style))
         .route("/maps/{version}/tiles/{z}/{x}/{file}", get(tile))
         .layer(
             CorsLayer::new()
@@ -138,7 +185,23 @@ fn error(code: StatusCode, message: &'static str) -> Response {
 fn prefix(s: &App) -> String {
     format!("{}/maps/{}", s.base, s.pack.sha256)
 }
+fn locales(pack: &Pack) -> Vec<&str> {
+    pack.manifest.region_policy.as_ref().map_or_else(
+        || vec!["ar", "en"],
+        |p| p.locales.iter().map(String::as_str).collect(),
+    )
+}
+
 async fn current(State(s): State<App>) -> Response {
+    let base = prefix(&s);
+    let mut pinned = json!({});
+    for lang in locales(&s.pack) {
+        for (theme, suffix) in [("day", ""), ("night", "-dark")] {
+            let name = format!("style-{lang}{suffix}.json");
+            let hash = &s.styles[&name].hash;
+            pinned[lang][theme] = json!(format!("{base}/styles/{hash}/{name}"));
+        }
+    }
     if let Some(policy) = &s.pack.manifest.region_policy {
         let base = prefix(&s);
         let mut styles = json!({});
@@ -154,15 +217,16 @@ async fn current(State(s): State<App>) -> Response {
                 "manifest": s.pack.manifest,
                 "tilejson": format!("{base}/tilejson.json"),
                 "styles": styles,
+                "pinned_styles":pinned,
                 "style_revision": crate::style::STYLE_REVISION,
                 "assets_sha256": s.assets.as_ref().map(|a| &a.sha256),
-                "labels_available": s.glyphs.is_some() || s.assets.is_some()
+                "labels_available": s.labels_available
             }))
             .into_response(),
             "no-cache",
         );
     }
-    cached(Json(json!({"version":s.pack.sha256,"manifest":s.pack.manifest,"tilejson":format!("{}/tilejson.json",prefix(&s)),"style_ar":format!("{}/style-ar.json",prefix(&s)),"style_en":format!("{}/style-en.json",prefix(&s)),"style_ar_dark":format!("{}/style-ar-dark.json",prefix(&s)),"style_en_dark":format!("{}/style-en-dark.json",prefix(&s)),"style_revision":crate::style::STYLE_REVISION,"assets_sha256":s.assets.as_ref().map(|a| &a.sha256),"labels_available":s.glyphs.is_some() || s.assets.is_some()})).into_response(),"no-cache")
+    cached(Json(json!({"pinned_styles":pinned,"version":s.pack.sha256,"manifest":s.pack.manifest,"tilejson":format!("{}/tilejson.json",prefix(&s)),"style_ar":format!("{}/style-ar.json",prefix(&s)),"style_en":format!("{}/style-en.json",prefix(&s)),"style_ar_dark":format!("{}/style-ar-dark.json",prefix(&s)),"style_en_dark":format!("{}/style-en-dark.json",prefix(&s)),"style_revision":crate::style::STYLE_REVISION,"assets_sha256":s.assets.as_ref().map(|a| &a.sha256),"labels_available":s.labels_available})).into_response(),"no-cache")
 }
 async fn tilejson(State(s): State<App>, Path(version): Path<String>) -> Response {
     if version != s.pack.sha256 {
@@ -171,53 +235,62 @@ async fn tilejson(State(s): State<App>, Path(version): Path<String>) -> Response
     let m = &s.pack.manifest;
     cached(Json(json!({"tilejson":"3.0.0","name":format!("Spector Maps — {}",m.source.region),"scheme":"xyz","tiles":[format!("{}/tiles/{{z}}/{{x}}/{{y}}.pbf",prefix(&s))],"bounds":m.bounds,"minzoom":m.min_zoom,"maxzoom":m.max_zoom,"attribution":m.attribution(),"vector_layers":m.vector_layers()})).into_response(),SHORT)
 }
-async fn style(State(s): State<App>, Path((version, style)): Path<(String, String)>) -> Response {
+// Clients on V1 require exact legacy URLs. These aliases MUST NOT be
+// reused after asset rotation. The versioned path identifies the actual
+// style body, including the glyph/sprite URLs and the style revision.
+async fn style(
+    State(s): State<App>,
+    Path((version, name)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    style_response(&s, &version, &name, None, &headers)
+}
+async fn pinned_style(
+    State(s): State<App>,
+    Path((version, hash, name)): Path<(String, String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    style_response(&s, &version, &name, Some(&hash), &headers)
+}
+fn style_response(
+    s: &App,
+    version: &str,
+    name: &str,
+    hash: Option<&str>,
+    headers: &HeaderMap,
+) -> Response {
     if version != s.pack.sha256 {
         return error(StatusCode::NOT_FOUND, "unknown_map_version");
     }
-    let Some(selector) = style
-        .strip_prefix("style-")
-        .and_then(|s| s.strip_suffix(".json"))
+    let Some(style) = s
+        .styles
+        .get(name)
+        .filter(|style| hash.is_none_or(|h| h == style.hash))
     else {
         return error(StatusCode::NOT_FOUND, "unknown_style");
     };
-    let (lang, dark) = selector
-        .strip_suffix("-dark")
-        .map_or((selector, false), |tag| (tag, true));
-    let allowed = s.pack.manifest.region_policy.as_ref().map_or_else(
-        || matches!(lang, "ar" | "en"),
-        |p| p.locales.iter().any(|l| l == lang),
+    let etag = format!("\"{}\"", style.hash);
+    let mut response = if matches_etag(headers, &etag) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        (
+            [(header::CONTENT_TYPE, "application/json")],
+            style.bytes.clone(),
+        )
+            .into_response()
+    };
+    response.headers_mut().insert(
+        header::ETAG,
+        HeaderValue::from_str(&etag).expect("hex hash"),
     );
-    if !allowed {
-        return error(StatusCode::NOT_FOUND, "unknown_style");
-    }
-    let assets = s
-        .assets
-        .as_ref()
-        .map(|a| format!("{}/maps/assets/{}", s.base, a.sha256));
-    let glyphs = assets
-        .as_ref()
-        .map(|a| format!("{a}/{{fontstack}}/{{range}}.pbf"))
-        .or(s.glyphs.clone());
-    let sprite = assets.as_ref().map(|a| format!("{a}/sprite"));
-    let mut result = crate::style::create(
-        &format!("{}/tilejson.json", prefix(&s)),
-        lang,
-        dark,
-        glyphs.as_deref(),
-        sprite.as_deref(),
-    );
-    // Preserve the pre-MAPS04 external glyph stack contract.
-    if s.assets.is_none() && s.glyphs.is_some() {
-        if let Some(layers) = result["layers"].as_array_mut() {
-            for layer in layers {
-                if layer["layout"]["text-font"].is_array() {
-                    layer["layout"]["text-font"] = json!(["Noto Sans Regular"]);
-                }
-            }
-        }
-    }
-    cached(Json(result).into_response(), SHORT)
+    cached(
+        response,
+        if hash.is_some() {
+            IMMUTABLE
+        } else {
+            "no-store"
+        },
+    )
 }
 fn asset(s: &App, hash: &str, name: &str, kind: &'static str, headers: &HeaderMap) -> Response {
     let Some(a) = s.assets.as_ref().filter(|a| a.sha256 == hash) else {

@@ -21,6 +21,47 @@ const MAX_REFS: usize = 6_000_000;
 const MAX_TEXT: usize = 128 * 1024 * 1024;
 type Tags = Map<String, Value>;
 
+/// Preserve only observed OSM structure tags. Missing and unsupported values
+/// remain absent. The fallback drawing order is not an observed elevation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RoadStructure {
+    pub bridge: Option<bool>,
+    pub tunnel: Option<bool>,
+    pub layer: Option<i8>,
+}
+impl RoadStructure {
+    fn from_tags(t: &Tags) -> Self {
+        let flag = |key| match tag(t, key)?.trim() {
+            "yes" | "true" | "1" => Some(true),
+            "no" | "false" | "0" => Some(false),
+            "viaduct" | "aqueduct" | "movable" | "boardwalk" | "cantilever" | "covered"
+            | "trestle" | "low_water_crossing"
+                if key == "bridge" =>
+            {
+                Some(true)
+            }
+            "building_passage" | "culvert" | "avalanche_protector" | "flooded"
+                if key == "tunnel" =>
+            {
+                Some(true)
+            }
+            _ => None,
+        };
+        Self {
+            bridge: flag("bridge"),
+            tunnel: flag("tunnel"),
+            layer: tag(t, "layer")
+                .and_then(|s| s.trim().parse::<i8>().ok())
+                .filter(|n| n.abs_diff(0) <= crate::model::MAX_ROAD_LAYER),
+        }
+    }
+    pub fn draw_level(self) -> i8 {
+        self.layer.unwrap_or_else(|| {
+            i8::from(self.bridge == Some(true)) - i8::from(self.tunnel == Some(true))
+        })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Feature {
     pub layer: &'static str,
@@ -30,6 +71,7 @@ pub(crate) struct Feature {
     pub names: [Option<String>; 3],
     pub names_by_locale: BTreeMap<String, String>,
     pub graph_member: Option<bool>,
+    pub structure: RoadStructure,
     pub height_m: Option<f64>,
     pub source_attribution: Option<String>,
     pub geometry: Geometry<f64>,
@@ -123,6 +165,7 @@ struct Draft {
     names: [Option<String>; 3],
     names_by_locale: BTreeMap<String, String>,
     graph_member: Option<bool>,
+    structure: RoadStructure,
     height_m: Option<f64>,
     source_attribution: Option<String>,
 }
@@ -151,6 +194,11 @@ impl Draft {
                 names(tags)
             },
             graph_member: None,
+            structure: if kind == "roads" {
+                RoadStructure::from_tags(tags)
+            } else {
+                RoadStructure::default()
+            },
             height_m: if kind == "buildings" {
                 tag(tags, "height")
                     .and_then(|v| {
@@ -233,6 +281,7 @@ impl Collector<'_> {
             names: d.names,
             names_by_locale: d.names_by_locale,
             graph_member: d.graph_member,
+            structure: d.structure,
             height_m: d.height_m,
             source_attribution: d.source_attribution,
             geometry,
@@ -510,6 +559,7 @@ pub(crate) fn collect(
                 names,
                 names_by_locale: p.names_by_locale.clone(),
                 graph_member: None,
+                structure: RoadStructure::default(),
                 height_m: None,
                 source_attribution: None,
             },
@@ -517,6 +567,7 @@ pub(crate) fn collect(
         )?;
     }
     if let Some(fusion) = fusion {
+        fusion.validate_region(graph.region())?;
         snapshot.for_each_dataset(&fusion.provenance.dataset, |r| {
             if let Some(((class, names, position, attribution), names_by_locale)) =
                 fusion.regional_feature(&r, graph.region())?
@@ -530,6 +581,7 @@ pub(crate) fn collect(
                         names,
                         names_by_locale,
                         graph_member: None,
+                        structure: RoadStructure::default(),
                         height_m: None,
                         source_attribution: Some(attribution),
                     },
@@ -546,6 +598,9 @@ pub(crate) fn collect(
     let b = collector.bounds.context("no supported visual features")?;
     stats.source_features = collector.features.len();
     for f in &collector.features {
+        if f.layer == "roads" {
+            stats.road_levels.insert(f.structure.draw_level());
+        }
         *stats.source_layers.entry(f.layer.into()).or_default() += 1;
     }
     Ok((
@@ -553,4 +608,35 @@ pub(crate) fn collect(
         [b.min().x, b.min().y, b.max().x, b.max().y],
         stats,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn road_levels_keep_explicit_zero_and_unknown_separate() {
+        let read = |tags: Value| RoadStructure::from_tags(tags.as_object().unwrap());
+        let bridge = read(json!({"bridge":"viaduct","tunnel":"no","layer":"+2"}));
+        assert_eq!(
+            (
+                bridge.bridge,
+                bridge.tunnel,
+                bridge.layer,
+                bridge.draw_level()
+            ),
+            (Some(true), Some(false), Some(2), 2)
+        );
+        let passage = read(json!({"tunnel":"building_passage"}));
+        assert_eq!((passage.layer, passage.draw_level()), (None, -1));
+        assert_eq!(read(json!({"bridge":"yes","layer":"0"})).draw_level(), 0);
+        assert_eq!(read(json!({"bridge":"yes","tunnel":"yes"})).draw_level(), 0);
+        for layer in ["999999", "-128", "1;2", "1.5", "level one"] {
+            assert_eq!(
+                read(json!({"bridge":"proposed","tunnel":"unknown","layer":layer})),
+                RoadStructure::default()
+            );
+        }
+    }
 }

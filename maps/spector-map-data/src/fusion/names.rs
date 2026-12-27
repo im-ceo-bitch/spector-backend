@@ -1,5 +1,6 @@
-//! Deliberately conservative Arabic/English comparison. No automatic
+//! Deliberately conservative localized comparison. No automatic
 //! transliteration, token reordering, stopword stripping, or phonetic matching.
+use super::policy::Policy;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use unicode_normalization::UnicodeNormalization;
@@ -37,7 +38,7 @@ pub(super) fn normalize(s: &str) -> String {
     result
 }
 
-pub(super) fn names(r: &crate::model::Record, osm: bool) -> Vec<String> {
+pub(super) fn names(r: &crate::model::Record, osm: bool, policy: &Policy) -> Vec<String> {
     let mut set = BTreeSet::new();
     let mut add = |v: Option<&Value>| {
         if let Some(s) = v.and_then(Value::as_str).filter(|s| s.len() <= 512) {
@@ -51,20 +52,13 @@ pub(super) fn names(r: &crate::model::Record, osm: bool) -> Vec<String> {
         }
     };
     if osm {
-        for key in [
-            "name",
-            "name:ar",
-            "name:en",
-            "official_name",
-            "official_name:ar",
-            "official_name:en",
-        ] {
+        for key in &policy.osm_keys {
             add(r.properties.get(key));
         }
     } else if let Some(v) = r.properties.get("names") {
         add(v.get("primary"));
         if let Some(common) = v.get("common") {
-            for locale in ["ar", "ar-SA", "en", "en-US", "en-GB"] {
+            for locale in &policy.common {
                 add(common.get(locale));
             }
             // Parquet MAP fields may be encoded as a list of key/value entries.
@@ -73,13 +67,13 @@ pub(super) fn names(r: &crate::model::Record, osm: bool) -> Vec<String> {
                     if let Some((key, value)) =
                         item.as_array().and_then(|a| a.first().zip(a.get(1)))
                     {
-                        if key.as_str().is_some_and(is_locale) {
+                        if key.as_str().is_some_and(|k| policy.common.contains(k)) {
                             add(Some(value));
                         }
                     } else if item
                         .get("key")
                         .and_then(Value::as_str)
-                        .is_some_and(is_locale)
+                        .is_some_and(|k| policy.common.contains(k))
                     {
                         add(item.get("value"));
                     }
@@ -122,11 +116,16 @@ fn generic(s: &str) -> bool {
             | "متجر"
             | "park"
             | "حديقة"
+            // Category labels alone provide no cross-source identity evidence.
+            | "mehmonxona" | "меҳмонхона" | "отель" | "гостиница"
+            | "restoran" | "ресторан" | "kafe" | "кафе"
+            | "dorixona" | "дорихона" | "аптека"
+            | "maktab" | "мактаб" | "школа"
+            | "shifoxona" | "шифохона" | "больница"
+            | "масжид" | "мечеть" | "банк" | "парк"
+            | "магазин" | "дўкон" | "do kon" | "doʻkon" | "doʼkon"
+            | "супермаркет" | "пекарня" | "nonvoyxona" | "нонвойхона"
     )
-}
-
-fn is_locale(s: &str) -> bool {
-    matches!(s, "ar" | "ar-SA" | "en" | "en-US" | "en-GB")
 }
 
 pub(super) fn exact(a: &[String], b: &[String]) -> bool {

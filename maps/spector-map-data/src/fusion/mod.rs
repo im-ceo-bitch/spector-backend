@@ -3,6 +3,9 @@
 mod category;
 mod duplicates;
 mod names;
+mod policy;
+pub use policy::policy_fingerprint;
+use policy::Policy;
 
 use crate::{
     model::{sha_hex, Manifest, Provider, Record},
@@ -112,6 +115,8 @@ pub struct FusionReport {
     pub schema_version: u32,
     pub algorithm: &'static str,
     pub fusion_version_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fusion_policy_sha256: Option<String>,
     pub region: String,
     pub release: String,
     pub manifest_sha256: String,
@@ -319,10 +324,11 @@ fn make_place(
     provider: Provider,
     theme: Option<&str>,
     d: &mut Inventory,
+    policy: &Policy,
 ) -> Result<Option<Place>> {
     let is_osm = provider == Provider::OpenStreetMap;
     let (position, polygon, category, auto_eligible, names) = if is_osm {
-        let names = names::names(r, true);
+        let names = names::names(r, true, policy);
         let semantic = osm_semantic(r);
         if r.kind == "node" && semantic {
             let Some(pos) = point(r) else {
@@ -374,7 +380,7 @@ fn make_place(
             None,
             category::overture(r),
             confident && open,
-            names::names(r, false),
+            names::names(r, false, policy),
         )
     } else {
         return Ok(None);
@@ -657,6 +663,16 @@ fn resolve(
 /// Write a private immutable identity/decision artifact. No partial overwrite,
 /// no raw names, phones, addresses or coordinates duplicated into this overlay.
 pub fn fuse(snapshot: &Snapshot, output: &Path) -> Result<FusionResult> {
+    fuse_inner(snapshot, output, Policy::unconfigured())
+}
+
+/// Bind localized fusion and duplicate review to the corresponding graph policy.
+pub fn fuse_with_policy(snapshot: &Snapshot, output: &Path, path: &Path) -> Result<FusionResult> {
+    let policy = Policy::read(path, &snapshot.meta.manifest.region)?;
+    fuse_inner(snapshot, output, policy)
+}
+
+fn fuse_inner(snapshot: &Snapshot, output: &Path, policy: Policy) -> Result<FusionResult> {
     ensure!(
         !output.exists(),
         "fusion output already exists; choose a new revision path"
@@ -712,9 +728,9 @@ pub fn fuse(snapshot: &Snapshot, output: &Path) -> Result<FusionResult> {
         let d = inventory_by_dataset.entry(r.dataset.clone()).or_default();
         inventory(&r, d, provider);
         if provider == Provider::OpenStreetMap {
-            duplicates.add(&r)?;
+            duplicates.add(&r, policy.addresses)?;
         }
-        if let Some(p) = make_place(snapshot, &r, provider, theme, d)? {
+        if let Some(p) = make_place(snapshot, &r, provider, theme, d, &policy)? {
             area_vertices += p.polygon.as_ref().map_or(0, |p| p.exterior().0.len());
             name_bytes += p.names.iter().map(String::len).sum::<usize>();
             ensure!(
@@ -756,21 +772,26 @@ pub fn fuse(snapshot: &Snapshot, output: &Path) -> Result<FusionResult> {
     let (entities, decisions) = resolve(osm, overture, edges, &mut stats);
     let (duplicate_stats, duplicate_reviews) = duplicates.finish();
     let normalized_records_sha256 = format!("{:x}", hash.finalize());
+    let mut version_input = vec![
+        ALGORITHM,
+        &meta.manifest.region,
+        &meta.manifest.release,
+        &meta.manifest_sha256,
+        &normalized_records_sha256,
+    ];
+    if let Some(pin) = &policy.fingerprint {
+        version_input.push(pin);
+    }
     let fusion_version_id = format!(
         "fusion-v1:{}",
-        sha_hex(&serde_json::to_vec(&(
-            ALGORITHM,
-            &meta.manifest.region,
-            &meta.manifest.release,
-            &meta.manifest_sha256,
-            &normalized_records_sha256,
-        ))?)
+        sha_hex(&serde_json::to_vec(&version_input)?)
     );
     let artifact = Artifact {
         report: FusionReport {
             schema_version: 1,
             algorithm: ALGORITHM,
             fusion_version_id,
+            fusion_policy_sha256: policy.fingerprint,
             region: meta.manifest.region.clone(),
             release: meta.manifest.release.clone(),
             manifest_sha256: meta.manifest_sha256.clone(),
@@ -860,6 +881,58 @@ mod tests {
         let (entities, decisions) = resolve(o, v, c, &mut stats);
         (stats, entities, decisions)
     }
+    #[test]
+    fn localized_names_are_evidence_only_for_unique_non_generic_pairs() {
+        let policy = Policy::unconfigured();
+        let localized = |id: &str, osm: bool, props: serde_json::Value| {
+            let mut place = p(id, "", Some("hotel"), 46.7, true);
+            let record = Record {
+                dataset: "fixture".into(),
+                kind: if osm { "node" } else { "place" }.into(),
+                id: id.into(),
+                version: Some(1),
+                geometry: None,
+                properties: props.as_object().unwrap().clone(),
+                references: vec![],
+            };
+            place.names = names::names(&record, osm, &policy);
+            place
+        };
+        use serde_json::json;
+        let source = || {
+            localized(
+                "osm",
+                true,
+                json!({"name:uz":"Yulduz Mehmonxonasi","name:ru":"Отель Звезда","official_name:uz-Cyrl":"Юлдуз меҳмонхонаси"}),
+            )
+        };
+        let target = |id: &str, value| localized(id, false, json!({"names":value}));
+        for values in [
+            json!({"primary":"Yulduz Mehmonxonasi"}),
+            json!({"common":{"uz-Latn":"Yulduz Mehmonxonasi"}}),
+            json!({"common":[["uz","Yulduz Mehmonxonasi"]]}),
+            json!({"common":[{"key":"ru","value":"Отель Звезда"}]}),
+            json!({"common":{"uz-Cyrl":"Юлдуз меҳмонхонаси"}}),
+        ] {
+            let (s, e, _) = run(vec![source()], vec![target("ov", values.clone())]);
+            assert_eq!(s.auto_linked_pairs, 1);
+            assert_eq!(e[1].canonical_id, e[0].canonical_id);
+            let (s, _, _) = run(
+                vec![source()],
+                vec![target("ov", values.clone()), target("ov2", values)],
+            );
+            assert_eq!(s.auto_linked_pairs, 0);
+            assert_eq!(s.review_pairs, 2);
+        }
+        for label in ["Mehmonxona", "МЕҲМОНХОНА", "Гостиница", "Отель"] {
+            let (s, _, _) = run(
+                vec![localized("osm", true, json!({"name":label}))],
+                vec![target("ov", json!({"primary":label}))],
+            );
+            assert_eq!(s.auto_linked_pairs, 0);
+        }
+    }
+
     #[test]
     fn exact_arabic_unique_links_and_keeps_both_sources() {
         let (s, e, d) = run(

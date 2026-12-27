@@ -692,3 +692,35 @@ fn alternatives_keep_endpoints_and_bounded_detour() -> Result<()> {
     assert!(r.candidates_attempted <= 7);
     Ok(())
 }
+
+#[test]
+fn route_and_matrix_agree_on_directed_charges_inside_one_segment() -> Result<()> {
+    use spector_routing::TargetCell;
+    let endpoints = [c(46.67, 24.7), c(46.671, 24.7)];
+    let mut reverse = e(1, 0, 54, 30., false);
+    reverse.direction = Direction::Reverse;
+    let g = graph(&endpoints, &[e(0, 1, 54, 30., true), reverse], &[])?;
+    let router = Router::new(&g)?;
+    let (a, b) = (c(46.67025, 24.7), c(46.67075, 24.7));
+    for (origin, destination, paid) in [(a, b, true), (b, a, false)] {
+        for avoid in [true, false] {
+            let mut q = req(origin, destination);
+            q.options.avoid_tolls = avoid;
+            let row = router
+                .prepare_targets(&[destination], q.options)?
+                .search(origin, SearchLimits::default())?;
+            if paid && avoid {
+                // Only the reverse edge is eligible for snapping. It cannot
+                // carry a forward trip, even wholly inside the segment.
+                assert!(matches!(router.route(q), Err(RouteError::NoRoute)));
+                assert!(matches!(row.cells[0], TargetCell::Unreachable));
+            } else {
+                let route = router.route(q)?;
+                assert_eq!(route.uses_toll_road, paid);
+                assert!(matches!(&row.cells[0], TargetCell::Reachable { metrics }
+                    if metrics.uses_toll_road == paid && metrics.score.total == route.score.total));
+            }
+        }
+    }
+    Ok(())
+}

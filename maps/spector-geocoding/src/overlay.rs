@@ -174,6 +174,7 @@ pub fn build(
         "catalog/gazetteer mismatch"
     );
     let region = a.region_context()?;
+    selection.validate_region(&region)?;
     let mut entries = Vec::new();
     snapshot.for_each_dataset(&selection.provenance.dataset, |r| {
         if let Some((

@@ -10,3 +10,8 @@ mod runtime;
 pub mod storage;
 pub use builder::{build, build_regional};
 pub use runtime::{RoadGraph, Snap};
+
+/// Revision of the OSM way-to-edge compiler, independent of the graph wire
+/// schema. Record it with the pinned graph hash when promoting a new build.
+/// Old files do not gain new semantics by being loaded by a newer reader.
+pub const WAY_POLICY_VERSION: &str = "osm-directed-access-tolls-v2";

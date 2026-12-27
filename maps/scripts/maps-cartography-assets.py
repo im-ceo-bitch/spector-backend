@@ -3,7 +3,7 @@
 No remote font requests. SDF glyph protocol v1, 24px em, 3px border.
 Use only operator-approved fonts with redistributable license.
 """
-import argparse, hashlib, json, pathlib, math
+import argparse, hashlib, json, pathlib, math, runpy, tempfile
 from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib import TTFont
 from scipy.ndimage import distance_transform_edt
@@ -71,10 +71,34 @@ def sprite(root, ratio):
     (root/f"sprite{suffix}.json").write_text(json.dumps(meta,sort_keys=True,separators=(",",":"))+"\n")
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--font",action="append",required=True,type=pathlib.Path);p.add_argument("--output",required=True,type=pathlib.Path);a=p.parse_args()
-    root=a.output;root.mkdir(parents=True,exist_ok=False);(root/"glyphs").mkdir()
+    p=argparse.ArgumentParser()
+    p.add_argument("--font",action="append",required=True,type=pathlib.Path)
+    p.add_argument("--output",required=True,type=pathlib.Path)
+    p.add_argument("--audit",type=pathlib.Path,help="refuse to publish an incomplete font stack for these labels")
+    a=p.parse_args()
+    if a.output.exists():
+        p.error("use a new output directory")
+    a.output.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=a.output.parent) as staged:
+        root=pathlib.Path(staged)/"candidate"
+        root.mkdir()
+        report=build(root,a.font)
+        if a.audit:
+            coverage={}
+            verifier=runpy.run_path(str(pathlib.Path(__file__).with_name("maps-cartography-verify.py")))
+            verifier["verify_assets"](root,json.loads(a.audit.read_bytes()),coverage)
+            if not coverage["coverage_pass"]:
+                raise SystemExit("missing drawable glyphs, supply additional licensed --font: "+json.dumps(coverage))
+            report["coverage"]=coverage
+        if a.output.exists():
+            p.error("output appeared during generation")
+        root.rename(a.output)
+        print(json.dumps(report,indent=2))
+
+def build(root,paths):
+    (root/"glyphs").mkdir()
     cmap={}; fonts=[]
-    for path in a.font:
+    for path in paths:
         f=ImageFont.truetype(str(path),96,layout_engine=ImageFont.Layout.BASIC)
         with TTFont(path) as tt:
             for cp in tt.getBestCmap():
@@ -88,5 +112,5 @@ def main():
     files={str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(root.rglob("*")) if f.is_file()}
     raw=(json.dumps({"schema_version":1,"font_stack":FONT,"files":files},sort_keys=True,separators=(",",":"))+"\n").encode()
     (root/"assets.json").write_bytes(raw)
-    print(json.dumps({"assets_sha256":hashlib.sha256(raw).hexdigest(),"glyph_codepoints":len(cmap),"source_fonts":fonts,"files":len(files),"bytes":sum(f.stat().st_size for f in root.rglob("*") if f.is_file())},indent=2))
+    return {"assets_sha256":hashlib.sha256(raw).hexdigest(),"glyph_codepoints":len(cmap),"source_fonts":fonts,"files":len(files),"bytes":sum(f.stat().st_size for f in root.rglob("*") if f.is_file())}
 if __name__=="__main__":main()

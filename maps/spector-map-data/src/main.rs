@@ -62,6 +62,9 @@ enum Command {
         release: String,
         #[arg(long)]
         output: PathBuf,
+        /// Use the same regional policy JSON as the road graph builder.
+        #[arg(long)]
+        region_policy: Option<PathBuf>,
     },
     /// Read a normalized map record by stable identity.
     Get {
@@ -123,9 +126,16 @@ fn main() -> Result<()> {
             region,
             release,
             output: path,
+            region_policy,
         } => {
             let snapshot = catalog.open(&region, Some(&release))?;
-            output(&spector_map_data::fusion::fuse(&snapshot, &path)?)
+            if let Some(policy) = region_policy {
+                output(&spector_map_data::fusion::fuse_with_policy(
+                    &snapshot, &path, &policy,
+                )?)
+            } else {
+                output(&spector_map_data::fusion::fuse(&snapshot, &path)?)
+            }
         }
         Command::Get {
             region,

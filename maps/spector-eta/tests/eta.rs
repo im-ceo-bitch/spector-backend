@@ -290,3 +290,38 @@ fn trusted_snap_guard_rejects_selected_road_points_without_changing_route_search
     assert_eq!(guarded.quotes, baseline.quotes);
     Ok(())
 }
+
+#[test]
+fn no_snap_survives_v2_and_only_collapses_at_the_v1_boundary() -> Result<()> {
+    use spector_routing::RouteError;
+    let (_, engine) = prepared()?;
+    for (a, b) in [(46.80, 46.6702), (46.6702, 46.80)] {
+        let req = request(&engine, a, b);
+        assert!(matches!(
+            engine.route_detailed(req.clone(), None, NOW),
+            Err(RouteEtaError::NoSnap(_))
+        ));
+        assert!(matches!(
+            engine.route(req, None, NOW),
+            Err(EtaError::NoRoute)
+        ));
+    }
+    assert!(matches!(
+        RouteEtaError::from(RouteError::NoRoute),
+        RouteEtaError::Estimate(EtaError::NoRoute)
+    ));
+    assert!(matches!(
+        RouteEtaError::from(RouteError::SearchBudget),
+        RouteEtaError::Estimate(EtaError::Budget)
+    ));
+    let req = request(&engine, 46.6702, 46.6708);
+    let new = engine.route_detailed(req.clone(), None, NOW)?;
+    let old = engine.route(req, None, NOW)?;
+    assert_eq!(new.leg.driving_seconds, old.leg.driving_seconds);
+    assert_eq!(
+        new.leg.estimated_arrival_at_ms,
+        old.leg.estimated_arrival_at_ms
+    );
+    assert_eq!(new.leg.route.score.total, old.leg.route.score.total);
+    Ok(())
+}

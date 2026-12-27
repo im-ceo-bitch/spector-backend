@@ -6,7 +6,7 @@ use spector_road_graph::{
     build, build_regional,
     model::{BuildLimits, Coordinate},
     region::RegionPolicy,
-    storage,
+    storage, WAY_POLICY_VERSION,
 };
 use std::{
     io::{self, Write},
@@ -88,9 +88,11 @@ fn main() -> Result<()> {
                 None => build(&snapshot, &dataset, BuildLimits::default())?,
             };
             let checksum = storage::save(&a, &path)?;
-            output(
-                &json!({"sha256":checksum,"profile":a.profile,"source":a.source,"stats":a.stats}),
-            )
+            output(&json!({
+                "sha256":checksum, "profile":a.profile,
+                "way_policy_version": WAY_POLICY_VERSION,
+                "source":a.source, "stats":a.stats
+            }))
         }
         Command::Inspect { graph } => {
             let g = storage::load(&graph)?;

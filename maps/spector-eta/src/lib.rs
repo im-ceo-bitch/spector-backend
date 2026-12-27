@@ -37,6 +37,33 @@ pub enum EtaError {
     #[error("invalid ETA graph, traffic generation, or internal calculation")]
     Internal,
 }
+/// Detailed V2 failures. Keep the original EtaError exhaustive for existing V1 consumers.
+#[derive(Debug, Error)]
+pub enum RouteEtaError {
+    #[error("no eligible road near {0}")]
+    NoSnap(&'static str),
+    #[error(transparent)]
+    Estimate(#[from] EtaError),
+}
+
+impl From<RouteError> for RouteEtaError {
+    fn from(value: RouteError) -> Self {
+        match value {
+            RouteError::NoSnap(endpoint) => Self::NoSnap(endpoint),
+            other => Self::Estimate(other.into()),
+        }
+    }
+}
+
+impl From<RouteEtaError> for EtaError {
+    fn from(value: RouteEtaError) -> Self {
+        match value {
+            RouteEtaError::NoSnap(_) => Self::NoRoute,
+            RouteEtaError::Estimate(err) => err,
+        }
+    }
+}
+
 impl From<RouteError> for EtaError {
     fn from(value: RouteError) -> Self {
         match value {
@@ -291,6 +318,18 @@ impl EtaEngine {
         generation: Option<SnapshotSlice>,
         now_ms: i64,
     ) -> Result<RouteEta, EtaError> {
+        self.route_detailed(request, generation, now_ms)
+            .map_err(Into::into)
+    }
+
+    /// A failed snap is distinct from a disconnected graph. Use the same validated
+    /// request, traffic generation and search as route(), without a second snap.
+    pub fn route_detailed(
+        &self,
+        request: RouteEtaRequest,
+        generation: Option<SnapshotSlice>,
+        now_ms: i64,
+    ) -> Result<RouteEta, RouteEtaError> {
         self.validate_route(&request)?;
         let evaluation = self.evaluation(generation, now_ms)?;
         let req = road_request(request.origin, request.destination, request.avoid_tolls);

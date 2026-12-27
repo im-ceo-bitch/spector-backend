@@ -1,7 +1,10 @@
 //! Review-only same-source duplicate evidence. Does not collapse addresses,
 //! footprints, entrances, road nodes or upstream features.
 use super::{category::tag, is_building, is_closed_way, names::normalize, source_ref, SourceRef};
-use crate::model::{Provider, Record};
+use crate::{
+    address::AddressRules,
+    model::{Provider, Record},
+};
 use anyhow::{ensure, Result};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -30,6 +33,9 @@ pub(super) struct DuplicateStats {
 #[derive(Default)]
 pub(super) struct Index {
     addresses: BTreeMap<[u8; 32], Vec<SourceRef>>,
+    // No country is inferred for old catalogs. A six-digit key without a
+    // policy is only promoted to the review index if it actually repeats.
+    provisional: BTreeMap<[u8; 32], SourceRef>,
     buildings: BTreeMap<[u8; 32], Vec<SourceRef>>,
     stats: DuplicateStats,
 }
@@ -38,7 +44,7 @@ fn digest(value: &impl Serialize) -> [u8; 32] {
     Sha256::digest(serde_json::to_vec(value).expect("serializable signature")).into()
 }
 
-fn address_signature(r: &Record) -> Option<[u8; 32]> {
+fn address_signature(r: &Record, rules: Option<AddressRules>) -> Option<([u8; 32], bool)> {
     let normalized = |k| {
         tag(r, k)
             .filter(|s| s.len() <= 512)
@@ -63,10 +69,28 @@ fn address_signature(r: &Record) -> Option<[u8; 32]> {
         "addr:flats",
     ]
     .map(normalized);
-    if postcode.len() != 5 || !postcode.bytes().all(|x| x.is_ascii_digit()) {
-        return None;
-    }
-    Some(digest(&(street, house, postcode, optional)))
+    let provisional = match rules {
+        Some(policy) => {
+            if !policy.postcode(&postcode) || !policy.building(&house) {
+                return None;
+            }
+            false
+        }
+        None => {
+            if !matches!(postcode.len(), 5 | 6) || !postcode.bytes().all(|x| x.is_ascii_digit()) {
+                return None;
+            }
+            if postcode.len() == 6
+                && tag(r, "addr:country").is_some_and(|country| {
+                    !AddressRules::for_country(&country.to_ascii_uppercase()).postcode(&postcode)
+                })
+            {
+                return None;
+            }
+            postcode.len() == 6
+        }
+    };
+    Some((digest(&(street, house, postcode, optional)), provisional))
 }
 
 fn ring_signature(r: &Record) -> Option<[u8; 32]> {
@@ -94,13 +118,20 @@ fn ring_signature(r: &Record) -> Option<[u8; 32]> {
 }
 
 impl Index {
-    pub(super) fn add(&mut self, r: &Record) -> Result<()> {
-        if let Some(key) = address_signature(r) {
-            self.stats.structured_osm_address_records_indexed += 1;
-            self.addresses
-                .entry(key)
-                .or_default()
-                .push(source_ref(r, Provider::OpenStreetMap));
+    pub(super) fn add(&mut self, r: &Record, rules: Option<AddressRules>) -> Result<()> {
+        if let Some((key, provisional)) = address_signature(r, rules) {
+            let source = source_ref(r, Provider::OpenStreetMap);
+            if provisional && !self.addresses.contains_key(&key) {
+                if let Some(first) = self.provisional.remove(&key) {
+                    self.addresses.insert(key, vec![first, source]);
+                    self.stats.structured_osm_address_records_indexed += 2;
+                } else {
+                    self.provisional.insert(key, source);
+                }
+            } else {
+                self.stats.structured_osm_address_records_indexed += 1;
+                self.addresses.entry(key).or_default().push(source);
+            }
         }
         if let Some(key) = ring_signature(r) {
             self.stats.closed_osm_building_ways_indexed += 1;
@@ -111,6 +142,7 @@ impl Index {
         }
         ensure!(
             self.stats.structured_osm_address_records_indexed
+                + self.provisional.len()
                 + self.stats.closed_osm_building_ways_indexed
                 <= MAX_INDEX_ENTRIES,
             "duplicate index entry budget exceeded; partition source catalog"
@@ -157,15 +189,50 @@ mod tests {
         b.properties
             .insert("addr:housenumber".into(), serde_json::json!("1234"));
         assert_eq!(ring_signature(&a), ring_signature(&b));
-        assert_eq!(address_signature(&a), address_signature(&b));
+        assert_eq!(address_signature(&a, None), address_signature(&b, None));
         let mut index = Index::default();
-        index.add(&a).unwrap();
-        index.add(&b).unwrap();
+        index.add(&a, None).unwrap();
+        index.add(&b, None).unwrap();
         let (stats, groups) = index.finish();
         assert_eq!(stats.address_review_groups, 1);
         assert_eq!(stats.building_topology_review_groups, 1);
         assert!(groups.iter().all(|g| g.decision == "review_only"));
     }
+    #[test]
+    fn explicit_address_profiles_and_provisional_reviews_are_isolated() -> Result<()> {
+        let mut rec = way("1", &[]);
+        rec.properties
+            .insert("addr:housenumber".into(), serde_json::json!("12A"));
+        rec.properties
+            .insert("addr:postcode".into(), serde_json::json!("101101"));
+        let sa = AddressRules::for_country("SA");
+        let uz = AddressRules::for_country("UZ");
+        assert!(address_signature(&rec, Some(sa)).is_none());
+        assert!(address_signature(&rec, Some(uz)).is_some());
+        let mut index = Index::default();
+        index.add(&rec, None)?;
+        assert_eq!(index.stats.structured_osm_address_records_indexed, 0);
+        for id in ["2", "3"] {
+            rec.id = id.to_string();
+            index.add(&rec, None)?;
+        }
+        let (stats, groups) = index.finish();
+        assert_eq!(stats.structured_osm_address_records_indexed, 3);
+        assert_eq!(stats.address_records_in_groups, 3);
+        assert_eq!(groups[0].decision, "review_only");
+        rec.properties
+            .insert("addr:country".into(), serde_json::json!("SA"));
+        assert!(address_signature(&rec, None).is_none());
+        rec.properties.remove("addr:country");
+        rec.properties
+            .insert("addr:postcode".into(), serde_json::json!("12345"));
+        assert!(address_signature(&rec, Some(uz)).is_none());
+        rec.properties
+            .insert("addr:housenumber".into(), serde_json::json!("12"));
+        assert!(address_signature(&rec, Some(sa)).is_some());
+        Ok(())
+    }
+
     #[test]
     fn distinct_ring_and_unit_not_collapsed() {
         let a = way("1", &["10", "20", "30", "40", "10"]);
@@ -173,8 +240,8 @@ mod tests {
         b.properties
             .insert("addr:unit".into(), serde_json::json!("1"));
         assert_ne!(ring_signature(&a), ring_signature(&b));
-        assert_ne!(address_signature(&a), address_signature(&b));
+        assert_ne!(address_signature(&a, None), address_signature(&b, None));
         b.properties.remove("addr:postcode");
-        assert!(address_signature(&b).is_none());
+        assert!(address_signature(&b, None).is_none());
     }
 }

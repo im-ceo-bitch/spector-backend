@@ -2,7 +2,7 @@
 use serde_json::{json, Value};
 
 pub const FONT: &str = "Spector Sans Regular";
-pub const STYLE_REVISION: &str = "spector-cartography-04-v1";
+pub const STYLE_REVISION: &str = "spector-cartography-17.1";
 pub fn create(
     tilejson: &str,
     lang: &str,
@@ -138,4 +138,83 @@ pub fn create(
         result["sprite"] = json!(s);
     }
     result
+}
+
+/// Keep the five existing road passes together within each elevation band.
+/// A single line-sort-key within each old pass would let a ground highway
+/// paint over a minor bridge in a different pass. Old packs have no bands.
+pub(crate) fn order_roads(style: &mut Value, levels: &std::collections::BTreeSet<i8>) {
+    if levels.is_empty() {
+        return;
+    }
+    let layers = style["layers"].as_array_mut().expect("generated layers");
+    let first = layers
+        .iter()
+        .position(road_line)
+        .expect("generated road lines");
+    let count = layers[first..].iter().take_while(|v| road_line(v)).count();
+    let original: Vec<_> = layers.drain(first..first + count).collect();
+    // Same precedence as RoadStructure::draw_level. An explicit zero is
+    // different from an absent layer. Conflicting flags cancel out.
+    let level = json!([
+        "coalesce",
+        ["get", "layer"],
+        [
+            "-",
+            ["case", ["==", ["get", "bridge"], true], 1, 0],
+            ["case", ["==", ["get", "tunnel"], true], 1, 0]
+        ]
+    ]);
+    let mut stack = Vec::with_capacity(levels.len() * count);
+    for z in levels {
+        for line in &original {
+            let mut pass = line.clone();
+            if *z != 0 {
+                pass["id"] = json!(format!(
+                    "{}-z{z}",
+                    line["id"].as_str().expect("road line id")
+                ));
+            }
+            pass["filter"] = json!(["all", ["==", level, z], line["filter"]]);
+            pass["paint"]["line-opacity"] =
+                json!(["case", ["==", ["get", "tunnel"], true], 0.55, 1.0]);
+            stack.push(pass);
+        }
+    }
+    layers.splice(first..first, stack);
+}
+fn road_line(v: &Value) -> bool {
+    v["type"] == "line" && v["source-layer"] == "roads"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tunnel_surface_bridge_stacks_do_not_cross_and_labels_are_unique() {
+        for dark in [true, false] {
+            for lang in ["ar", "en", "uz-Latn", "ru"] {
+                let mut v = create("tiles", lang, dark, Some("glyphs"), Some("sprite"));
+                let old = v.clone();
+                order_roads(&mut v, &Default::default());
+                assert_eq!(v, old);
+                order_roads(&mut v, &[-1, 0, 1, 2].into());
+                let layers = v["layers"].as_array().unwrap();
+                let ids: Vec<_> = layers.iter().map(|l| l["id"].as_str().unwrap()).collect();
+                let at = |id| ids.iter().position(|v| *v == id).unwrap();
+                assert!(at("road-major-z-1") < at("road-minor-casing"));
+                assert!(at("road-major") < at("road-minor-casing-z1"));
+                assert!(at("road-major-z1") < at("road-minor-casing-z2"));
+                assert!(at("road-major-z2") < at("road-labels"));
+                assert_eq!(
+                    ids.iter().collect::<std::collections::BTreeSet<_>>().len(),
+                    ids.len()
+                );
+                for l in layers.iter().filter(|v| road_line(v)) {
+                    assert_eq!(l["filter"][1][1][1], json!(["get", "layer"]));
+                    assert_eq!(l["paint"]["line-opacity"][1][1], json!(["get", "tunnel"]));
+                }
+            }
+        }
+    }
 }

@@ -323,6 +323,8 @@ fn maps05_structured_address_and_short_code_are_not_official_certification() -> 
     assert!(!r.hits[0].address_verified);
     q.structured_address.as_mut().unwrap().building_number = Some("1235".into());
     assert!(engine.search(q.clone())?.hits.is_empty());
+    q.structured_address.as_mut().unwrap().building_number = Some("12A".into());
+    assert!(engine.search(q.clone()).is_err());
     q.structured_address = Some(AddressFilter::default());
     assert!(engine.search(q).is_err());
     let r = engine.search(query("ABCD ۱۲۳۴"))?;
@@ -625,6 +627,8 @@ fn translated_regional_search_reverse_pickup_and_language_isolation() -> Result<
             "name:fr":"Hôtel de test",
             "name:zz":"Out of scope"
         });
+        hotel.address.building_number = Some("12A".into());
+        hotel.address.postcode = Some("010123".into());
         hotel.names_by_locale = spector_geocoding::localized_labels(
             tags.as_object().unwrap(),
             &gaz.region_policy.as_ref().unwrap().locales,
@@ -654,6 +658,20 @@ fn translated_regional_search_reverse_pickup_and_language_isolation() -> Result<
     let gaz = storage::load(&file)?;
     assert_eq!(sha, storage::fingerprint(&gaz)?);
     let engine = Engine::new(gaz, &graph)?;
+    let mut exact = query("");
+    exact.structured_address = Some(AddressFilter {
+        building_number: Some("12a".into()),
+        postcode: Some("010123".into()),
+        ..Default::default()
+    });
+    assert_eq!(engine.search(exact.clone())?.hits[0].place.id, "node:10");
+    for bad in ["12-", "12AA", "A12", "/12a"] {
+        exact.structured_address.as_mut().unwrap().building_number = Some(bad.into());
+        assert!(engine.search(exact.clone()).is_err());
+    }
+    exact.structured_address.as_mut().unwrap().building_number = Some("12A".into());
+    exact.structured_address.as_mut().unwrap().postcode = Some("10123".into());
+    assert!(engine.search(exact).is_err());
     for (lang, term, label) in [
         ("ru", "гостиница тестовая", "Гостиница Тестовая"),
         ("uz-Latn", "Ko'cha Mehmonxonasi", "Koʻcha Mehmonxonasi"),

@@ -1,4 +1,5 @@
 //! Private map import, immutable catalog, and Spector Maps fusion engine.
+pub mod address;
 pub mod fusion;
 mod import;
 pub mod model;

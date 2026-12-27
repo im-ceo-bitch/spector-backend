@@ -28,6 +28,11 @@ def verify(path, receipt, audit=None):
     require(r == receipt["report"], "report not bound to artifact")
     require(r["schema_version"] == 1 and r["algorithm"] == "spector-fusion-v1", "unsupported schema")
     version_input = [r["algorithm"], r["region"], r["release"], r["manifest_sha256"], r["normalized_records_sha256"]]
+    if "fusion_policy_sha256" in r:
+        digest = r["fusion_policy_sha256"]
+        require(isinstance(digest, str) and len(digest) == 64
+                and all(c in "0123456789abcdef" for c in digest), "invalid policy digest")
+        version_input.append(digest)
     version = "fusion-v1:" + hashlib.sha256(json.dumps(version_input, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     require(r["fusion_version_id"] == version, "version mismatch")
     sources = {i["dataset"]: i for i in r["source_manifest"]["inputs"]}

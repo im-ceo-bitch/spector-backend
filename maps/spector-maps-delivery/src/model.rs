@@ -7,6 +7,9 @@ pub const REGIONAL_PROFILE: &str = "regional-vector-basemap-v2";
 pub const PROFILE: &str = "saudi-vector-basemap-v1";
 pub const EXTENT: u32 = 4096;
 pub const BUFFER: f64 = 64.;
+/// Bounded materialized stack for interchanges. Never interpret a floor
+/// number, height, or unparseable value as a road layer.
+pub(crate) const MAX_ROAD_LAYER: u8 = 10;
 pub const MAX_TILES: usize = 100_000;
 pub const MAX_TILE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_PACK_BYTES: u64 = 8 * 1024 * 1024 * 1024;
@@ -52,6 +55,9 @@ pub struct Stats {
     pub source_layers: std::collections::BTreeMap<String, usize>,
     #[serde(default)]
     pub raw_tile_bytes: u64,
+    /// Empty for pre-17.1 archives. New packs enumerate actual draw groups.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub road_levels: std::collections::BTreeSet<i8>,
     pub skipped_invalid_geometry: usize,
     pub examined_tiles: usize,
     pub written_tiles: usize,
@@ -113,6 +119,7 @@ impl Manifest {
                 .as_ref()
                 .map_or(&[], |p| p.locales.as_slice()),
             self.graph_field(),
+            !self.stats.road_levels.is_empty(),
         )
     }
     pub fn validate(&self) -> Result<()> {
@@ -172,7 +179,11 @@ impl Manifest {
         }
         .validate()?;
         ensure!(
-            self.stats.written_tiles > 0
+            self.stats
+                .road_levels
+                .iter()
+                .all(|level| level.abs_diff(0) <= MAX_ROAD_LAYER)
+                && self.stats.written_tiles > 0
                 && self.stats.written_tiles <= self.stats.examined_tiles
                 && self.stats.examined_tiles <= MAX_TILES
                 && self.stats.max_tile_bytes <= MAX_TILE_BYTES
@@ -194,20 +205,28 @@ pub const LAYERS: &[(&str, u8)] = &[
     ("overture_places", 14),
 ];
 pub fn vector_layers(min_zoom: u8, max_zoom: u8) -> Vec<serde_json::Value> {
-    vector_layers_for_locales(min_zoom, max_zoom, &[], "taxi_graph_member")
+    vector_layers_for_locales(min_zoom, max_zoom, &[], "taxi_graph_member", true)
 }
 fn vector_layers_for_locales(
     min_zoom: u8,
     max_zoom: u8,
     locales: &[String],
     graph_field: &str,
+    road_structure: bool,
 ) -> Vec<serde_json::Value> {
     LAYERS.iter().filter(|(_,min)| *min <= max_zoom).map(|(id,min)| {
         let mut fields = serde_json::json!({"osm_id":"String","class":"String","name":"String","name_ar":"String","name_en":"String"});
         for locale in locales {
             fields[format!("name_{locale}")] = "String".into();
         }
-        if *id == "roads" { fields[graph_field] = "Boolean".into(); }
+        if *id == "roads" {
+            fields[graph_field] = "Boolean".into();
+            if road_structure {
+                fields["bridge"] = "Boolean".into();
+                fields["tunnel"] = "Boolean".into();
+                fields["layer"] = "Number".into();
+            }
+        }
         if *id == "buildings" { fields["height_m"] = "Number".into(); }
         if *id == "overture_places" { fields.as_object_mut().unwrap().remove("osm_id"); fields["source_id"]="String".into(); fields["source_attribution"]="String".into(); }
         serde_json::json!({"id":id,"minzoom":(*min).max(min_zoom),"maxzoom":max_zoom,"fields":fields})

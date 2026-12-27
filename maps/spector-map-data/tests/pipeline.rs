@@ -578,6 +578,39 @@ fn fusion_snapshot_pinning_reproducible_no_overwrite() -> Result<()> {
     );
     assert!(spector_map_data::fusion::fuse(&s, &a).is_err());
     assert_eq!(fs::read(&a)?, fs::read(&b)?);
+    assert!(first.report.fusion_policy_sha256.is_none());
+    let policy = d.path().join("policy.json");
+    let mut projected = json!({"schema_version":1, "region_id":"riyadh-test","country_iso":"UZ","revision":"synthetic", "locales":["uz-Latn","ru"]});
+    let target = d.path().join("regional.json");
+    for (k, v) in [
+        ("region_id", json!("wrong")),
+        ("schema_version", json!(2)),
+        ("locales", json!(["ru", "ru"])),
+        ("locales", json!(["uz-latn"])),
+        ("country_iso", json!("uz")),
+        ("revision", json!("")),
+    ] {
+        let mut invalid = projected.clone();
+        invalid[k] = v;
+        fs::write(&policy, serde_json::to_vec(&invalid)?)?;
+        assert!(spector_map_data::fusion::fuse_with_policy(&s, &target, &policy).is_err());
+        assert!(!target.exists());
+    }
+    fs::write(&policy, serde_json::to_vec(&projected)?)?;
+    let profiled = spector_map_data::fusion::fuse_with_policy(&s, &target, &policy)?;
+    assert!(profiled.report.fusion_policy_sha256.is_some());
+    assert_ne!(
+        profiled.report.fusion_version_id,
+        first.report.fusion_version_id
+    );
+    projected["locales"] = json!(["ru", "uz-Latn"]);
+    fs::write(&policy, serde_json::to_vec(&projected)?)?;
+    let reordered =
+        spector_map_data::fusion::fuse_with_policy(&s, &d.path().join("reordered.json"), &policy)?;
+    assert_ne!(
+        reordered.report.fusion_version_id,
+        profiled.report.fusion_version_id
+    );
     assert!(c.active_release("riyadh-test").is_err());
     Ok(())
 }

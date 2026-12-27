@@ -74,6 +74,13 @@ profile v1 is conservative for through-routing, not universal taxi access.
   A PSV permission alone is not treated as taxi authorization.
   Private/destination/customers/delivery/unknown access is excluded from
   through-routing unless a more specific allowed tag applies.
+- MAPS-17.1 records `osm-directed-access-tolls-v2` in the build receipt.
+  For taxis, check exact taxi access before directional or general PSV
+  prohibitions. Private cars ignore taxi and PSV rules. For tolls, use
+  taxi, PSV, motorcar, motor_vehicle, vehicle, then the general flag, with
+  directional overrides within each mode. Treat applicable conditional
+  charges conservatively for toll avoidance. Rebuild affected graphs
+  from the pinned source before activation. Old graphs retain their flags.
 - Explicit one-way yes/no/-1 and mode overrides, implicit motorway and
   motorway_link and roundabout directions; unknown/reversible/alternating
   and relevant conditional/lane access or speed tags exclude the way

@@ -654,6 +654,14 @@ impl<'g> Engine<'g> {
             }
             if let Some(address) = &request.structured_address {
                 let mut count = 0;
+                use spector_map_data::address::AddressRules;
+                let rules = self
+                    .graph
+                    .region()
+                    .policy()
+                    .map_or_else(AddressRules::legacy, |p| {
+                        AddressRules::for_country(&p.country_iso)
+                    });
                 for (i, (f, v)) in self
                     .fields
                     .structured
@@ -670,9 +678,16 @@ impl<'g> Engine<'g> {
                             "invalid structured address"
                         );
                         if matches!(i, 0 | 4) {
+                            // Never let punctuation removal silently turn a malformed
+                            // address into an exact hit for a different building.
                             ensure!(
-                                n.len() <= 16 && n.bytes().all(|b| b.is_ascii_digit()),
-                                "building/postcode must be digits"
+                                value.trim().chars().all(char::is_alphanumeric)
+                                    && if i == 0 {
+                                        rules.building(&n)
+                                    } else {
+                                        rules.postcode(&n)
+                                    },
+                                "building/postcode outside regional address profile"
                             );
                         }
                         clauses.push((Occur::Must, exact(*f, &n, 1.)));

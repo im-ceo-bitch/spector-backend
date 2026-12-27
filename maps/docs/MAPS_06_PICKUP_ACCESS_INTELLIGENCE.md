@@ -34,3 +34,7 @@ cargo run --locked --release -p spector-geocoding --example maps06_eval -- \
   3c396df88a000a3b73bc786237e83bdc285fb49d0710a44c15c063a55dc35bde
 ```
 Dataset and benchmark source © OpenStreetMap contributors; Geofabrik; ODbL-1.0. See MAPS_06_VALIDATION.md for observed results, limitations and release gates.
+
+## MAPS-17.1 candidate evidence
+
+After ranking and applying the result limit, at least one returned candidate must have a mapped walking path, a link to the requested site when one was supplied, and a matched road approach when a driver origin was supplied. Otherwise `fallback_required` stays true. Evidence from separate candidates cannot be combined. Passing this filter provides no legal or safety clearance.
