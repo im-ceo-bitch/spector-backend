@@ -66,6 +66,7 @@ pub fn router(app: App, timeout: Duration) -> Router {
             .route("/health/live", get(live))
             .route("/health/ready", get(ready))
             .route("/v1/info", get(get_info))
+            .route("/v1/contracts", get(get_contracts))
             .route("/v1/events", get(list).post(append))
             .merge(crate::telemetry::routes())
             .merge(crate::fleet::routes())
@@ -77,7 +78,8 @@ pub fn router(app: App, timeout: Duration) -> Router {
             .merge(crate::enterprise::routes())
             .merge(crate::simulation::routes())
             .merge(crate::traffic::routes())
-            .merge(crate::eta::routes()),
+            .merge(crate::eta::routes())
+            .merge(crate::eta_decisions::routes()),
         app,
         timeout,
         Transport::Operator,
@@ -236,6 +238,14 @@ async fn ready(State(app): State<App>) -> Result<Json<serde_json::Value>, ApiErr
     Ok(Json(serde_json::json!({"ready":true})))
 }
 
+async fn get_contracts(
+    State(app): State<App>,
+    headers: HeaderMap,
+) -> Result<Json<spector_core::contracts::ContractManifest>, ApiError> {
+    app.authenticate(credentials(&headers))?;
+    Ok(Json(app.contract_manifest()?))
+}
+
 async fn get_info(
     State(app): State<App>,
     headers: HeaderMap,
@@ -377,6 +387,56 @@ mod tests {
             GrpcCore::new(app).get_info(grpc).await.unwrap_err().code(),
             tonic::Code::Unauthenticated
         );
+    }
+
+    #[tokio::test]
+    async fn contract_manifest_only_on_authenticated_operator_origin() {
+        let token = "test_token_0123456789abcdefghijklmno";
+        let auth = spector_config::AuthRegistry::from_json(
+            &serde_json::json!([{"tenant_id":uuid::Uuid::new_v4(),"token":token,"scope":"read_only"}]).to_string()
+        ).unwrap();
+        let app = App::new(Arc::new(Store::default()), auth, 2, Duration::from_secs(1));
+        let op = router(app.clone(), Duration::from_secs(1));
+        assert_eq!(
+            get_path(op.clone(), "/v1/contracts").await.status(),
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            get_path(
+                mobile_router(app.clone(), Duration::from_secs(1)),
+                "/v1/contracts"
+            )
+            .await
+            .status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            get_path(observability_router(app), "/v1/contracts")
+                .await
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+        let req = HttpRequest::builder()
+            .uri("/v1/contracts")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap();
+        let response = op.oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CACHE_CONTROL],
+            "private, no-store"
+        );
+        let data = to_bytes(response.into_body(), 65536).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&data).unwrap();
+        assert_eq!(
+            json["schema_version"],
+            spector_core::contracts::SCHEMA_VERSION
+        );
+        assert_eq!(json["runtime_mode"], "sandbox");
+        assert!(json["graph_sha256"].is_null());
+        assert!(json.get("ready").is_none());
+        assert!(json.get("token").is_none());
     }
 
     #[tokio::test]

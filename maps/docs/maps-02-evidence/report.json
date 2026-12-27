@@ -1,0 +1,152 @@
+{
+  "artifact_sha256": "cdce9cb7752efeb97373d8479c70d1dcafdf1b0c4d22fd896d8ce73ed543c07d",
+  "artifact_bytes": 16835054,
+  "report": {
+    "schema_version": 1,
+    "algorithm": "spector-fusion-v1",
+    "fusion_version_id": "fusion-v1:b4dce1c59da5d647084a576a0483adf906310f37b9f5a0b3b34b000ba1ecb9c1",
+    "region": "sa-riyadh-ruh",
+    "release": "2026-12-24-map01",
+    "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+    "normalized_records_sha256": "63ac60448841df23e8c92b33260ff44e47689533ef6b58652ee446144b76d57a",
+    "input_records": 1326887,
+    "source_manifest": {
+      "schema_version": 1,
+      "region": "sa-riyadh-ruh",
+      "release": "2026-12-24-map01",
+      "strict_references": false,
+      "inputs": [
+        {
+          "dataset": "osm-riyadh",
+          "provider": "open_street_map",
+          "format": "osm_pbf",
+          "upstream_release": "geofabrik-gcc-261224",
+          "theme": null,
+          "license": "ODbL-1.0",
+          "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+          "source_url": "https://download.geofabrik.de/asia/gcc-states/gcc-states-261224.osm.pbf",
+          "sha256": "c91b93f749d0460839d7a8835bdb762d71a9490ea56186f0e024e296a051345e",
+          "bytes": 10124116,
+          "file": "sources/region.osm.pbf"
+        },
+        {
+          "dataset": "overture-places-cdla",
+          "provider": "overture",
+          "format": "geo_parquet",
+          "upstream_release": "2026-12-16.0",
+          "theme": "places",
+          "license": "CDLA-Permissive-2.0",
+          "attribution": "Overture Maps Foundation; source attribution per feature; CDLA-Permissive-2.0 sources only",
+          "source_url": "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-12-16.0/theme=places/type=place/",
+          "sha256": "3a7de9e03a36f9be5fc85cf0165e70036cbb8b96f2f582407a512060765c3f58",
+          "bytes": 4577884,
+          "file": "sources/overture-00.parquet"
+        }
+      ]
+    },
+    "radius_m": 100.0,
+    "auto_radius_m": 35.0,
+    "fuzzy_radius_m": 50.0,
+    "min_overture_confidence": 0.7,
+    "max_features_per_provider": 200000,
+    "max_evidence_pairs": 200000,
+    "max_neighbors_per_query": 512,
+    "max_area_vertices": 2000000,
+    "max_name_bytes": 67108864,
+    "max_spatial_comparisons": 5000000,
+    "road_policy": "OSM topology source unchanged; Overture transportation, when supplied, remains an independent candidate",
+    "search_policy": "one identity per linked place; retain both source aliases and all unlinked sources; no automatic attribute overwrite",
+    "visual_policy": "retain original geometry and source-specific attribution; containment is review-only",
+    "geometry_policy": "point-point links only; simple named OSM areas review-only; structured address and building topology duplicate groups are review-only",
+    "redistribution_policy": "private overlay; retaining all source licenses and attribution; external distribution requires separate license review",
+    "inventory": {
+      "osm-riyadh": {
+        "records": 1287216,
+        "kinds": {
+          "node": 1054073,
+          "relation": 851,
+          "way": 232292
+        },
+        "osm_roads_preserved": 122256,
+        "osm_building_features": 92144,
+        "osm_address_features": 71687,
+        "osm_entrance_nodes": 614,
+        "osm_relations_preserved": 851,
+        "osm_named_area_invalid_or_unresolved": 3,
+        "osm_point_candidates": 7660,
+        "osm_area_candidates": 2950,
+        "overture_place_points": 0,
+        "overture_other_geometry": 0,
+        "candidates_without_comparable_name": 3102,
+        "candidates_without_crosswalk_category": 4942,
+        "candidates_ineligible_for_auto": 7596
+      },
+      "overture-places-cdla": {
+        "records": 39671,
+        "kinds": {
+          "place": 39671
+        },
+        "osm_roads_preserved": 0,
+        "osm_building_features": 0,
+        "osm_address_features": 0,
+        "osm_entrance_nodes": 0,
+        "osm_relations_preserved": 0,
+        "osm_named_area_invalid_or_unresolved": 0,
+        "osm_point_candidates": 0,
+        "osm_area_candidates": 0,
+        "overture_place_points": 39671,
+        "overture_other_geometry": 0,
+        "candidates_without_comparable_name": 59,
+        "candidates_without_crosswalk_category": 26038,
+        "candidates_ineligible_for_auto": 31630
+      }
+    },
+    "stats": {
+      "osm_points": 7660,
+      "osm_review_areas": 2950,
+      "overture_points": 39671,
+      "spatial_candidates_examined": 55451,
+      "evidence_pairs": 587,
+      "auto_linked_pairs": 115,
+      "review_pairs": 472,
+      "osm_unlinked": 10495,
+      "overture_unlinked": 39556,
+      "unique_canonical_entities": 50166,
+      "category_links": {
+        "bakery": 1,
+        "bank": 3,
+        "cafe": 26,
+        "clothes": 3,
+        "electronics": 1,
+        "fast_food": 29,
+        "fuel": 9,
+        "furniture": 1,
+        "gym": 1,
+        "hospital": 4,
+        "hotel": 10,
+        "mall": 1,
+        "mosque": 1,
+        "pharmacy": 1,
+        "restaurant": 23,
+        "school": 1
+      },
+      "review_reasons": {
+        "ambiguous_competitors": 5,
+        "area_containment_review": 181,
+        "category_conflict": 54,
+        "distance_review": 31,
+        "fuzzy_name_review": 13,
+        "source_quality_or_lifecycle": 29,
+        "unknown_category": 159
+      }
+    },
+    "duplicate_stats": {
+      "structured_osm_address_records_indexed": 162,
+      "closed_osm_building_ways_indexed": 91770,
+      "address_review_groups": 1,
+      "address_records_in_groups": 2,
+      "building_topology_review_groups": 0,
+      "building_ways_in_groups": 0
+    }
+  }
+}

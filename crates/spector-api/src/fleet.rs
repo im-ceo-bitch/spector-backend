@@ -124,6 +124,11 @@ pub(crate) fn routes() -> Router<App> {
         .route("/v1/fleet/sessions/{id}", get(session_get))
         .route("/v1/fleet/sessions/{id}/transition", post(transition))
         .route("/v1/fleet/candidates", get(candidates))
+        .route(
+            "/v1/fleet/sessions/{id}/channel-events",
+            post(channel_event),
+        )
+        .route("/v1/fleet/sessions/{id}/availability", get(availability))
         .layer(middleware::from_fn(no_store))
 }
 async fn no_store(request: Request, next: Next) -> Response {
@@ -235,5 +240,31 @@ async fn candidates(
     let request = query(value)?;
     Ok(Json(
         timed(&app, store(&app)?.candidates(p.tenant, request)).await?,
+    ))
+}
+
+async fn channel_event(
+    State(app): State<App>,
+    headers: HeaderMap,
+    location: Result<Path<Uuid>, PathRejection>,
+    value: Result<Json<ChannelEvent>, JsonRejection>,
+) -> Result<Response, Error> {
+    let p = authorize(&app, &headers, true)?;
+    let id = path(location)?;
+    let event = body(value)?;
+    event.validate(app.runtime_mode)?;
+    Ok(mutation(
+        timed(&app, store(&app)?.channel_event(p.tenant, id, event)).await?,
+    ))
+}
+async fn availability(
+    State(app): State<App>,
+    headers: HeaderMap,
+    location: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<AvailabilityView>, Error> {
+    let p = authorize(&app, &headers, false)?;
+    let id = path(location)?;
+    Ok(Json(
+        timed(&app, store(&app)?.availability(p.tenant, id)).await?,
     ))
 }

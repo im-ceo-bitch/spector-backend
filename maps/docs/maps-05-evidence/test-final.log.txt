@@ -1,0 +1,73 @@
+   Compiling spector-geocoding v0.6.0 (REPOSITORY/crates/spector-geocoding)
+   Compiling spector-maps-delivery v0.7.0 (REPOSITORY/crates/spector-maps-delivery)
+    Finished `test` profile [unoptimized] target(s) in 10.08s
+     Running unittests src/lib.rs (target/debug/build/spector-geocoding/6422e0332b237a65/out/spector_geocoding-6422e0332b237a65)
+
+running 2 tests
+test normalize::tests::cross_script_keys_are_approximate_and_never_numeric ... ok
+test normalize::tests::bilingual_and_digit_normalization ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/spector-geocoding/effcf53f6f148004/out/spector_geocoding-effcf53f6f148004)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/geocoding.rs (target/debug/build/spector-geocoding/915bf5cd2ebcda0e/out/geocoding-915bf5cd2ebcda0e)
+
+running 13 tests
+test generic_road_only_never_claims_a_mapped_stand ... ok
+test category_and_hard_radius_apply_before_text_shortlist ... ok
+test artifact_roundtrip_tampering_and_mismatched_graph_rejected ... ok
+test maps05_exact_alias_cross_script_and_category_nearby ... ok
+test maps05_structured_address_and_short_code_are_not_official_certification ... ok
+test fragmented_multipolygon_respects_hole_and_missing_geometry ... ok
+test pickup_driver_approach_checks_actual_target_segment ... ok
+test arabic_diacritics_digits_english_prefix_and_typo ... ok
+test request_validation_and_empty_data_are_explicit ... ok
+test pickup_ranks_evidence_excludes_dangerous_and_private_roads ... ok
+test reverse_preserves_distance_and_no_false_address ... ok
+test maps05_overlay_is_pinned_and_never_pickup_evidence ... ok
+test search_hard_radius_not_lost_in_broad_text_results ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running unittests src/lib.rs (target/debug/build/spector-maps-delivery/854d10f2425bdd03/out/spector_maps_delivery-854d10f2425bdd03)
+
+running 2 tests
+test tiles::tests::buffered_neighbor_tiles_keep_crossing_road ... ok
+test tiles::tests::tile_budget_checked_before_allocation ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/spector-maps-delivery/6bebda0dfb6b9bb0/out/spector_maps_delivery-6bebda0dfb6b9bb0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/delivery.rs (target/debug/build/spector-maps-delivery/2ef071fec2772e4b/out/delivery-2ef071fec2772e4b)
+
+running 5 tests
+test rejects_mismatched_sources_and_limits ... ok
+test http_cache_gzip_coordinates_style_and_version ... ok
+test pinned_assets_and_four_styles ... ok
+test roundtrip_layers_labels_holes_and_deterministic_pack ... ok
+test explicit_coverage_is_pinned_separately_from_source_extent ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+   Doc-tests spector_geocoding
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests spector_maps_delivery
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

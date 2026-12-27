@@ -1,0 +1,64 @@
+{
+  "source": "OSM snapshot named nodes 492520789 (Riyadh Railway Station) and 12058678251 (National Museum bus station); graph route only, not verified airport/pickup access",
+  "primary": {
+    "distance_m": 5121.336825870972,
+    "baseline_duration_s": 444.1194293743583,
+    "search": {
+      "expanded_states": 6791,
+      "examined_transitions": 14904,
+      "origin_candidates": 12,
+      "destination_candidates": 2
+    },
+    "score": {
+      "unit": "milliseconds",
+      "snap_penalty": 54724,
+      "road_cost": 444177,
+      "total": 498901
+    },
+    "segments": 115,
+    "origin_snap_offset_m": 66.79188298818062,
+    "destination_snap_offset_m": 9.211362799173479
+  },
+  "alternatives": [
+    {
+      "distance_m": 4769.360463916017,
+      "baseline_duration_s": 483.8682816631609,
+      "search": {
+        "expanded_states": 10646,
+        "examined_transitions": 24425,
+        "origin_candidates": 1,
+        "destination_candidates": 1
+      },
+      "score": {
+        "unit": "milliseconds",
+        "snap_penalty": 54724,
+        "road_cost": 483925,
+        "total": 538649
+      },
+      "segments": 120,
+      "origin_snap_offset_m": 66.79188298818062,
+      "destination_snap_offset_m": 9.211362799173479
+    },
+    {
+      "distance_m": 5491.71769221405,
+      "baseline_duration_s": 494.86528860891207,
+      "search": {
+        "expanded_states": 12385,
+        "examined_transitions": 28920,
+        "origin_candidates": 1,
+        "destination_candidates": 1
+      },
+      "score": {
+        "unit": "milliseconds",
+        "snap_penalty": 54724,
+        "road_cost": 494936,
+        "total": 549660
+      },
+      "segments": 141,
+      "origin_snap_offset_m": 66.79188298818062,
+      "destination_snap_offset_m": 9.211362799173479
+    }
+  ],
+  "attempted": 7,
+  "budget_exhaustions": 0
+}

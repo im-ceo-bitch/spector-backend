@@ -1,0 +1,90 @@
+{
+  "baseline_archive_sha256": "73352153d642e7225645bcda0a6313cd82d1e1506de7af827d3a29a1fcc6668f",
+  "baseline_ios_archive_sha256": "4a6dd81d17bbdd30909043eca467aed9fef706ab13eb8211ec88a155c8fc42b6",
+  "baseline_migrations": {
+    "0001_core.sql": "b04bc06f3964601fa3032ea911c6008cf81519875c91d094c36a9d52555bb572",
+    "0002_telemetry.sql": "82ed411f86f799f651ba305b48f115cbdb4d50a641439a71e820b269fbd980d1",
+    "0003_traffic.sql": "f051cf6127ce8ee0734bd248c95ef2231e7d57bcdc902302cf4bac4aa596f733",
+    "0004_fleet.sql": "91204bd023b790db92be4f72362091d09ce1bde8b0cb63c50b8ff44de7ba1114",
+    "0005_trip.sql": "e508af2fd0c72dca98129e8d23c5d94fb7f955a5178834eaf0a0ca102baa8359",
+    "0006_dispatch.sql": "1d2c82f0bdd05a07ded819286b82094c967ba2f2754b28113c05beb3461f2256",
+    "0007_pricing.sql": "9c2ffae75e508ed4e20b1c433d5402894ebe227d576b8f4df4cb799c08dce82c",
+    "0008_demand.sql": "8a5fd83e1c75ab7bab4d68341b3babb71bdd839fef05bc3fb28663f47d6a6202",
+    "0009_mobility.sql": "dedbfec1ad7f5d01b6f79f096b9ede797ff77c8dcbb5fe9332b7a43394ed6477",
+    "0010_enterprise.sql": "807a1a098ce92d7b1ae86281f0d483fc3393742e8601b7cd4c1a86348ab256ec",
+    "0011_mobile.sql": "f95d26cebfc78b997eb3f8bb8b8a5df7a6e5a84243e673a30c826f5b2a46e7a1",
+    "0012_mobile_mobility.sql": "4d8b7ea76cdecf036316c670344cd7333afb4716b30bada488d592db55b4dcee"
+  },
+  "baseline_shared_metadata": {
+    ".github/workflows/apply-spector-backend-update.yml": "526d3fa78fb7dcc600a3eae619a4a95dacb17631d60ff335e77fe369d522c921",
+    ".github/workflows/deploy-spector-backend.yml": "54ca3a31f9f2b1b443b7c2f0086328aefe32e2ca330ee1474de20b6b9499ed05",
+    "Cargo.lock": "786e40cbbf8d5011606fd8b4e5c6cb275740a2bc58bd5e2cf571d7fcf1ad032f",
+    "Cargo.toml": "4a4b9fefcd8fec4b1607e310af755b334efaf8cdd4a26ecc14eba5b28772cf0b",
+    "rust-toolchain.toml": null
+  },
+  "files": {
+    "crates/spector-api/src/http.rs": {
+      "base_sha256": "1cd550abaef187a71695e2db907be373fb20e6ffbc5b5e85f1982ce1db5b6274",
+      "result_sha256": "7fcaf98cc3ef32646522d0cc678cca4a556d029902d8984f2dd6a790e204ee15"
+    },
+    "crates/spector-api/src/lib.rs": {
+      "base_sha256": "ef63183589b51595e54281d46d76d8bc7e1805bf4458ea7249042559ee6f3ac4",
+      "result_sha256": "e0e8cab376a5d51fa814030bb294742992287d229edf71d323e6550d019e35f4"
+    },
+    "crates/spector-core/src/contracts.rs": {
+      "base_sha256": null,
+      "result_sha256": "14697cd32cd83eb39448e547dff851daf19c1c070d16aac0d1d587e4f4ad978b"
+    },
+    "crates/spector-core/src/lib.rs": {
+      "base_sha256": "8d8ae5c6bde39ff8e3246815add87af1a65445cb70149e2dbf88a5e1d2a6b685",
+      "result_sha256": "d8c5e13f7488f0ce0e4c44f616c66ef17f2042b3c75a40607d370ff4eb9c0862"
+    },
+    "crates/spector-core/tests/unified_contracts.rs": {
+      "base_sha256": null,
+      "result_sha256": "6d2f237c8def68674233686a0ea86f7d032ccaff497387bad2d159103db72022"
+    },
+    "crates/spector-dispatch/src/lib.rs": {
+      "base_sha256": "308c5f612f019cfaa4f9dfa0cd99afc1e3bd245268ae053d1e02f1bf86cdb72a",
+      "result_sha256": "f8408f6b3389a1f51e40469b93f2c1231bea715f7363a8410cd1f74dbd645dce"
+    },
+    "crates/spector-dispatch/tests/dispatch.rs": {
+      "base_sha256": "e93565fdea06432d5417fe30d512a8fa30fd9ef79f7475f8549eb657eea9cd5d",
+      "result_sha256": "386f73d79b6e079401c723b5ca84eee6469be7805f834b5a1af7336456284201"
+    },
+    "docs/core-foundation/CORE-01-VALIDATION.md": {
+      "base_sha256": null,
+      "result_sha256": "59a7954f000876dad82ef503b784440a3cfaba765d14191d061c04b4d1ebc05e"
+    },
+    "docs/core-foundation/CORE-01.md": {
+      "base_sha256": null,
+      "result_sha256": "0929a50b3190dc1db6f9850a4963b7a824d8c3c76547e47fcfb6cc4485d29a11"
+    },
+    "examples/core-contracts/experiment-input-v1.json": {
+      "base_sha256": null,
+      "result_sha256": "a4c54075ea75307906587bd2603da0c86c2028a0396a268baa1bf50f7a583c0d"
+    },
+    "examples/core-contracts/route-evaluation-v1.json": {
+      "base_sha256": null,
+      "result_sha256": "e5973f06ef3fc7d2b1017abf271a28ee3bc14c53ca564fa795d08aa8cebaa98e"
+    },
+    "scripts/core01-contract-smoke.py": {
+      "base_sha256": null,
+      "result_sha256": "50685af53631f3eae3a137971c48c1831186c3a998c7c77817ea54f1ed05c7bc"
+    },
+    "scripts/core01-overlay-guard-test.py": {
+      "base_sha256": null,
+      "result_sha256": "944f3b583ef6f1082a5eca85afa061a7f9ce934f84e121ad290a390aa8320298"
+    },
+    "scripts/core01-overlay-guard.py": {
+      "base_sha256": null,
+      "result_sha256": "b213dbef31a6350d5b55b85a3dea7d776541aac6b2aea480f6f8b00a4024be3d"
+    },
+    "scripts/core01-verify.sh": {
+      "base_sha256": null,
+      "result_sha256": "a9fc32bc21f9f75e371215ed17805606132a85bd5dbbd00168a81ef0e1163d69"
+    }
+  },
+  "rust_toolchain": "1.100.1",
+  "schema_version": 1,
+  "stage": "CORE-01"
+}

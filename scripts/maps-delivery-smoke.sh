@@ -8,7 +8,7 @@ trap cleanup EXIT
 if [[ "${SPECTOR_MAP_SMOKE_SKIP_BUILD:-0}" != 1 ]]; then cargo build --workspace --locked; fi
 b=target/debug
 region=saudi-maps-delivery-synthetic
-"$b/spector-map-data" --root "$tmp/maps" sync examples/maps-delivery/manifest.json --activate
+"$b/spector-map-data" --root "$tmp/maps" sync maps/examples/maps-delivery/manifest.json --activate
 "$b/spector-road-graph" build --map-root "$tmp/maps" --region "$region" --release v1 --dataset osm --output "$tmp/roads.json"
 "$b/spector-geocoding" build --map-root "$tmp/maps" --region "$region" --release v1 --dataset osm --graph "$tmp/roads.json" --output "$tmp/gazetteer.json"
 "$b/spector-maps-delivery" build --map-root "$tmp/maps" --region "$region" --release v1 --graph "$tmp/roads.json" --gazetteer "$tmp/gazetteer.json" --output "$tmp/region.pmtiles" > "$tmp/build.json"

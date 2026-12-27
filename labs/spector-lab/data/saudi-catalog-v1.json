@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "dataset_id": "spector-saudi-assumptions-v1",
+  "data_mode": "synthetic",
+  "license": "Original Spector model assumptions; no imported dataset",
+  "source_note": "Illustrative approximate model anchors and authored weights; not verified POIs, airport terminal coordinates, observed demand, traffic, tariffs or access rules.",
+  "regions": [
+    {"id":"riyadh","name_en":"Riyadh / RUH","name_ar":"الرياض / RUH","pilgrimage_profile":false,"zones":[
+      {"id":"ruh","name":"RUH airport area / منطقة مطار الرياض","lat_e6":24960000,"lon_e6":46700000,"home":4,"jobs":22,"visitor":24,"airport":100,"fleet":13,"local_m":8000},
+      {"id":"north","name":"North Riyadh / شمال الرياض","lat_e6":24810000,"lon_e6":46630000,"home":80,"jobs":60,"visitor":35,"airport":0,"fleet":22,"local_m":5400},
+      {"id":"center","name":"Central Riyadh / وسط الرياض","lat_e6":24710000,"lon_e6":46680000,"home":45,"jobs":100,"visitor":75,"airport":0,"fleet":29,"local_m":5000},
+      {"id":"east","name":"East Riyadh / شرق الرياض","lat_e6":24740000,"lon_e6":46790000,"home":90,"jobs":55,"visitor":30,"airport":0,"fleet":18,"local_m":5500},
+      {"id":"south","name":"South Riyadh / جنوب الرياض","lat_e6":24620000,"lon_e6":46730000,"home":85,"jobs":50,"visitor":25,"airport":0,"fleet":18,"local_m":5600}
+    ]},
+    {"id":"jeddah_makkah","name_en":"Jeddah–Makkah / JED","name_ar":"جدة–مكة / JED","pilgrimage_profile":true,"zones":[
+      {"id":"jed","name":"JED airport area / منطقة مطار جدة","lat_e6":21670000,"lon_e6":39160000,"home":5,"jobs":22,"visitor":30,"airport":100,"fleet":17,"local_m":7500},
+      {"id":"jeddah_north","name":"North Jeddah / شمال جدة","lat_e6":21600000,"lon_e6":39180000,"home":85,"jobs":65,"visitor":45,"airport":0,"fleet":18,"local_m":5500},
+      {"id":"jeddah_center","name":"Central Jeddah / وسط جدة","lat_e6":21520000,"lon_e6":39190000,"home":65,"jobs":95,"visitor":65,"airport":0,"fleet":23,"local_m":5000},
+      {"id":"makkah_west","name":"West Makkah / غرب مكة","lat_e6":21420000,"lon_e6":39770000,"home":65,"jobs":35,"visitor":75,"airport":0,"fleet":17,"local_m":6000},
+      {"id":"makkah_center","name":"Makkah visitor zone / منطقة زوار مكة","lat_e6":21410000,"lon_e6":39830000,"home":40,"jobs":45,"visitor":100,"airport":0,"fleet":25,"local_m":4200}
+    ]},
+    {"id":"madinah","name_en":"Madinah / MED","name_ar":"المدينة المنورة / MED","pilgrimage_profile":true,"zones":[
+      {"id":"med","name":"MED airport area / منطقة مطار المدينة","lat_e6":24550000,"lon_e6":39700000,"home":5,"jobs":20,"visitor":20,"airport":100,"fleet":18,"local_m":6000},
+      {"id":"madinah_center","name":"Madinah visitor zone / منطقة زوار المدينة","lat_e6":24470000,"lon_e6":39610000,"home":45,"jobs":85,"visitor":100,"airport":0,"fleet":35,"local_m":3800},
+      {"id":"madinah_west","name":"West Madinah / غرب المدينة","lat_e6":24490000,"lon_e6":39540000,"home":90,"jobs":40,"visitor":35,"airport":0,"fleet":24,"local_m":5000},
+      {"id":"madinah_south","name":"South Madinah / جنوب المدينة","lat_e6":24390000,"lon_e6":39630000,"home":80,"jobs":55,"visitor":55,"airport":0,"fleet":23,"local_m":4800}
+    ]},
+    {"id":"eastern","name_en":"Dammam–Khobar / DMM","name_ar":"الدمام–الخبر / DMM","pilgrimage_profile":false,"zones":[
+      {"id":"dmm","name":"DMM airport area / منطقة مطار الدمام","lat_e6":26470000,"lon_e6":49790000,"home":4,"jobs":22,"visitor":20,"airport":100,"fleet":15,"local_m":7000},
+      {"id":"dammam","name":"Dammam / الدمام","lat_e6":26430000,"lon_e6":50110000,"home":90,"jobs":85,"visitor":40,"airport":0,"fleet":30,"local_m":5500},
+      {"id":"dhahran","name":"Dhahran / الظهران","lat_e6":26310000,"lon_e6":50130000,"home":65,"jobs":100,"visitor":30,"airport":0,"fleet":22,"local_m":4800},
+      {"id":"khobar","name":"Khobar / الخبر","lat_e6":26290000,"lon_e6":50210000,"home":85,"jobs":80,"visitor":85,"airport":0,"fleet":33,"local_m":4800}
+    ]}
+  ],
+  "profiles": [
+    {"id":"weekday","name_en":"Weekday model","name_ar":"نموذج يوم عمل","hour_weights":[16,12,10,10,14,25,65,90,100,80,58,54,57,60,65,75,100,100,95,78,69,56,37,25],"traffic":[8000,8000,8000,8000,8500,9000,11500,14500,15000,13500,11000,10500,11000,11500,12000,13500,15000,15000,14500,12500,11500,10500,9000,8500]},
+    {"id":"weekend","name_en":"Friday/Saturday-style model","name_ar":"نموذج عطلة نهاية الأسبوع","hour_weights":[38,28,20,15,12,10,13,17,26,35,40,45,42,50,60,70,80,90,100,100,98,90,75,55],"traffic":[9000,8500,8000,8000,8000,8000,8500,8500,9000,9500,10000,10500,10500,11000,11500,12000,12500,13500,14500,14500,14000,13000,12000,10500]},
+    {"id":"airport_peak","name_en":"Airport arrival/departure wave","name_ar":"موجة وصول ومغادرة المطار","hour_weights":[28,24,20,25,48,74,94,100,90,70,45,36,40,45,52,58,69,85,100,95,85,78,62,44],"traffic":[8500,8500,8500,9000,9500,10500,12500,14000,14000,13000,11000,10500,10500,11000,11500,12500,13500,14000,14500,14500,13500,12500,11000,10000]},
+    {"id":"ramadan_night","name_en":"Ramadan night sensitivity","name_ar":"حساسية الطلب الليلي في رمضان","hour_weights":[93,85,70,50,40,30,18,12,12,15,20,25,30,30,35,40,52,65,75,90,100,100,98,96],"traffic":[13000,12000,11000,10000,9000,8500,8500,8500,9000,9000,9500,9500,10000,10000,10500,11500,12500,13500,14500,15500,15500,15000,14500,14000]},
+    {"id":"pilgrimage_stress","name_en":"Pilgrimage sensitivity (Hajj/Umrah)","name_ar":"حساسية ضغط الحج والعمرة","hour_weights":[62,50,45,48,68,90,100,98,92,84,76,72,75,80,85,95,100,100,98,95,90,85,78,70],"traffic":[12500,12000,11500,11500,12500,14000,15000,16000,15500,15000,14500,14000,14500,15000,15500,16000,16000,16000,15500,15000,14500,14000,13500,13000]}
+  ]
+}

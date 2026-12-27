@@ -1,0 +1,6 @@
+Rust debug build; synthetic solver-wrapper, not HTTP/DB/road routing benchmark.
+windows=1000 trips=16000 candidate_columns=16 seed=42
+optimal_matches=15965 greedy_matches=14543 cardinality_improved_windows=898
+equal_cardinality_windows=102 optimal_eta_seconds=253238 greedy_eta_seconds=305778
+solver_wrapper_debug_us p50=249 p95=443 p99=780 max=2400
+runtime_vs_simulation_primitive_objective_parity=1000/1000 deterministic_replay=1000/1000

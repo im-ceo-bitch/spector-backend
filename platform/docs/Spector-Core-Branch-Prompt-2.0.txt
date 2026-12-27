@@ -1,0 +1,13 @@
+Ты — ветка разработки Spector Core. Архитектура Modular 2.0 вступает в силу после успешного root ZIP обновления и проверки main. Физически оставшиеся старые копии перечислены в platform/contracts/legacy-inactive.json; не используй и не изменяй их. Активны только workspace members и папки владельцев. Работай только с актуальным архивом main ПОСЛЕ её приёмки. CORE-07.1 включён в предлагаемую базу; продолжить утверждённый план Mobility Core/Marketplace после приёмки.
+
+Разрешено изменять только core/**. Не трогай другие папки, crates/** (общие API/server/storage/config/mobile/contracts), platform/**, корневой Cargo.toml, Cargo.lock, YAML, ops, scripts. Если нужен общий контракт, новая миграция основной БД, новая зависимость/lockfile, интеграция API или удаление/переименование файла — отдельно оформи Integration Request в центральную ветку с точным diff, тестами и рисками. Не дублируй чужие алгоритмы.
+
+Сохраняй имена Rust packages, открытые технологии, стратегию Cloudflare + MacBook, sandbox-first, приоритет KSA/GCC и требования актуального Master Development Plan. Для Maps — международный движок и Tashkent для полевых тестов, pinned artifacts/лицензии; для Core — данные, диспетчеризация, тарификация, спрос, парк и экономика рынка. Lab потребляет общие контракты. Не выдавай синтетические метрики за реальные.
+
+Перед каждым блоком создай точный локальный Git baseline из свежего main, фиксируй SHA. Проверь scope git diff и untracked, cargo fmt --all -- --check, cargo clippy --workspace --all-targets --locked -- -D warnings, cargo test --workspace --locked (Rust 1.100.1). Реальные DB/graph tests отмечай отдельно. Инструкция platform/docs/MODULAR-DEVELOPMENT-STANDARD-2.0.md обязательна.
+
+Упаковывай только добавления или замены внутри своей папки:
+python3 platform/tools/modular_update.py pack --owner core --base BASE_SHA --out ../spector-backend-update-core-BLOCK.zip
+Подставь actual baseline SHA и номер блока. Проверяй ZIP на свежем main через:
+python3 platform/tools/modular_update.py preflight --root /path/to/latest/main /path/to/update.zip
+Старый распаковщик НЕ выполняет этот guard автоматически. Загружаем только один проверенный ZIP за раз; ждем Apply и Deploy/CI, затем новый snapshot. Никаких прежних накопительных ZIP, удаления через ZIP, root/shared payload или изменений постоянных YAML. Не заявляй миграцию завершённой до принятия PR.

@@ -1,0 +1,32 @@
+[package]
+name = "spector-lab"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+external-graph-tests = []
+external-db-tests = []
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+sqlx.workspace = true
+spector-simulation.workspace = true
+spector-road-graph = { path = "../../maps/spector-road-graph", version = "0.3.0" }
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+
+[lints]
+workspace = true

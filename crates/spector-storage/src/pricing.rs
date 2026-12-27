@@ -10,6 +10,8 @@ use spector_pricing::*;
 use sqlx::{types::Json, FromRow, PgConnection};
 use uuid::Uuid;
 
+mod intelligence;
+
 fn error(e: sqlx::Error) -> FareError {
     if e.as_database_error()
         .is_some_and(|e| e.code().as_deref() == Some("23505"))
@@ -350,11 +352,36 @@ impl FareStore for PostgresStore {
             .await?
             .ok_or(FareError::NotFound)
     }
+    async fn fare_statement(
+        &self,
+        tenant: TenantId,
+        trip: Uuid,
+        request: StatementRequest,
+    ) -> Result<Outcome<Statement>, FareError> {
+        intelligence::make_statement(self, tenant, trip, request).await
+    }
+    async fn fare_settlement(
+        &self,
+        tenant: TenantId,
+        trip: Uuid,
+        request: SettlementRequest,
+    ) -> Result<Outcome<SettlementEvent>, FareError> {
+        intelligence::append(self, tenant, trip, request).await
+    }
+    async fn fare_reconciliation(
+        &self,
+        tenant: TenantId,
+        trip: Uuid,
+    ) -> Result<Reconciliation, FareError> {
+        intelligence::view(self, tenant, trip).await
+    }
     async fn fare_ready(&self) -> Result<(), FareError> {
         for q in [
             "SELECT 1 FROM spector_fare_tariffs LIMIT 1",
             "SELECT 1 FROM spector_fare_quotes LIMIT 1",
             "SELECT 1 FROM spector_fare_agreements LIMIT 1",
+            "SELECT 1 FROM spector_fare_statements LIMIT 1",
+            "SELECT 1 FROM spector_fare_settlements LIMIT 1",
         ] {
             sqlx::query(q).execute(&self.pool).await.map_err(error)?;
         }

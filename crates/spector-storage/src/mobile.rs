@@ -98,6 +98,7 @@ impl MobileStore for PostgresStore {
         if q.breakdown.total_halalas != r.expected_total_halalas
             || !allowed.contains(&q.tariff.id)
             || mobility_policy_id.is_some_and(|id| !allowed_mobility.contains(&id))
+            || q.tariff.terms.is_some()
             || q.tariff.source != PolicySource::Synthetic
         {
             return Err(FareError::Conflict);

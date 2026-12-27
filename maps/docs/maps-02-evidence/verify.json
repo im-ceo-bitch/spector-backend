@@ -1,0 +1,18 @@
+{
+  "integrity_gate": "passed",
+  "artifact_sha256": "cdce9cb7752efeb97373d8479c70d1dcafdf1b0c4d22fd896d8ce73ed543c07d",
+  "fusion_version_id": "fusion-v1:b4dce1c59da5d647084a576a0483adf906310f37b9f5a0b3b34b000ba1ecb9c1",
+  "input_records": 1326887,
+  "entities": 50281,
+  "canonical_entities": 50166,
+  "accepted_one_to_one_links": 115,
+  "review_pairs": 472,
+  "duplicate_review_groups": 1,
+  "maps01_audit_compared": true,
+  "not_validated": [
+    "ground-truth POI identity",
+    "address or building correctness",
+    "routing legality",
+    "license rights beyond source declarations"
+  ]
+}

@@ -3464,6 +3464,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "spector-lab"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum 0.8.9",
+ "serde",
+ "serde_json",
+ "sha2",
+ "spector-road-graph",
+ "spector-simulation",
+ "sqlx",
+ "subtle",
+ "tokio",
+ "tokio-util",
+ "tower 0.5.3",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "spector-map-data"
 version = "0.2.0"
 dependencies = [

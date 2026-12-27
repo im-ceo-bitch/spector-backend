@@ -127,6 +127,7 @@ pub(crate) fn routes() -> Router<App> {
         .route("/v1/mobile/bookings", post(book))
         .route("/v1/mobile/bookings/active", get(active))
         .route("/v1/mobile/bookings/{id}", get(status))
+        .route("/v1/mobile/bookings/{id}/eta", get(eta_decision))
         .route("/v1/mobile/bookings/{id}/cancel", post(cancel))
         .merge(intelligence::routes())
         .layer(middleware::from_fn(no_store))
@@ -146,6 +147,8 @@ async fn policies(app: &App, s: &Session) -> Result<Vec<Tariff>, Error> {
         let t = r.tariff;
         if t.graph_sha256 != graph
             || t.source != PolicySource::Synthetic
+            // Legacy passenger DTO/UI does not disclose v2 cancellation/fee terms.
+            || t.terms.is_some()
             || t.kind != FareKind::AppUpfront
             || t.service_class == ServiceClass::Premium
             || policies
@@ -284,11 +287,12 @@ async fn book(
             .mobile_book(s.owner, r, &s.tariffs, &s.mobility)
             .await?
     };
-    // The durable booking is independent of dispatch availability. Use the
-    // same stable ID on retry; never pretend a vehicle was assigned.
+    // The booking ID is durable; each explicit retry is a NEW dispatch
+    // attempt. Trip CAS and unique active claims prevent a second assignment.
+    // A prior no-supply decision must not permanently poison this booking.
     if b.trip.state == TripState::Requested {
         let req = spector_dispatch::DispatchRequest {
-            dispatch_id: b.booking_id,
+            dispatch_id: Uuid::new_v4(),
             expected_revision: b.trip.revision,
             graph_sha256: b.quote.tariff.graph_sha256.clone(),
             radius_m: 3000,
@@ -299,7 +303,35 @@ async fn book(
         let ordinary = intelligence::prepare_dispatch(&app, s, &b)
             .await
             .unwrap_or(false);
-        if ordinary {
+        if ordinary && app.mobile_batch_dispatch && b.mobility_policy_id.is_none() {
+            // Existing fare and booking remain authoritative. A lost response
+            // retries the booking and finds the same queue; never generate a
+            // second queue or silently fall back to immediate assignment.
+            let _p = permit(&app)?;
+            let dispatch = app.dispatch.as_ref().ok_or(DomainError::Unavailable)?;
+            let trip = b.trip.request.id;
+            let tenant = s.owner.tenant;
+            if let Err(e) = dispatch.queue_view(tenant, trip).await {
+                if !matches!(e, spector_dispatch::DispatchError::NotFound) {
+                    return Err(DomainError::Unavailable.into());
+                }
+                let queued = spector_dispatch::QueueRequest {
+                    queue_id: trip,
+                    expected_revision: b.trip.revision,
+                    graph_sha256: req.graph_sha256.clone(),
+                    region: "mobile-ksa".into(),
+                    radius_m: req.radius_m,
+                    candidate_limit: req.candidate_limit,
+                    max_pickup_seconds: req.max_pickup_seconds,
+                    avoid_tolls: req.avoid_tolls,
+                };
+                if dispatch.queue_enroll(tenant, trip, queued).await.is_err()
+                    && dispatch.queue_view(tenant, trip).await.is_err()
+                {
+                    return Err(DomainError::Unavailable.into());
+                }
+            }
+        } else if ordinary {
             let _ = app
                 .dispatch_for(
                     Principal {
@@ -358,36 +390,22 @@ async fn observed(
     {
         return Ok(response);
     }
-    let target = match b.trip.state {
-        TripState::Assigned | TripState::Accepted => Some(b.trip.request.pickup),
-        TripState::InProgress => Some(b.trip.request.dropoff),
-        _ => None,
-    };
-    let mut retained = None;
-    let eta = if let Some(target) = target {
-        match estimate(
-            app,
-            s,
-            Journey {
-                pickup: fix.coordinate,
-                dropoff: target,
-            },
-            b.quote.tariff.avoid_tolls,
-            p,
-        )
-        .await
-        {
-            Ok((eta, permit)) => {
-                retained = Some(permit);
-                Some(eta.leg.estimated_arrival_at_ms)
-            }
-            Err(_) => None,
+    // Same pinned ETA decision as the explicit /eta endpoint. Keep the
+    // existing DTO and display fresh GPS even when no trustworthy ETA exists.
+    let eta = if matches!(
+        b.trip.state,
+        TripState::Assigned | TripState::Accepted | TripState::InProgress
+    ) {
+        match app.mobility_eta(s.owner.tenant, b.trip.request.id, p).await {
+            Ok(view) if view.trip_revision == b.trip.revision => view
+                .live
+                .filter(|live| live.fix_recorded_at_ms == fix.recorded_at_ms)
+                .map(|live| live.estimated_arrival_at_ms),
+            _ => None,
         }
     } else {
-        retained = Some(p);
         None
     };
-    let _permit = retained;
     let current = store.mobile_get(s.owner, b.trip.request.id).await?;
     if current.trip.revision != b.trip.revision {
         return Ok(current.passenger());
@@ -421,4 +439,27 @@ async fn cancel(
     let (s, store) = auth(&app, &h)?;
     let _p = permit(&app)?;
     Ok(Json(store.mobile_cancel(s.owner, id).await?.passenger()))
+}
+
+async fn eta_decision(
+    State(app): State<App>,
+    h: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<crate::eta_decisions::PassengerEta>, Error> {
+    let (s, store) = auth(&app, &h)?;
+    let p = permit(&app)?;
+    let b = store.mobile_get(s.owner, id).await?;
+    let view = app
+        .mobility_eta(s.owner.tenant, b.trip.request.id, p)
+        .await
+        .map_err(|e| match e {
+            crate::dispatch::Error::Domain(e) => Error::from(e),
+            crate::dispatch::Error::Dispatch(spector_dispatch::DispatchError::NotFound) => {
+                Error::from(FareError::NotFound)
+            }
+            _ => Error::from(DomainError::Unavailable),
+        })?;
+    // Confirm ownership again after async computation.
+    store.mobile_get(s.owner, id).await?;
+    Ok(Json(view.into()))
 }

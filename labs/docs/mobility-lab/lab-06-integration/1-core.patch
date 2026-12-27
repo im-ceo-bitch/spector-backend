@@ -1,0 +1,20 @@
+--- a/crates/spector-api/src/mobile/intelligence.rs
++++ b/crates/spector-api/src/mobile/intelligence.rs
+@@ -50,7 +50,7 @@
+ ) -> Result<Json<Value>, Error> {
+     geo(&app,&h,move |e| {
+         let result=e.search(r)?;
+-        Ok(json!({"graph_sha256":result.graph_sha256,"hits":result.hits.into_iter().map(|v|json!({"id":v.place.id,"label":v.label,"coordinate":v.place.coordinate,"category":v.place.category,"address":v.place.address,"distance_m":v.distance_m})).collect::<Vec<_>>(),"shortlist_truncated":result.shortlist_truncated}))
++        Ok(json!({"graph_sha256":result.graph_sha256,"hits":result.hits.into_iter().map(|v|json!({"id":v.place.id,"label":v.label,"coordinate":v.place.coordinate,"category":v.place.category,"address":v.place.address,"distance_m":v.distance_m,"source":v.source,"match_kind":v.match_kind,"address_verified":v.address_verified})).collect::<Vec<_>>(),"shortlist_truncated":result.shortlist_truncated,"ambiguous":result.ambiguous,"search_version":result.search_version,"status":result.status,"overlay_sha256":result.overlay_sha256,"gazetteer_sha256":result.gazetteer_sha256}))
+     }).await
+ }
+ async fn reverse(
+@@ -61,7 +61,7 @@
+     geo(&app,&h,move |e| {
+         let c=r.coordinate;
+         let result=e.reverse(r)?;
+-        Ok(json!({"coordinate":c,"label":result.places.first().map(|x|x.label.clone()),"address_verified":false,"graph_sha256":result.graph_sha256}))
++        Ok(json!({"coordinate":c,"label":result.places.first().map(|x|x.label.clone()),"address_verified":false,"graph_sha256":result.graph_sha256,"nearby_source":result.places.first().map(|x|&x.source),"nearby_distance_m":result.places.first().map(|x|x.distance_m),"overlay_sha256":result.overlay_sha256}))
+     }).await
+ }
+ async fn pickup(

@@ -517,6 +517,7 @@ impl MobilityStore for PostgresStore {
         {
             return Err(MobilityError::SupplyChanged);
         }
+        plan.validate_eta_commit(now)?;
         unclaimed(&mut tx, t, &c).await?;
         let cmd = Command {
             command_id: req.claim_id,
@@ -539,6 +540,16 @@ impl MobilityStore for PostgresStore {
             }),
         )?;
         persist_transition(&mut tx, t, &next, &cmd).await?;
+        crate::eta_decisions::attach_promise(
+            &mut tx,
+            t,
+            &next,
+            plan,
+            0,
+            spector_dispatch::AssignmentSource::Airport,
+            Some(now.saturating_sub(h.joined_at_ms)),
+        )
+        .await?;
         let row=sqlx::query_as::<_,TicketRow>("UPDATE spector_airport_tickets SET state='claimed',claimed_trip_id=$3,updated_at_ms=GREATEST(joined_at_ms,$4) WHERE tenant_id=$1 AND id=$2 AND state='waiting' RETURNING *")
             .bind(t).bind(h.id).bind(req.trip_id).bind(now).fetch_one(&mut *tx).await.map_err(error)?;
         let decision = ClaimDecision {

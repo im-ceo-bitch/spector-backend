@@ -1,4 +1,5 @@
 //! Tenant-scoped coverage and analysis over a consistent PostgreSQL MVCC snapshot.
+mod positioning;
 use crate::{db_error, fleet::census_at, PostgresStore};
 use async_trait::async_trait;
 use spector_core::{DomainError, RuntimeMode, TenantId};
@@ -168,8 +169,56 @@ impl DemandStore for PostgresStore {
         tx.commit().await.map_err(db_error)?;
         analyze(req, mode, now, inputs)
     }
+    async fn positioning_publish(
+        &self,
+        t: TenantId,
+        p: PositioningPolicy,
+        mode: RuntimeMode,
+    ) -> Result<PolicyReceipt, DomainError> {
+        positioning::publish(self, t, p, mode).await
+    }
+    async fn positioning_offline(
+        &self,
+        t: TenantId,
+        o: OfflineObservation,
+        mode: RuntimeMode,
+    ) -> Result<OfflineReceipt, DomainError> {
+        positioning::offline(self, t, o, mode).await
+    }
+    async fn positioning_input(
+        &self,
+        t: TenantId,
+        r: PolicyRef,
+        mode: RuntimeMode,
+    ) -> Result<PositioningInput, DomainError> {
+        positioning::input(self, t, r, mode).await
+    }
+    async fn positioning_supply(
+        &self,
+        t: TenantId,
+        r: PolicyRef,
+        mode: RuntimeMode,
+    ) -> Result<(i64, PositioningPolicy, Vec<ZoneSupply>), DomainError> {
+        positioning::refresh(self, t, r, mode).await
+    }
+    async fn market_balance_input(
+        &self,
+        t: TenantId,
+        r: PolicyRef,
+        mode: RuntimeMode,
+    ) -> Result<MarketBalanceInput, DomainError> {
+        positioning::market_balance(self, t, r, mode).await
+    }
     async fn demand_ready(&self) -> Result<(), DomainError> {
         sqlx::query("SELECT 1 FROM spector_demand_coverage LIMIT 1")
+            .execute(&self.pool)
+            .await
+            .map_err(db_error)?;
+        sqlx::query("SELECT 1 FROM spector_positioning_policies LIMIT 1")
+            .execute(&self.pool)
+            .await
+            .map_err(db_error)?;
+        sqlx::query("SELECT 1 FROM spector_offline_demand LIMIT 1")
             .execute(&self.pool)
             .await
             .map_err(db_error)?;

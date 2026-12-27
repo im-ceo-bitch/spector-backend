@@ -515,3 +515,183 @@ async fn mixed_supply_same_tenant_and_disable_open_race() {
         .candidates
         .is_empty());
 }
+
+fn external(rev: i64, ts: i64, action: ChannelAction) -> ChannelEvent {
+    ChannelEvent {
+        schema_version: HYBRID_SCHEMA,
+        event_id: id(),
+        expected_revision: rev,
+        source: ChannelSource::Synthetic,
+        source_id: "fixture-taxi-meter".into(),
+        observed_at_ms: ts,
+        action,
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL in TEST_DATABASE_URL"]
+async fn hybrid_external_claim_replay_restart_rebind_and_expiry() {
+    let url = std::env::var("TEST_DATABASE_URL").unwrap();
+    let s = PostgresStore::connect(&url, 8).await.unwrap();
+    s.migrate().await.unwrap();
+    let t = tenant();
+    let (p, d, v) = (id(), id(), id());
+    enable(&s, t, provider(p, ProviderKind::Partner)).await;
+    enable(&s, t, driver(d, p)).await;
+    enable(&s, t, vehicle(v, p, ServiceClass::Comfort)).await;
+    let shift = open(p, d, v);
+    s.open_session(t, shift).await.unwrap();
+    fix(&s, t, v, 10, 3.).await;
+    assert_eq!(
+        s.availability(t, shift.id).await.unwrap().reason,
+        AvailabilityReason::Available
+    );
+    let base = now_ms() - 2000;
+    let e = external(0, base, ChannelAction::Available);
+    let (a, b) = tokio::join!(
+        s.channel_event(t, shift.id, e.clone()),
+        s.channel_event(t, shift.id, e.clone())
+    );
+    assert_ne!(a.unwrap().created, b.unwrap().created);
+    assert!(s
+        .channel_event(tenant(), shift.id, e.clone())
+        .await
+        .is_err());
+    let mut changed = e.clone();
+    changed.action = ChannelAction::Unknown;
+    assert!(matches!(
+        s.channel_event(t, shift.id, changed).await,
+        Err(FleetError::Conflict)
+    ));
+    let claim = id();
+    let c = external(
+        1,
+        base + 1,
+        ChannelAction::Claim {
+            claim_id: claim,
+            channel: ExternalChannel::StreetHail,
+        },
+    );
+    s.channel_event(t, shift.id, c.clone()).await.unwrap();
+    assert!(s
+        .candidates(t, query())
+        .await
+        .unwrap()
+        .candidates
+        .is_empty());
+    assert_eq!(
+        s.availability(t, shift.id).await.unwrap().reason,
+        AvailabilityReason::ExternalClaim
+    );
+    s.session_transition(t, shift.id, command(1, SessionAction::Close))
+        .await
+        .unwrap();
+    let next = open(p, d, v);
+    s.open_session(t, next).await.unwrap();
+    // Simulate a separate backend process using a new connection pool.
+    drop(s);
+    let s = PostgresStore::connect(&url, 8).await.unwrap();
+    assert!(
+        !s.channel_event(t, shift.id, c.clone())
+            .await
+            .unwrap()
+            .created
+    );
+    assert_eq!(
+        s.availability(t, next.id).await.unwrap().reason,
+        AvailabilityReason::ExternalClaim
+    );
+    assert!(s
+        .channel_event(t, next.id, external(2, base + 2, ChannelAction::Available))
+        .await
+        .is_err());
+    s.channel_event(t, shift.id, external(2, base + 2, ChannelAction::Unknown))
+        .await
+        .unwrap();
+    assert!(s
+        .channel_event(
+            t,
+            shift.id,
+            external(3, base + 3, ChannelAction::Release { claim_id: id() })
+        )
+        .await
+        .is_err());
+    let released = s
+        .channel_event(
+            t,
+            shift.id,
+            external(3, base + 3, ChannelAction::Release { claim_id: claim }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(released.item.state, ChannelState::Unknown);
+    assert!(s
+        .candidates(t, query())
+        .await
+        .unwrap()
+        .candidates
+        .is_empty());
+    s.channel_event(t, shift.id, external(4, base + 4, ChannelAction::Available))
+        .await
+        .unwrap();
+    assert_eq!(
+        s.availability(t, next.id).await.unwrap().reason,
+        AvailabilityReason::BindingChanged
+    );
+    s.channel_event(t, next.id, external(5, base + 5, ChannelAction::Available))
+        .await
+        .unwrap();
+    assert_eq!(s.candidates(t, query()).await.unwrap().candidates.len(), 1);
+    // Reusing a historical claim ID with a new event must roll back the state.
+    assert!(s
+        .channel_event(
+            t,
+            next.id,
+            external(
+                6,
+                base + 6,
+                ChannelAction::Claim {
+                    claim_id: claim,
+                    channel: ExternalChannel::PartnerDispatch
+                }
+            )
+        )
+        .await
+        .is_err());
+    assert_eq!(
+        s.availability(t, next.id)
+            .await
+            .unwrap()
+            .external
+            .unwrap()
+            .revision,
+        6
+    );
+
+    // A fresh GPS fix cannot resurrect a stale external availability signal.
+    let (d2, v2) = (id(), id());
+    enable(&s, t, driver(d2, p)).await;
+    enable(&s, t, vehicle(v2, p, ServiceClass::Comfort)).await;
+    let a2 = open(p, d2, v2);
+    s.open_session(t, a2).await.unwrap();
+    fix(&s, t, v2, 10, 3.).await;
+    s.channel_event(
+        t,
+        a2.id,
+        external(0, now_ms() - 29_000, ChannelAction::Available),
+    )
+    .await
+    .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    assert_eq!(
+        s.availability(t, a2.id).await.unwrap().reason,
+        AvailabilityReason::SignalExpired
+    );
+    assert!(!s
+        .candidates(t, query())
+        .await
+        .unwrap()
+        .candidates
+        .iter()
+        .any(|c| c.vehicle_id == v2));
+}

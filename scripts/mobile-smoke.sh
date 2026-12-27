@@ -15,7 +15,7 @@ trap cleanup EXIT
 binary="${SPECTOR_SMOKE_BINARY:-target/debug/spector-backend}"
 map="${SPECTOR_MAP_DATA_BINARY:-target/debug/spector-map-data}"
 graph="${SPECTOR_GRAPH_BINARY:-target/debug/spector-road-graph}"
-"$map" --root "$work/maps" sync examples/road-graph/manifest.json --activate > "$work/catalog.log"
+"$map" --root "$work/maps" sync maps/examples/road-graph/manifest.json --activate > "$work/catalog.log"
 "$graph" build --map-root "$work/maps" --region saudi-synthetic --release v1 --dataset osm --output "$work/graph.json" > "$work/graph.log"
 export SPECTOR_TRAFFIC_GRAPH_PATH="$work/graph.json"
 geo="${SPECTOR_GEOCODING_BINARY:-target/debug/spector-geocoding}"
@@ -25,7 +25,7 @@ maps="${SPECTOR_MAPS_DELIVERY_BINARY:-target/debug/spector-maps-delivery}"
 export SPECTOR_MOBILE_GAZETTEER_PATH="$work/gazetteer.json" SPECTOR_MOBILE_MAP_ARCHIVE_PATH="$work/region.pmtiles"
 export SPECTOR_MOBILE_MAP_SHA256="$(sha256sum "$work/region.pmtiles" | cut -d' ' -f1)"
 export SPECTOR_MOBILE_MAP_BASE_URL=http://127.0.0.1:18100
-export SPECTOR_MOBILE_SIMULATION_SCENARIO_PATH=examples/simulation/riyadh-airport.json
+export SPECTOR_MOBILE_SIMULATION_SCENARIO_PATH=labs/examples/simulation/riyadh-airport.json
 export MOBILE_AIRPORT
 MOBILE_AIRPORT=$(python3 -c 'import uuid;print(uuid.uuid4())')
 export SMOKE_TENANT SMOKE_OTHER SMOKE_TOKEN SMOKE_OTHER_TOKEN SMOKE_READ_TOKEN
@@ -153,9 +153,26 @@ with ThreadPoolExecutor(max_workers=2) as pool:
 assert x['id']==y['id'] and x['booking_id']==booking['booking_id']
 id=x['id']; path=prefix+'/bookings/'+id
 actual=call(path,key=a)
+if os.environ.get('SPECTOR_MOBILE_BATCH_DISPATCH')=='true':
+    for _ in range(100):
+        if actual['state']=='assigned':break
+        time.sleep(.1);actual=call(path,key=a)
+    qv=call('/v1/trips/'+id+'/dispatch/queue')
+    assert qv['last_result']=='assigned'
+    assert call('/v1/trips/'+id+'/dispatch/queue/history')['items'][0]['result']=='assigned'
 assert actual['state']=='assigned',actual
 assert actual['quote']==q and 'assignment' not in actual and actual['revision']==2
 assert actual['telemetry']['coordinate']['lon']==46.6702 and 'vehicle_id' not in actual['telemetry']
+# CORE-05 passenger ETA projection uses exactly the owned booking and same pinned engine.
+eta=call(path+'/eta',key=a)
+assert eta['trip_id']==id and eta['trip_revision']==actual['revision'] and eta['live_leg']=='pickup',eta
+assert eta['live_status']=='estimated' and eta['estimated_pickup_at_ms'] and eta['passenger_road_ms']>0,eta
+assert eta['live_basis']=='static_baseline' and eta['live_arrival_at_ms'],eta
+assert not ({'observation','cohort','dispatch_id','vehicle_id','graph_sha256','advice','route'} & eta.keys()),eta
+call(path+'/eta',key=b,expect=404)
+call(path+'/eta',key=None,expect=401)
+call(path+'/eta',key=op,expect=401)
+
 assert call(prefix+'/bookings/active',key=a)['id']==id
 call(path,key=b,expect=404);call(path+'/cancel',{},key=b,expect=404)
 assert call(prefix+'/bookings/active',key=b) is None
@@ -165,7 +182,10 @@ q2=call(prefix+'/quotes',j,key=a)[0]
 call(prefix+'/bookings',{'booking_id':uid(),'quote_id':q2['id'],'expected_total_halalas':q2['total_halalas']},key=a,expect=409)
 # Operator drives real state; passenger is read-only except cancellation.
 call(path+'/advance',{'command_id':uid(),'expected_revision':2},key=b,expect=404)
-call(path+'/advance',{'command_id':uid(),'expected_revision':2},key=a)
+advance={'command_id':uid(),'expected_revision':2}
+call(path+'/advance',advance,key=a)
+assert call(path+'/advance',advance,key=a)['revision']==3
+call(path+'/advance',{**advance,'expected_revision':3},key=a,expect=409)
 assert call(path,key=a)['state']=='accepted'
 cancelled=call(path+'/cancel',{},key=a)
 assert cancelled['state']=='cancelled' and cancelled['revision']==4

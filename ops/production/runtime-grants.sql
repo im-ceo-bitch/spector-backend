@@ -33,13 +33,25 @@ GRANT SELECT, INSERT, UPDATE ON TABLE
     public.spector_traffic_snapshots, public.spector_traffic_edges,
     public.spector_fleet_registry, public.spector_fleet_sessions,
     public.spector_trips, public.spector_trip_journal, public.spector_dispatch_decisions,
-    public.spector_fare_tariffs, public.spector_fare_quotes, public.spector_fare_agreements,
+    public.spector_fare_tariffs, public.spector_fare_agreements,
     public.spector_demand_coverage, public.spector_mobility_policies,
     public.spector_airport_tickets, public.spector_airport_claims,
     public.spector_enterprise_sequences, public.spector_enterprise_events,
     public.spector_enterprise_connectors, public.spector_enterprise_credentials,
-    public.spector_enterprise_deliveries, public.spector_enterprise_imports
+    public.spector_enterprise_deliveries, public.spector_enterprise_imports,
+    public.spector_fleet_channel_states, public.spector_trip_control, public.spector_dispatch_queue, public.spector_eta_observations
 TO spector_runtime;
+-- Journal is append-only for the serving role.
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.spector_fleet_channel_events FROM spector_runtime;
+GRANT SELECT, INSERT ON TABLE public.spector_fleet_channel_events TO spector_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.spector_trip_recovery_events FROM spector_runtime;
+GRANT SELECT, INSERT ON TABLE public.spector_trip_recovery_events TO spector_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.spector_dispatch_queue_attempts FROM spector_runtime;
+GRANT SELECT, INSERT ON TABLE public.spector_dispatch_queue_attempts TO spector_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.spector_positioning_policies, public.spector_offline_demand FROM spector_runtime;
+GRANT SELECT, INSERT ON TABLE public.spector_positioning_policies, public.spector_offline_demand TO spector_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.spector_fare_quotes, public.spector_fare_statements, public.spector_fare_settlements FROM spector_runtime;
+GRANT SELECT, INSERT ON TABLE public.spector_fare_quotes, public.spector_fare_statements, public.spector_fare_settlements TO spector_runtime;
 -- No DELETE or TRUNCATE rights granted; traffic publication and retention use
 -- a separately provisioned maintenance role. No access to sandbox mobile tables.
 -- Ensure direct grants are the only privileges for this login (fresh role prerequisite).

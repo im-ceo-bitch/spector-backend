@@ -11,6 +11,7 @@ use spector_fleet::FleetError;
 use spector_trip::*;
 use sqlx::{types::Json, FromRow, PgConnection};
 use uuid::Uuid;
+mod recovery;
 
 pub(crate) fn error(e: sqlx::Error) -> TripError {
     if let Some(db) = e.as_database_error() {
@@ -156,6 +157,13 @@ pub(crate) async fn persist_transition(
     next: &Trip,
     command: &Command,
 ) -> Result<(), TripError> {
+    // This common commit path covers dispatch, airport and direct commands.
+    // Recheck with the database clock after acquiring all required locks.
+    if matches!(command.transition, Action::Assign { .. } | Action::Accept) {
+        let current = load(conn, tenant, next.request.id, false).await?;
+        let control = recovery::control(conn, tenant, next.request.id, true).await?;
+        control.guard(&current, &command.transition, clock(conn).await?)?;
+    }
     let a = next.assignment;
     sqlx::query("UPDATE spector_trips SET state=$3,revision=$4,session_id=$5,session_revision=$6,fleet_id=$7,driver_id=$8,vehicle_id=$9,terminal_reason=$10,updated_at_ms=$11 WHERE tenant_id=$1 AND id=$2")
             .bind(tenant).bind(next.request.id).bind(next.state.as_str()).bind(next.revision)
@@ -163,6 +171,7 @@ pub(crate) async fn persist_transition(
             .bind(a.map(|a|a.driver_id)).bind(a.map(|a|a.vehicle_id)).bind(next.terminal_reason.map(CancellationReason::as_str)).bind(next.updated_at_ms)
             .execute(&mut *conn).await.map_err(error)?;
     journal(conn, tenant, next, Some(command)).await?;
+    crate::eta_decisions::capture_transition(conn, tenant, next, command).await?;
     Ok(())
 }
 fn valid_id(id: Uuid) -> Result<(), TripError> {
@@ -324,10 +333,44 @@ impl TripStore for PostgresStore {
             has_more,
         })
     }
+    async fn trip_receipt(
+        &self,
+        tenant: TenantId,
+        id: Uuid,
+        command_id: Uuid,
+    ) -> Result<Option<JournalEntry>, TripError> {
+        valid_id(id)?;
+        valid_id(command_id)?;
+        let mut conn = self.pool.acquire().await.map_err(error)?;
+        load(&mut conn, tenant.as_uuid(), id, false).await?;
+        Ok(sqlx::query_as::<_,JournalRow>("SELECT revision,occurred_at_ms,command,result FROM spector_trip_journal WHERE tenant_id=$1 AND trip_id=$2 AND command_id=$3")
+            .bind(tenant.as_uuid()).bind(id).bind(command_id).fetch_optional(&mut *conn).await.map_err(error)?.map(JournalRow::entry))
+    }
+    async fn recovery_view(&self, tenant: TenantId, id: Uuid) -> Result<RecoveryView, TripError> {
+        recovery::view(self, tenant, id).await
+    }
+    async fn recovery_events(
+        &self,
+        tenant: TenantId,
+        id: Uuid,
+        query: RecoveryQuery,
+    ) -> Result<RecoveryPage, TripError> {
+        recovery::events(self, tenant, id, query).await
+    }
+    async fn recovery_resolve(
+        &self,
+        tenant: TenantId,
+        id: Uuid,
+        command: RecoveryCommand,
+    ) -> Result<RecoveryOutcome, TripError> {
+        recovery::resolve(self, tenant, id, command).await
+    }
     async fn trip_ready(&self) -> Result<(), TripError> {
         for query in [
             "SELECT 1 FROM spector_trips LIMIT 1",
             "SELECT 1 FROM spector_trip_journal LIMIT 1",
+            "SELECT 1 FROM spector_trip_control LIMIT 1",
+            "SELECT 1 FROM spector_trip_recovery_events LIMIT 1",
         ] {
             sqlx::query(query)
                 .execute(&self.pool)

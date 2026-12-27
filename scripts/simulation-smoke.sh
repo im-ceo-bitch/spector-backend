@@ -15,7 +15,7 @@ trap cleanup EXIT
 binary="${SPECTOR_SMOKE_BINARY:-target/debug/spector-backend}"
 map="${SPECTOR_MAP_DATA_BINARY:-target/debug/spector-map-data}"
 graph="${SPECTOR_GRAPH_BINARY:-target/debug/spector-road-graph}"
-"$map" --root "$work/maps" sync examples/road-graph/manifest.json --activate > "$work/catalog.log"
+"$map" --root "$work/maps" sync maps/examples/road-graph/manifest.json --activate > "$work/catalog.log"
 "$graph" build --map-root "$work/maps" --region saudi-synthetic --release v1 --dataset osm --output "$work/graph.json" > "$work/graph.log"
 export SPECTOR_TRAFFIC_GRAPH_PATH="$work/graph.json"
 export SMOKE_TENANT SMOKE_OTHER SMOKE_TOKEN SMOKE_OTHER_TOKEN SMOKE_READ_TOKEN
@@ -60,7 +60,7 @@ def uid(): return str(uuid.uuid4())
 from copy import deepcopy
 base='/v1/sandbox/runs'
 assert 'simulation_sandbox_rest_v1' in call('/v1/info')['capabilities']
-s=json.load(open('examples/simulation/riyadh-airport.json'))
+s=json.load(open('labs/examples/simulation/riyadh-airport.json'))
 s['phases']=s['phases'][:1];s['phases'][0]['duration_seconds']=600;s['phases'][0]['requests']=300
 rid=uid(); req={'run_id':rid,'scenario':s}
 before=call('/v1/trips')
@@ -104,7 +104,7 @@ ev=g['report']['route_evidence']
 assert ev['kind']=='pinned_graph_centroids' and ev['graph_sha256']==p['tariff']['graph_sha256']
 assert ev['reachable_off_diagonal']>=1,ev
 # Cancellation of large workload; capacity bounded while it is in progress.
-large=json.load(open('examples/simulation/million-requests.json'))
+large=json.load(open('labs/examples/simulation/million-requests.json'))
 lid=uid();call(base,{'run_id':lid,'scenario':large},expect=202)
 call(base,{'run_id':uid(),'scenario':large},expect=429)
 cancel=call(base+'/'+lid+'/cancel',{})

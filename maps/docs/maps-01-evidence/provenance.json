@@ -1,0 +1,96 @@
+{
+  "manifest_file_sha256": "89fb2fc04ae4b635e19ecfa5df727f21639238b0f0dc65cf56673bf2aa53afa8",
+  "osm_extraction": {
+    "encoder": {
+      "encoder": "pyosmium 4.4.0",
+      "written": {
+        "n": 1054073,
+        "r": 851,
+        "w": 232292
+      }
+    },
+    "relation_types": [
+      "restriction"
+    ],
+    "scope": "bbox with reference-complete spillover; not administrative boundary",
+    "selection": {
+      "max_ids": 4000000,
+      "nodes_inside": 1038072,
+      "requested_nodes": 1054073,
+      "requested_relations": 851,
+      "requested_restrictions": 345,
+      "requested_ways": 232292
+    },
+    "strategy": "sparse",
+    "tool": "osmium version 1.18.0\nlibosmium version 2.22.0\nSupported PBF compression types: none zlib lz4\n\nCopyright (C) 2013-2025  Jochen Topf <jochen@topf.org>\nLicense: GNU GENERAL PUBLIC LICENSE Version 3 <https://gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n"
+  },
+  "overture_inputs": [
+    {
+      "attribution": "Overture Maps Foundation; source attribution per feature; CDLA-Permissive-2.0 sources only",
+      "bytes": 4577884,
+      "dataset": "overture-places-cdla",
+      "extraction": {
+        "bbox": [
+          46.45,
+          24.45,
+          47.05,
+          25.05
+        ],
+        "duckdb": "2.0.1",
+        "license_policy": "all sources explicitly CDLA-Permissive-2.0",
+        "profile_region": "sa-riyadh-ruh",
+        "query": "SELECT *\n               FROM read_parquet('s3://overturemaps-us-west-2/release/2026-12-16.0/theme=places/type=place/*.parquet', hive_partitioning=1)\n               WHERE bbox.xmin <= 47.05 AND bbox.xmax >= 46.45\n                 AND bbox.ymin <= 25.05 AND bbox.ymax >= 24.45\n                 AND len(sources) > 0\n                 AND len(list_filter(sources, lambda src:\n                     src.license IS NULL OR src.license != 'CDLA-Permissive-2.0')) = 0",
+        "records": 39671
+      },
+      "license": "CDLA-Permissive-2.0",
+      "sha256": "3a7de9e03a36f9be5fc85cf0165e70036cbb8b96f2f582407a512060765c3f58",
+      "source_url": "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-12-16.0/theme=places/type=place/",
+      "theme": "places",
+      "upstream_release": "2026-12-16.0"
+    }
+  ],
+  "profile": {
+    "bbox": [
+      46.45,
+      24.45,
+      47.05,
+      25.05
+    ],
+    "description": "Riyadh metropolitan pilot and RUH airport; engineering bounding box, not an administrative boundary or coverage guarantee",
+    "osm": {
+      "bytes": 258987906,
+      "dataset": "osm-riyadh",
+      "sha256": "4b826b1125f85268558a9c3be5adf24f621020177406bd6bc94f33546f8ac0eb",
+      "source_url": "https://download.geofabrik.de/asia/gcc-states/gcc-states-261224.osm.pbf",
+      "timestamp": "2026-12-24T21:21:14Z",
+      "upstream_release": "geofabrik-gcc-261224"
+    },
+    "region": "sa-riyadh-ruh",
+    "schema_version": 1
+  },
+  "region": "sa-riyadh-ruh",
+  "release": "2026-12-24-map01",
+  "schema_version": 1,
+  "steps": [
+    {
+      "elapsed_seconds": 0.206,
+      "sampled_peak_group_rss_bytes": 1662976,
+      "step": "osmium-version"
+    },
+    {
+      "elapsed_seconds": 0.205,
+      "sampled_peak_group_rss_bytes": 1982464,
+      "step": "osm-timestamp"
+    },
+    {
+      "elapsed_seconds": 102.95,
+      "sampled_peak_group_rss_bytes": 61906944,
+      "step": "osm-select"
+    },
+    {
+      "elapsed_seconds": 12.433,
+      "sampled_peak_group_rss_bytes": 2052235264,
+      "step": "osm-extract"
+    }
+  ]
+}

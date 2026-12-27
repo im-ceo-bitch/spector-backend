@@ -1,0 +1,660 @@
+{
+  "data": {
+    "anchors": [
+      {
+        "dropoff_e7": [
+          467175106,
+          249637375
+        ],
+        "dropoff_osm_node": 13316663460,
+        "pickup_e7": [
+          466980837,
+          249569798
+        ],
+        "pickup_osm_node": 4844489794,
+        "zone_id": "ruh"
+      },
+      {
+        "dropoff_e7": [
+          466503385,
+          248194894
+        ],
+        "dropoff_osm_node": 6085538483,
+        "pickup_e7": [
+          466298401,
+          248099055
+        ],
+        "pickup_osm_node": 2364401098,
+        "zone_id": "north"
+      },
+      {
+        "dropoff_e7": [
+          466999983,
+          247001880
+        ],
+        "dropoff_osm_node": 471176111,
+        "pickup_e7": [
+          466796307,
+          247101825
+        ],
+        "pickup_osm_node": 470348195,
+        "zone_id": "center"
+      },
+      {
+        "dropoff_e7": [
+          468101635,
+          247500163
+        ],
+        "dropoff_osm_node": 5033574423,
+        "pickup_e7": [
+          467900709,
+          247398380
+        ],
+        "pickup_osm_node": 685210509,
+        "zone_id": "east"
+      },
+      {
+        "dropoff_e7": [
+          467498113,
+          246305727
+        ],
+        "dropoff_osm_node": 2302504823,
+        "pickup_e7": [
+          467297854,
+          246197731
+        ],
+        "pickup_osm_node": 2302738828,
+        "zone_id": "south"
+      }
+    ],
+    "avoid_tolls": false,
+    "cost_model": "saudi-taxi-static-v1",
+    "graph_profile": "saudi-taxi-v1",
+    "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+    "passenger": [
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 11823,
+            "seconds": 1653
+          },
+          "origin_snap_cm": 1,
+          "segments": 132,
+          "segments_without_posted_speed": 132,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 25283,
+            "seconds": 1501
+          },
+          "origin_snap_cm": 1,
+          "segments": 245,
+          "segments_without_posted_speed": 101,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 39840,
+            "seconds": 1818
+          },
+          "origin_snap_cm": 1,
+          "segments": 306,
+          "segments_without_posted_speed": 139,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 39319,
+            "seconds": 1777
+          },
+          "origin_snap_cm": 1,
+          "segments": 272,
+          "segments_without_posted_speed": 154,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 43564,
+            "seconds": 2175
+          },
+          "origin_snap_cm": 1,
+          "segments": 395,
+          "segments_without_posted_speed": 194,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 34688,
+            "seconds": 3043
+          },
+          "origin_snap_cm": 1,
+          "segments": 340,
+          "segments_without_posted_speed": 171,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 3189,
+            "seconds": 273
+          },
+          "origin_snap_cm": 1,
+          "segments": 32,
+          "segments_without_posted_speed": 9,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 17049,
+            "seconds": 1028
+          },
+          "origin_snap_cm": 1,
+          "segments": 219,
+          "segments_without_posted_speed": 41,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 34091,
+            "seconds": 1701
+          },
+          "origin_snap_cm": 1,
+          "segments": 318,
+          "segments_without_posted_speed": 146,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 27320,
+            "seconds": 1511
+          },
+          "origin_snap_cm": 1,
+          "segments": 283,
+          "segments_without_posted_speed": 151,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 44939,
+            "seconds": 3197
+          },
+          "origin_snap_cm": 1,
+          "segments": 324,
+          "segments_without_posted_speed": 110,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 20398,
+            "seconds": 1172
+          },
+          "origin_snap_cm": 1,
+          "segments": 198,
+          "segments_without_posted_speed": 37,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 4418,
+            "seconds": 355
+          },
+          "origin_snap_cm": 1,
+          "segments": 123,
+          "segments_without_posted_speed": 22,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 21081,
+            "seconds": 1121
+          },
+          "origin_snap_cm": 1,
+          "segments": 283,
+          "segments_without_posted_speed": 102,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 16133,
+            "seconds": 968
+          },
+          "origin_snap_cm": 1,
+          "segments": 268,
+          "segments_without_posted_speed": 136,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 44030,
+            "seconds": 3065
+          },
+          "origin_snap_cm": 0,
+          "segments": 302,
+          "segments_without_posted_speed": 159,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 26541,
+            "seconds": 1664
+          },
+          "origin_snap_cm": 0,
+          "segments": 263,
+          "segments_without_posted_speed": 92,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 14244,
+            "seconds": 834
+          },
+          "origin_snap_cm": 0,
+          "segments": 177,
+          "segments_without_posted_speed": 106,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 3396,
+            "seconds": 386
+          },
+          "origin_snap_cm": 0,
+          "segments": 49,
+          "segments_without_posted_speed": 49,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 17968,
+            "seconds": 1191
+          },
+          "origin_snap_cm": 0,
+          "segments": 266,
+          "segments_without_posted_speed": 161,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 55001,
+            "seconds": 3686
+          },
+          "origin_snap_cm": 1,
+          "segments": 486,
+          "segments_without_posted_speed": 306,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 32539,
+            "seconds": 1780
+          },
+          "origin_snap_cm": 1,
+          "segments": 320,
+          "segments_without_posted_speed": 141,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 10814,
+            "seconds": 777
+          },
+          "origin_snap_cm": 1,
+          "segments": 217,
+          "segments_without_posted_speed": 213,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 23544,
+            "seconds": 1337
+          },
+          "origin_snap_cm": 1,
+          "segments": 296,
+          "segments_without_posted_speed": 241,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 2982,
+            "seconds": 307
+          },
+          "origin_snap_cm": 1,
+          "segments": 78,
+          "segments_without_posted_speed": 78,
+          "status": "reachable"
+        }
+      ]
+    ],
+    "pickup": [
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 9526,
+            "seconds": 1435
+          },
+          "origin_snap_cm": 1,
+          "segments": 62,
+          "segments_without_posted_speed": 62,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 37894,
+            "seconds": 3065
+          },
+          "origin_snap_cm": 1,
+          "segments": 365,
+          "segments_without_posted_speed": 210,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 46170,
+            "seconds": 3161
+          },
+          "origin_snap_cm": 1,
+          "segments": 384,
+          "segments_without_posted_speed": 202,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 0,
+          "leg": {
+            "meters": 45375,
+            "seconds": 3071
+          },
+          "origin_snap_cm": 1,
+          "segments": 355,
+          "segments_without_posted_speed": 245,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 58587,
+            "seconds": 3580
+          },
+          "origin_snap_cm": 1,
+          "segments": 446,
+          "segments_without_posted_speed": 267,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 23617,
+            "seconds": 1498
+          },
+          "origin_snap_cm": 1,
+          "segments": 276,
+          "segments_without_posted_speed": 123,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 3908,
+            "seconds": 432
+          },
+          "origin_snap_cm": 1,
+          "segments": 59,
+          "segments_without_posted_speed": 32,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 16755,
+            "seconds": 1050
+          },
+          "origin_snap_cm": 1,
+          "segments": 199,
+          "segments_without_posted_speed": 51,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 0,
+          "leg": {
+            "meters": 27119,
+            "seconds": 1621
+          },
+          "origin_snap_cm": 1,
+          "segments": 264,
+          "segments_without_posted_speed": 104,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 28825,
+            "seconds": 1624
+          },
+          "origin_snap_cm": 1,
+          "segments": 307,
+          "segments_without_posted_speed": 132,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 41162,
+            "seconds": 1929
+          },
+          "origin_snap_cm": 1,
+          "segments": 351,
+          "segments_without_posted_speed": 153,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 18934,
+            "seconds": 1289
+          },
+          "origin_snap_cm": 1,
+          "segments": 275,
+          "segments_without_posted_speed": 67,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 3836,
+            "seconds": 358
+          },
+          "origin_snap_cm": 1,
+          "segments": 115,
+          "segments_without_posted_speed": 20,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 0,
+          "leg": {
+            "meters": 14499,
+            "seconds": 863
+          },
+          "origin_snap_cm": 1,
+          "segments": 194,
+          "segments_without_posted_speed": 129,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 10920,
+            "seconds": 769
+          },
+          "origin_snap_cm": 1,
+          "segments": 226,
+          "segments_without_posted_speed": 208,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 37932,
+            "seconds": 1775
+          },
+          "origin_snap_cm": 1,
+          "segments": 266,
+          "segments_without_posted_speed": 119,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 33997,
+            "seconds": 1869
+          },
+          "origin_snap_cm": 1,
+          "segments": 306,
+          "segments_without_posted_speed": 112,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 18948,
+            "seconds": 1029
+          },
+          "origin_snap_cm": 1,
+          "segments": 236,
+          "segments_without_posted_speed": 65,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 0,
+          "leg": {
+            "meters": 4159,
+            "seconds": 376
+          },
+          "origin_snap_cm": 1,
+          "segments": 61,
+          "segments_without_posted_speed": 61,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 22839,
+            "seconds": 1298
+          },
+          "origin_snap_cm": 1,
+          "segments": 299,
+          "segments_without_posted_speed": 215,
+          "status": "reachable"
+        }
+      ],
+      [
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 45148,
+            "seconds": 2278
+          },
+          "origin_snap_cm": 1,
+          "segments": 341,
+          "segments_without_posted_speed": 162,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 28951,
+            "seconds": 1747
+          },
+          "origin_snap_cm": 1,
+          "segments": 327,
+          "segments_without_posted_speed": 159,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 14517,
+            "seconds": 931
+          },
+          "origin_snap_cm": 1,
+          "segments": 232,
+          "segments_without_posted_speed": 124,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 0,
+          "leg": {
+            "meters": 18080,
+            "seconds": 1258
+          },
+          "origin_snap_cm": 1,
+          "segments": 280,
+          "segments_without_posted_speed": 175,
+          "status": "reachable"
+        },
+        {
+          "destination_snap_cm": 1,
+          "leg": {
+            "meters": 3460,
+            "seconds": 289
+          },
+          "origin_snap_cm": 1,
+          "segments": 63,
+          "segments_without_posted_speed": 63,
+          "status": "reachable"
+        }
+      ]
+    ],
+    "schema_version": 1,
+    "source": {
+      "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+      "dataset": "osm-riyadh",
+      "license": "ODbL-1.0",
+      "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+      "map_release": "2026-12-24-map01",
+      "region": "sa-riyadh-ruh",
+      "upstream_release": "geofabrik-gcc-261224"
+    }
+  },
+  "network_sha256": "f7a68a6645c54d2c93b275c412b5bf5db75f182dd070699482f95e1b160980e4"
+}

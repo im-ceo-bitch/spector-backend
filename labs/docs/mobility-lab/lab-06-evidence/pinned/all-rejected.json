@@ -1,0 +1,5256 @@
+{
+  "run_id": "ca8bca67-b26a-43f0-a67b-6396b0881cb6",
+  "scenario_name": "Jeddah\u2013Makkah synthetic pilgrim corridor",
+  "scenario_sha256": "3dfa3570b809bddbbe90ce57eafddf6b002b454cb63604232513e85a12533f07",
+  "seed": 42,
+  "fleet_size": 1030,
+  "total_requests": 4500,
+  "processed_requests": 4500,
+  "status": "completed",
+  "cancellation_requested": false,
+  "created_at_ms": 1798233695732,
+  "started_at_ms": 1798233695999,
+  "finished_at_ms": 1798233696109,
+  "submitted_build": "lab06-qa-core06-maps05",
+  "execution_build": "lab06-qa-core06-maps05",
+  "error_code": null,
+  "generation": null,
+  "twin": {
+    "street_hail_bps": 3500,
+    "driver_reject_bps": 10000,
+    "passenger_cancel_bps": 300,
+    "pickup_failure_bps": 100,
+    "initial_offline_bps": 800,
+    "offer_seconds": 15,
+    "patience_seconds": 600,
+    "recovery_seconds": 300,
+    "airport_fifo": true
+  },
+  "spatial": null,
+  "benchmark": null,
+  "commercial": {
+    "version": 1,
+    "distance_per_km_halalas": 65,
+    "busy_per_hour_halalas": 1800,
+    "fleet_per_hour_halalas": 400,
+    "platform_per_completed_halalas": 50,
+    "low_cost_bps": 8000,
+    "high_cost_bps": 12000
+  },
+  "scenario": {
+    "name": "Jeddah\u2013Makkah synthetic pilgrim corridor",
+    "seed": 42,
+    "start_at_ms": 1797915600000,
+    "tick_seconds": 30,
+    "batch_size": 12,
+    "max_pickup_seconds": 900,
+    "pickup_sla_seconds": 480,
+    "zones": [
+      {
+        "id": "jed",
+        "name": "Jeddah airport / \u0645\u0637\u0627\u0631 \u062c\u062f\u0629",
+        "center": {
+          "lon": 39.16,
+          "lat": 21.67
+        },
+        "initial_vehicles": 330,
+        "local_pickup": {
+          "meters": 1200,
+          "seconds": 180
+        },
+        "local_ride": {
+          "meters": 8000,
+          "seconds": 720
+        }
+      },
+      {
+        "id": "jeddah",
+        "name": "Jeddah city / \u062c\u062f\u0629",
+        "center": {
+          "lon": 39.19,
+          "lat": 21.54
+        },
+        "initial_vehicles": 200,
+        "local_pickup": {
+          "meters": 1100,
+          "seconds": 150
+        },
+        "local_ride": {
+          "meters": 6000,
+          "seconds": 600
+        }
+      },
+      {
+        "id": "makkah",
+        "name": "Makkah outskirts / \u0645\u0643\u0629",
+        "center": {
+          "lon": 39.83,
+          "lat": 21.42
+        },
+        "initial_vehicles": 500,
+        "local_pickup": {
+          "meters": 1300,
+          "seconds": 200
+        },
+        "local_ride": {
+          "meters": 7000,
+          "seconds": 840
+        }
+      }
+    ],
+    "phases": [
+      {
+        "name": "Arrival surge",
+        "duration_seconds": 7200,
+        "requests": 1500,
+        "traffic_bps": 11000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 80
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 20
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 15
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 30
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 10
+          }
+        ]
+      },
+      {
+        "name": "Regional return",
+        "duration_seconds": 14400,
+        "requests": 3000,
+        "traffic_bps": 12500,
+        "flows": [
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 50
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 25
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 25
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 15
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 25
+          }
+        ]
+      }
+    ],
+    "routes": {
+      "kind": "assumed",
+      "rows": [
+        [
+          null,
+          {
+            "meters": 19000,
+            "seconds": 1140
+          },
+          {
+            "meters": 90000,
+            "seconds": 5100
+          }
+        ],
+        [
+          {
+            "meters": 18500,
+            "seconds": 1200
+          },
+          null,
+          {
+            "meters": 82000,
+            "seconds": 4800
+          }
+        ],
+        [
+          {
+            "meters": 92000,
+            "seconds": 5400
+          },
+          {
+            "meters": 83000,
+            "seconds": 4920
+          },
+          null
+        ]
+      ]
+    },
+    "tariff": {
+      "id": "c8c8a477-e636-4aca-9df5-ab95f70c7306",
+      "code": "synthetic-jeddah-makkah",
+      "version": 1,
+      "market": "saudi_national",
+      "service_class": "comfort",
+      "kind": "app_upfront",
+      "source": "synthetic",
+      "approval_ref": "no-operator-approval-demo-only",
+      "graph_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "valid_from_ms": 1700000000000,
+      "valid_until_ms": 1800000000000,
+      "quote_ttl_seconds": 120,
+      "base_halalas": 500,
+      "per_km_halalas": 160,
+      "per_minute_halalas": 35,
+      "booking_halalas": 100,
+      "fixed_discount_halalas": 0,
+      "multiplier_bps": 10000,
+      "max_multiplier_bps": 10000,
+      "min_halalas": 1000,
+      "max_halalas": 100000,
+      "tax": {
+        "mode": "inclusive",
+        "vat_bps": 1500,
+        "treatment_ref": "synthetic-demo-only"
+      },
+      "platform_share_bps": 1500,
+      "avoid_tolls": false
+    },
+    "economics": {
+      "cost_per_km_halalas": 65,
+      "cost_per_busy_hour_halalas": 1800
+    }
+  },
+  "report": {
+    "baseline": {
+      "airport_offers": 1486,
+      "airport_queue_wait_seconds_sum": 5631120,
+      "app": {
+        "accepted": 0,
+        "active_at_horizon": 4,
+        "boarded": 0,
+        "completed": 0,
+        "driver_rejected": 2886,
+        "no_route": 0,
+        "no_supply": 0,
+        "offered": 2890,
+        "passenger_cancelled": 0,
+        "pickup_failed": 0,
+        "requests": 2890
+      },
+      "event_count": 9067,
+      "event_sha256": "ebf02a92c41d3cc1360b75bd4c5ea607022c0f4197782694634886a7544991bc",
+      "fleet_state_seconds": [
+        22158405,
+        67395,
+        0,
+        0,
+        22200
+      ],
+      "horizon_ledger": {
+        "busy_seconds": 67395,
+        "completed": 0,
+        "empty_meters": 0,
+        "fleet_seconds": 22248000,
+        "occupied_meters": 0,
+        "occupied_seconds": 0,
+        "revenue": {
+          "gross_halalas": 0,
+          "net_halalas": 0,
+          "platform_halalas": 0,
+          "supplier_halalas": 0,
+          "vat_halalas": 0
+        }
+      },
+      "p50_pickup_seconds": null,
+      "p95_pickup_seconds": null,
+      "policy": "greedy_nearest_eta_hybrid",
+      "snapshots": [
+        {
+          "available_by_zone": [
+            310,
+            190,
+            456
+          ],
+          "fleet": {
+            "airport_idle": 310,
+            "idle": 956,
+            "occupied": 0,
+            "offering": 0,
+            "offline": 74,
+            "pickup": 0
+          },
+          "second": 0
+        },
+        {
+          "available_by_zone": [
+            324,
+            199,
+            500
+          ],
+          "fleet": {
+            "airport_idle": 324,
+            "idle": 1023,
+            "occupied": 0,
+            "offering": 7,
+            "offline": 0,
+            "pickup": 0
+          },
+          "second": 7200
+        },
+        {
+          "available_by_zone": [
+            329,
+            199,
+            495
+          ],
+          "fleet": {
+            "airport_idle": 329,
+            "idle": 1023,
+            "occupied": 0,
+            "offering": 7,
+            "offline": 0,
+            "pickup": 0
+          },
+          "second": 21600
+        }
+      ],
+      "street": {
+        "accepted": 0,
+        "active_at_horizon": 3,
+        "boarded": 0,
+        "completed": 0,
+        "driver_rejected": 1607,
+        "no_route": 0,
+        "no_supply": 0,
+        "offered": 1610,
+        "passenger_cancelled": 0,
+        "pickup_failed": 0,
+        "requests": 1610
+      },
+      "trace": [
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 0,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 330,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 2,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 0,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 3,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 1,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 4,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 2,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 5,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 3,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 1,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 530,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 0,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 330,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 2,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 0,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 3,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 1,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 4,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 2,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 5,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 3,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 1,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 530,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 6,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 4,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 8,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 531,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 9,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 5,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 10,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 6,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 7,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 532,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 11,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 534,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 6,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 4,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 8,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 531,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 9,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 5,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 10,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 6,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 7,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 532,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 11,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 534,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 12,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 535,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 13,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 7,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 14,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 331,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 15,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 9,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 16,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 10,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 17,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 11,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 12,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 535,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 13,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 7,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 14,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 331,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 15,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 9,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 16,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 10,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 17,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 11,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 18,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 12,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 19,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 13,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 20,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 14,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 21,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 16,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 23,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 17,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 24,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 18,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 22,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 332,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 18,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 12,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 19,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 13,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 20,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 14,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 21,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 16,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 23,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 17,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 24,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 18,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 22,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 332,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 25,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 19,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 27,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 536,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 29,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 333,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 30,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 334,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 26,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 537,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 28,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 335,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 25,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 19,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 27,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 536,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 29,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 333,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 30,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 334,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 26,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 537,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 28,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 335,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 31,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 20,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 32,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 22,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 33,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 23,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 36,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 24,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 34,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 538,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 35,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 336,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 31,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 20,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 32,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 22,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 33,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 23,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 36,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 24,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 34,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 538,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 35,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 336,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 37,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 25,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 39,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 337,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 40,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 539,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 42,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 26,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 38,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 540,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 41,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 541,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 37,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 25,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 39,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 337,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 40,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 539,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 42,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 26,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 38,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 540,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 41,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 541,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 46,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 28,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 48,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 29,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 43,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 542,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 44,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 543,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 45,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 338,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 47,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 544,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 49,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 545,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 46,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 28,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 48,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 29,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 43,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 542,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 44,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 543,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 45,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 338,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 47,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 544,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 49,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 545,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 50,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 30,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 51,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 31,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 52,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 32,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 53,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 33,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 54,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 34,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 55,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 35,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 50,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 30,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 51,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 31,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 52,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 32,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 53,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 33,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 54,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 34,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 55,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 35,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 8,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 15,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 21,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 27,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 48,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 61,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 68,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 78,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 84,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 89,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 161,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 165,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 185,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 193,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 219,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 225,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 257,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 266,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 297,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 309,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 339,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 342,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 371,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 375,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 380,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 473,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 480,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 485,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 499,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 511,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 533,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 574,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 595,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 611,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 618,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 640,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 663,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 677,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 678,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 686,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 689,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 700,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 703,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 705,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 710,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 722,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 729,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 746,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 766,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 800,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 811,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 815,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 818,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 829,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 832,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 833,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 843,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 850,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 852,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 858,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 863,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 864,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 874,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 896,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 907,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 908,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 915,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 920,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 930,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 944,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 949,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 964,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 967,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 1009,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 58,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 340,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 59,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 36,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 60,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 37,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 61,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 38,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 56,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 341,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 57,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 546,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 58,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 340,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 59,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 36,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 60,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 37,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 61,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 38,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 56,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 341,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 57,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 546,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 62,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 547,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 63,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 39,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 64,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 40,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 65,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 41,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 66,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 42,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 67,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 43,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 62,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 547,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 63,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 39,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 64,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 40,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 65,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 41,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 66,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 42,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 67,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 43,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 68,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 44,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 69,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 45,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 70,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 46,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 71,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 47,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 74,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 49,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 72,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 343,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 73,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 548,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 68,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 44,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 69,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 45,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 70,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 46,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 71,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 47,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 74,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 49,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 72,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 343,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 73,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 548,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 75,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 50,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 76,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 51,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 77,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 549,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 78,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 550,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 79,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 52,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 80,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 53,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 75,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 50,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 76,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 51,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 77,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 549,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 78,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 550,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 79,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 52,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 80,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 53,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 81,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 54,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 83,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 55,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 85,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 56,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 86,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 57,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 82,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 551,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 84,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 552,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 81,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 54,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 83,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 55,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 85,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 56,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 86,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 57,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 82,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 551,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 84,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 552,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 87,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 58,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 88,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 553,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 89,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 59,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 90,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 60,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 91,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 62,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 92,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 554,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 87,
+          "second": 465,
+          "to": "idle",
+          "vehicle_id": 58,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 88,
+          "second": 465,
+          "to": "idle",
+          "vehicle_id": 553,
+          "zone": 2
+        }
+      ]
+    },
+    "commercial": {
+      "pair": {
+        "baseline": {
+          "cases": [
+            {
+              "busy_halalas": 26958,
+              "combined_contribution_halalas": -2004558,
+              "cost_bps": 8000,
+              "distance_halalas": 0,
+              "fleet_halalas": 1977600,
+              "platform_contribution_halalas": 0,
+              "platform_cost_halalas": 0,
+              "supplier_contribution_halalas": -2004558
+            },
+            {
+              "busy_halalas": 33698,
+              "combined_contribution_halalas": -2505698,
+              "cost_bps": 10000,
+              "distance_halalas": 0,
+              "fleet_halalas": 2472000,
+              "platform_contribution_halalas": 0,
+              "platform_cost_halalas": 0,
+              "supplier_contribution_halalas": -2505698
+            },
+            {
+              "busy_halalas": 40437,
+              "combined_contribution_halalas": -3006837,
+              "cost_bps": 12000,
+              "distance_halalas": 0,
+              "fleet_halalas": 2966400,
+              "platform_contribution_halalas": 0,
+              "platform_cost_halalas": 0,
+              "supplier_contribution_halalas": -3006837
+            }
+          ],
+          "empty_share_bps": null,
+          "gross_per_completed_halalas": null,
+          "ledger": {
+            "busy_seconds": 67395,
+            "completed": 0,
+            "empty_meters": 0,
+            "fleet_seconds": 22248000,
+            "occupied_meters": 0,
+            "occupied_seconds": 0,
+            "revenue": {
+              "gross_halalas": 0,
+              "net_halalas": 0,
+              "platform_halalas": 0,
+              "supplier_halalas": 0,
+              "vat_halalas": 0
+            }
+          },
+          "occupied_share_bps": 0,
+          "utilization_bps": 30
+        },
+        "spector": {
+          "cases": [
+            {
+              "busy_halalas": 26958,
+              "combined_contribution_halalas": -2004558,
+              "cost_bps": 8000,
+              "distance_halalas": 0,
+              "fleet_halalas": 1977600,
+              "platform_contribution_halalas": 0,
+              "platform_cost_halalas": 0,
+              "supplier_contribution_halalas": -2004558
+            },
+            {
+              "busy_halalas": 33698,
+              "combined_contribution_halalas": -2505698,
+              "cost_bps": 10000,
+              "distance_halalas": 0,
+              "fleet_halalas": 2472000,
+              "platform_contribution_halalas": 0,
+              "platform_cost_halalas": 0,
+              "supplier_contribution_halalas": -2505698
+            },
+            {
+              "busy_halalas": 40437,
+              "combined_contribution_halalas": -3006837,
+              "cost_bps": 12000,
+              "distance_halalas": 0,
+              "fleet_halalas": 2966400,
+              "platform_contribution_halalas": 0,
+              "platform_cost_halalas": 0,
+              "supplier_contribution_halalas": -3006837
+            }
+          ],
+          "empty_share_bps": null,
+          "gross_per_completed_halalas": null,
+          "ledger": {
+            "busy_seconds": 67395,
+            "completed": 0,
+            "empty_meters": 0,
+            "fleet_seconds": 22248000,
+            "occupied_meters": 0,
+            "occupied_seconds": 0,
+            "revenue": {
+              "gross_halalas": 0,
+              "net_halalas": 0,
+              "platform_halalas": 0,
+              "supplier_halalas": 0,
+              "vat_halalas": 0
+            }
+          },
+          "occupied_share_bps": 0,
+          "utilization_bps": 30
+        }
+      },
+      "snapshot": {
+        "basis": "synthetic_horizon_completion_v1",
+        "currency": "SAR",
+        "plan": {
+          "busy_per_hour_halalas": 1800,
+          "distance_per_km_halalas": 65,
+          "fleet_per_hour_halalas": 400,
+          "high_cost_bps": 12000,
+          "low_cost_bps": 8000,
+          "platform_per_completed_halalas": 50,
+          "version": 1
+        },
+        "plan_sha256": "ded08623337390b860e696712816af0acd0006d18590eb82064ffd73d142a196",
+        "synthetic": true,
+        "tariff": {
+          "approval_ref": "no-operator-approval-demo-only",
+          "avoid_tolls": false,
+          "base_halalas": 500,
+          "booking_halalas": 100,
+          "code": "synthetic-jeddah-makkah",
+          "fixed_discount_halalas": 0,
+          "graph_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "id": "c8c8a477-e636-4aca-9df5-ab95f70c7306",
+          "kind": "app_upfront",
+          "market": "saudi_national",
+          "max_halalas": 100000,
+          "max_multiplier_bps": 10000,
+          "min_halalas": 1000,
+          "multiplier_bps": 10000,
+          "per_km_halalas": 160,
+          "per_minute_halalas": 35,
+          "platform_share_bps": 1500,
+          "quote_ttl_seconds": 120,
+          "service_class": "comfort",
+          "source": "synthetic",
+          "tax": {
+            "mode": "inclusive",
+            "treatment_ref": "synthetic-demo-only",
+            "vat_bps": 1500
+          },
+          "valid_from_ms": 1700000000000,
+          "valid_until_ms": 1800000000000,
+          "version": 1
+        },
+        "tariff_sha256": "8afaa31c792120c8e44565d605d529a22907e5457ceb746cbaaae748d2f2ff82",
+        "version": 1
+      }
+    },
+    "engine_version": "0.18.0",
+    "fleet_size": 1030,
+    "horizon_seconds": 21600,
+    "od_workload_sha256": "0f1caa0c19430a7c063b2cdf10d7c54b6340a397f1db98601ae61428b61ffee8",
+    "report_kind": "hybrid_twin",
+    "route_evidence": {
+      "kind": "assumed"
+    },
+    "runtime_mode": "sandbox",
+    "scenario_name": "Jeddah\u2013Makkah synthetic pilgrim corridor",
+    "scenario_sha256": "3dfa3570b809bddbbe90ce57eafddf6b002b454cb63604232513e85a12533f07",
+    "schema_version": 1,
+    "seed": 42,
+    "spector": {
+      "airport_offers": 1486,
+      "airport_queue_wait_seconds_sum": 5631120,
+      "app": {
+        "accepted": 0,
+        "active_at_horizon": 4,
+        "boarded": 0,
+        "completed": 0,
+        "driver_rejected": 2886,
+        "no_route": 0,
+        "no_supply": 0,
+        "offered": 2890,
+        "passenger_cancelled": 0,
+        "pickup_failed": 0,
+        "requests": 2890
+      },
+      "event_count": 9067,
+      "event_sha256": "ebf02a92c41d3cc1360b75bd4c5ea607022c0f4197782694634886a7544991bc",
+      "fleet_state_seconds": [
+        22158405,
+        67395,
+        0,
+        0,
+        22200
+      ],
+      "horizon_ledger": {
+        "busy_seconds": 67395,
+        "completed": 0,
+        "empty_meters": 0,
+        "fleet_seconds": 22248000,
+        "occupied_meters": 0,
+        "occupied_seconds": 0,
+        "revenue": {
+          "gross_halalas": 0,
+          "net_halalas": 0,
+          "platform_halalas": 0,
+          "supplier_halalas": 0,
+          "vat_halalas": 0
+        }
+      },
+      "p50_pickup_seconds": null,
+      "p95_pickup_seconds": null,
+      "policy": "spector_max_cardinality_min_eta_hybrid",
+      "snapshots": [
+        {
+          "available_by_zone": [
+            310,
+            190,
+            456
+          ],
+          "fleet": {
+            "airport_idle": 310,
+            "idle": 956,
+            "occupied": 0,
+            "offering": 0,
+            "offline": 74,
+            "pickup": 0
+          },
+          "second": 0
+        },
+        {
+          "available_by_zone": [
+            324,
+            199,
+            500
+          ],
+          "fleet": {
+            "airport_idle": 324,
+            "idle": 1023,
+            "occupied": 0,
+            "offering": 7,
+            "offline": 0,
+            "pickup": 0
+          },
+          "second": 7200
+        },
+        {
+          "available_by_zone": [
+            329,
+            199,
+            495
+          ],
+          "fleet": {
+            "airport_idle": 329,
+            "idle": 1023,
+            "occupied": 0,
+            "offering": 7,
+            "offline": 0,
+            "pickup": 0
+          },
+          "second": 21600
+        }
+      ],
+      "street": {
+        "accepted": 0,
+        "active_at_horizon": 3,
+        "boarded": 0,
+        "completed": 0,
+        "driver_rejected": 1607,
+        "no_route": 0,
+        "no_supply": 0,
+        "offered": 1610,
+        "passenger_cancelled": 0,
+        "pickup_failed": 0,
+        "requests": 1610
+      },
+      "trace": [
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 0,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 330,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 2,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 0,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 3,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 1,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 4,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 2,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 5,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 3,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 1,
+          "second": 30,
+          "to": "offering",
+          "vehicle_id": 530,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 0,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 330,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 2,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 0,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 3,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 1,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 4,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 2,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 5,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 3,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 1,
+          "second": 45,
+          "to": "idle",
+          "vehicle_id": 530,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 6,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 4,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 8,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 531,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 9,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 5,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 10,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 6,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 7,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 532,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 11,
+          "second": 60,
+          "to": "offering",
+          "vehicle_id": 534,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 6,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 4,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 8,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 531,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 9,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 5,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 10,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 6,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 7,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 532,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 11,
+          "second": 75,
+          "to": "idle",
+          "vehicle_id": 534,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 12,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 535,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 13,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 7,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 14,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 331,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 15,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 9,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 16,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 10,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 17,
+          "second": 90,
+          "to": "offering",
+          "vehicle_id": 11,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 12,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 535,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 13,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 7,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 14,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 331,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 15,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 9,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 16,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 10,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 17,
+          "second": 105,
+          "to": "idle",
+          "vehicle_id": 11,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 18,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 12,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 19,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 13,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 20,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 14,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 21,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 16,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 23,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 17,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 24,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 18,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 22,
+          "second": 120,
+          "to": "offering",
+          "vehicle_id": 332,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 18,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 12,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 19,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 13,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 20,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 14,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 21,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 16,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 23,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 17,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 24,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 18,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 22,
+          "second": 135,
+          "to": "idle",
+          "vehicle_id": 332,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 25,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 19,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 27,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 536,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 29,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 333,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 30,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 334,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 26,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 537,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 28,
+          "second": 150,
+          "to": "offering",
+          "vehicle_id": 335,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 25,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 19,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 27,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 536,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 29,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 333,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 30,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 334,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 26,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 537,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 28,
+          "second": 165,
+          "to": "idle",
+          "vehicle_id": 335,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 31,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 20,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 32,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 22,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 33,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 23,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 36,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 24,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 34,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 538,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 35,
+          "second": 180,
+          "to": "offering",
+          "vehicle_id": 336,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 31,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 20,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 32,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 22,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 33,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 23,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 36,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 24,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 34,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 538,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 35,
+          "second": 195,
+          "to": "idle",
+          "vehicle_id": 336,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 37,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 25,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 39,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 337,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 40,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 539,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 42,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 26,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 38,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 540,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 41,
+          "second": 210,
+          "to": "offering",
+          "vehicle_id": 541,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 37,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 25,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 39,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 337,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 40,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 539,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 42,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 26,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 38,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 540,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 41,
+          "second": 225,
+          "to": "idle",
+          "vehicle_id": 541,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 46,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 28,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 48,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 29,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 43,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 542,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 44,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 543,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 45,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 338,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 47,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 544,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 49,
+          "second": 240,
+          "to": "offering",
+          "vehicle_id": 545,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 46,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 28,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 48,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 29,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 43,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 542,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 44,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 543,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 45,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 338,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 47,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 544,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 49,
+          "second": 255,
+          "to": "idle",
+          "vehicle_id": 545,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 50,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 30,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 51,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 31,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 52,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 32,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 53,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 33,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 54,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 34,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 55,
+          "second": 270,
+          "to": "offering",
+          "vehicle_id": 35,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 50,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 30,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 51,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 31,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 52,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 32,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 53,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 33,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 54,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 34,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 55,
+          "second": 285,
+          "to": "idle",
+          "vehicle_id": 35,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 8,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 15,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 21,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 27,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 48,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 61,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 68,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 78,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 84,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 89,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 161,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 165,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 185,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 193,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 219,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 225,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 257,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 266,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 297,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 309,
+          "zone": 0
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 339,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 342,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 371,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 375,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 380,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 473,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 480,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 485,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 499,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 511,
+          "zone": 1
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 533,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 574,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 595,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 611,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 618,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 640,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 663,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 677,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 678,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 686,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 689,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 700,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 703,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 705,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 710,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 722,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 729,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 746,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 766,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 800,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 811,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 815,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 818,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 829,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 832,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 833,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 843,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 850,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 852,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 858,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 863,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 864,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 874,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 896,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 907,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 908,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 915,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 920,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 930,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 944,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 949,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 964,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 967,
+          "zone": 2
+        },
+        {
+          "from": "offline",
+          "reason": "recovered",
+          "request_id": null,
+          "second": 300,
+          "to": "idle",
+          "vehicle_id": 1009,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 58,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 340,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 59,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 36,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 60,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 37,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 61,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 38,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 56,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 341,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 57,
+          "second": 300,
+          "to": "offering",
+          "vehicle_id": 546,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 58,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 340,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 59,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 36,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 60,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 37,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 61,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 38,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 56,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 341,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 57,
+          "second": 315,
+          "to": "idle",
+          "vehicle_id": 546,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 62,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 547,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 63,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 39,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 64,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 40,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 65,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 41,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 66,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 42,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 67,
+          "second": 330,
+          "to": "offering",
+          "vehicle_id": 43,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 62,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 547,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 63,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 39,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 64,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 40,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 65,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 41,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 66,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 42,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 67,
+          "second": 345,
+          "to": "idle",
+          "vehicle_id": 43,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 68,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 44,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 69,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 45,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 70,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 46,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 71,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 47,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 74,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 49,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 72,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 343,
+          "zone": 1
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 73,
+          "second": 360,
+          "to": "offering",
+          "vehicle_id": 548,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 68,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 44,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 69,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 45,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 70,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 46,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 71,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 47,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 74,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 49,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 72,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 343,
+          "zone": 1
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 73,
+          "second": 375,
+          "to": "idle",
+          "vehicle_id": 548,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 75,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 50,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 76,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 51,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 77,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 549,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 78,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 550,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 79,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 52,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 80,
+          "second": 390,
+          "to": "offering",
+          "vehicle_id": 53,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 75,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 50,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 76,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 51,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 77,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 549,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 78,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 550,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 79,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 52,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 80,
+          "second": 405,
+          "to": "idle",
+          "vehicle_id": 53,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 81,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 54,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 83,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 55,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 85,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 56,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 86,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 57,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 82,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 551,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 84,
+          "second": 420,
+          "to": "offering",
+          "vehicle_id": 552,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 81,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 54,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 83,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 55,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 85,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 56,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 86,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 57,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 82,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 551,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 84,
+          "second": 435,
+          "to": "idle",
+          "vehicle_id": 552,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 87,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 58,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 88,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 553,
+          "zone": 2
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 89,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 59,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 90,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 60,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 91,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 62,
+          "zone": 0
+        },
+        {
+          "from": "idle",
+          "reason": "offer_created",
+          "request_id": 92,
+          "second": 450,
+          "to": "offering",
+          "vehicle_id": 554,
+          "zone": 2
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 87,
+          "second": 465,
+          "to": "idle",
+          "vehicle_id": 58,
+          "zone": 0
+        },
+        {
+          "from": "offering",
+          "reason": "driver_rejected",
+          "request_id": 88,
+          "second": 465,
+          "to": "idle",
+          "vehicle_id": 553,
+          "zone": 2
+        }
+      ]
+    },
+    "synthetic": true,
+    "time_zone": "Asia/Riyadh",
+    "total_requests": 4500,
+    "twin": {
+      "airport_fifo": true,
+      "driver_reject_bps": 10000,
+      "initial_offline_bps": 800,
+      "offer_seconds": 15,
+      "passenger_cancel_bps": 300,
+      "patience_seconds": 600,
+      "pickup_failure_bps": 100,
+      "recovery_seconds": 300,
+      "street_hail_bps": 3500
+    },
+    "twin_sha256": "eb556d960f5b72888743c8937fa41bd820d27c65f9a39b13d70f229d8af47cfa",
+    "workload_sha256": "a7bdb122da84e0d2663f02f7baf492a6a55046664704da2e8b8c4039d8d48698"
+  }
+}

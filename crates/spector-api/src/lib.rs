@@ -3,6 +3,7 @@ mod demand;
 mod dispatch;
 mod enterprise;
 mod eta;
+mod eta_decisions;
 mod fleet;
 pub mod grpc;
 pub mod http;
@@ -62,10 +63,12 @@ pub struct App {
     mobile_geocoding: Option<Arc<spector_geocoding::Engine<'static>>>,
     mobile_map: Option<serde_json::Value>,
     mobile_scenario: Option<Arc<spector_simulation::Scenario>>,
+    mobile_batch_dispatch: bool,
     mobile: Option<(Arc<mobile::Registry>, Arc<dyn spector_mobile::MobileStore>)>,
     traffic: Option<(Arc<TrafficGraph>, Arc<dyn TrafficStore>)>,
     eta: Option<Arc<EtaEngine>>,
     eta_permits: Arc<Semaphore>,
+    eta_decision_cache: Arc<tokio::sync::Mutex<eta_decisions::Cache>>,
     cpu_workers: usize,
     auth: AuthRegistry,
     permits: Arc<Semaphore>,
@@ -112,12 +115,14 @@ impl App {
             enterprise: None,
             simulation: None,
             runtime_mode: RuntimeMode::Sandbox,
+            mobile_batch_dispatch: false,
             mobile: None,
             mobile_geocoding: None,
             mobile_map: None,
             mobile_scenario: None,
             traffic: None,
             eta: None,
+            eta_decision_cache: Arc::default(),
             eta_permits: Arc::new(Semaphore::new(concurrency_limit.min(4))),
             cpu_workers: concurrency_limit.min(4),
             auth,
@@ -168,6 +173,12 @@ impl App {
         }
         self.mobile = Some((Arc::new(mobile::Registry::parse(registry_json)?), store));
         Ok(self)
+    }
+    /// Opt-in sandbox migration from immediate booking response to async
+    /// requested -> assigned. Production mobile origin remains disabled.
+    pub fn with_mobile_batch_dispatch(mut self, enabled: bool) -> Self {
+        self.mobile_batch_dispatch = enabled;
+        self
     }
     pub fn with_mobile_maps(
         mut self,
@@ -239,9 +250,28 @@ impl App {
         self.eta = Some(engine);
         self
     }
+    /// Runtime discovery is metadata only. Authorization is enforced by the
+    /// operator router; the manifest does not grant permission or readiness.
+    pub fn contract_manifest(
+        &self,
+    ) -> Result<spector_core::contracts::ContractManifest, DomainError> {
+        let graph = self
+            .traffic
+            .as_ref()
+            .map(|(graph, _)| spector_core::contracts::Sha256Hex::parse(graph.sha()))
+            .transpose()
+            .map_err(|_| DomainError::Internal)?;
+        Ok(spector_core::contracts::ContractManifest::new(
+            self.runtime_mode,
+            graph,
+        ))
+    }
     pub fn info(&self) -> Info {
         let mut result = info();
         result.capabilities.push("bounded_admission_v1");
+        result
+            .capabilities
+            .push(spector_core::contracts::CAPABILITY);
         result.runtime_mode = self.runtime_mode;
         if self.runtime_mode == RuntimeMode::Sandbox && self.mobile.is_some() && self.eta.is_some()
         {
@@ -260,6 +290,14 @@ impl App {
         }
         if self.demand.is_some() {
             result.capabilities.push("demand_intelligence_rest_v1");
+            result
+                .capabilities
+                .push(spector_demand::POSITIONING_CAPABILITY);
+        }
+        if self.demand.is_some() && self.eta.is_some() && self.traffic.is_some() {
+            result
+                .capabilities
+                .push(spector_demand::MARKET_BALANCE_CAPABILITY);
         }
         if self.fare.is_some()
             && self.trip.is_some()
@@ -267,6 +305,17 @@ impl App {
             && self.traffic.is_some()
         {
             result.capabilities.push("pricing_fare_rest_v1");
+            result
+                .capabilities
+                .push("pricing_fare_intelligence_rest_v2");
+        }
+        if self.dispatch.is_some() {
+            result
+                .capabilities
+                .push(spector_dispatch::ETA_DECISION_CAPABILITY);
+        }
+        if self.dispatch.is_some() && self.eta.is_some() && self.traffic.is_some() {
+            result.capabilities.push(spector_dispatch::QUEUE_CAPABILITY);
         }
         if self.dispatch.is_some()
             && self.fleet.is_some()
@@ -278,9 +327,11 @@ impl App {
         }
         if self.trip.is_some() {
             result.capabilities.push("trip_lifecycle_rest_v1");
+            result.capabilities.push(spector_trip::RECOVERY_CAPABILITY);
         }
         if self.fleet.is_some() {
             result.capabilities.push("hybrid_fleet_rest_v1");
+            result.capabilities.push(spector_fleet::HYBRID_CAPABILITY);
         }
         if self.telemetry.is_some() {
             result.capabilities.push("location_telemetry_rest_v1");

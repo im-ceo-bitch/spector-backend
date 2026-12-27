@@ -1,0 +1,32 @@
+{
+  "architecture": "spector-modular-2.0",
+  "format": "spector.modular-overlay.v2",
+  "owners": {
+    "core": "core/",
+    "maps": "maps/",
+    "labs": "labs/"
+  },
+  "integration_owner": [
+    "platform/",
+    "crates/",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".github/",
+    "docs/",
+    "scripts/",
+    "examples/",
+    "ops/",
+    "Dockerfile",
+    "compose.yaml",
+    "README.md"
+  ],
+  "source_releases": {
+    "core": "CORE-07.1",
+    "maps": "MAPS-17",
+    "labs": "LAB-01\u201306 + LAB-M01 foundation"
+  },
+  "mode": "sandbox",
+  "policy": "Owner-only additive/replacement ZIP, manual SHA-256 preflight before upload, reviewed Git PR for deletions/shared changes; existing CI unchanged",
+  "legacy_inactive_inventory": "platform/contracts/legacy-inactive.json",
+  "migration_mode": "root overlay, no deletion; workspace membership is canonical"
+}

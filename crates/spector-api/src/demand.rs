@@ -14,10 +14,14 @@ use axum::{
 use spector_core::DomainError;
 use spector_demand::{AnalysisRequest, CoverageRequest, DemandStore};
 use std::future::Future;
+mod market_balance;
+mod positioning;
 pub(crate) fn routes() -> Router<App> {
     Router::new()
         .route("/v1/demand/coverage", post(coverage))
         .route("/v1/demand/analysis", post(analysis))
+        .merge(positioning::routes())
+        .merge(market_balance::routes())
         .layer(middleware::from_fn(no_store))
 }
 async fn no_store(req: Request, next: Next) -> Response {

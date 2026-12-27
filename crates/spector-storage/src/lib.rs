@@ -2,6 +2,7 @@
 mod demand;
 mod dispatch;
 mod enterprise;
+mod eta_decisions;
 mod fleet;
 mod mobile;
 mod mobility;

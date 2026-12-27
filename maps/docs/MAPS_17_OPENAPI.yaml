@@ -1,0 +1,1059 @@
+openapi: 3.1.0
+info:
+  title: Spector Maps · private regional queries
+  version: 2.0.0-draft.17
+  description: Sandbox only. 128 KiB per POST. Single active signed generation. All
+    coordinates WGS84. Tiles and assets use the separate versioned delivery contract.
+security:
+- Bearer: []
+paths:
+  /maps/v2/regions:
+    get:
+      operationId: discoverActive
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  regions:
+                    type: array
+                    minItems: 1
+                    maxItems: 1
+                    items:
+                      $ref: '#/components/schemas/Manifest'
+                required:
+                - regions
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+  /maps/v2/regions/{region_id}/releases/{map_release}/manifest:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    get:
+      operationId: readManifest
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manifest'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+  /maps/v2/regions/{region_id}/releases/{map_release}/snap:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: snap
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnapQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/route:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: route
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/matrix:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: matrix
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatrixQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/eta:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: eta
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EtaQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/search:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: search
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/reverse:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: reverse
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReverseQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/pickup:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: pickup
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickupQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/zones/lookup:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: zones_lookup
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZonesLookupQuery'
+  /maps/v2/regions/{region_id}/releases/{map_release}/zones/matrix:
+    parameters:
+    - in: path
+      name: region_id
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    - in: path
+      name: map_release
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+    post:
+      operationId: zones_matrix
+      responses:
+        '200':
+          description: Read the status field before using the result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        default:
+          description: Authentication, version, request or availability error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZonesMatrixQuery'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Point:
+      type: object
+      additionalProperties: false
+      properties:
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+      required:
+      - lon
+      - lat
+    ReleasePin:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          const: 2
+        region_id:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+        map_release:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+        graph_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        graph_profile:
+          type: string
+      required:
+      - schema_version
+      - region_id
+      - map_release
+      - graph_sha256
+      - graph_profile
+    ZonePin:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          const: 1
+        region:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+        map_release:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$
+        graph_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        zone_release:
+          type: string
+        zone_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - schema_version
+      - region
+      - map_release
+      - graph_sha256
+      - zone_release
+      - zone_sha256
+    Anchor:
+      type: object
+      additionalProperties: false
+      properties:
+        zone_id:
+          type: string
+        anchor_id:
+          type: string
+      required:
+      - zone_id
+      - anchor_id
+    Options:
+      type: object
+      additionalProperties: false
+      properties:
+        objective:
+          enum:
+          - fastest
+          - shortest
+        snap_radius_m:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 500
+        snap_candidates:
+          type: integer
+          minimum: 1
+          maximum: 32
+        snap_slack_m:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 500
+          - type: 'null'
+        avoid_tolls:
+          type: boolean
+        allow_immediate_u_turns:
+          type: boolean
+    AddressFilter:
+      type: object
+      additionalProperties: false
+      properties:
+        building_number:
+          type: string
+        street:
+          type: string
+        district:
+          type: string
+        city:
+          type: string
+        postcode:
+          type: string
+        unit:
+          type: string
+    Manifest:
+      type: object
+      additionalProperties: true
+      properties:
+        schema_version:
+          const: 2
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        generation:
+          type: integer
+          format: int64
+        country_iso:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        cost_model:
+          type: string
+        policy_start_ms:
+          type: integer
+          format: int64
+        policy_end_ms:
+          type: integer
+          format: int64
+        locales:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            type: string
+        timezone:
+          type: string
+        bounds:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: number
+        capabilities:
+          type: array
+          minItems: 1
+          maxItems: 128
+          items:
+            type: string
+        source:
+          type: object
+        policy:
+          type:
+          - object
+          - 'null'
+        visual:
+          type:
+          - object
+          - 'null'
+        zones:
+          anyOf:
+          - $ref: '#/components/schemas/ZonePin'
+          - type: 'null'
+        traffic:
+          const: not_enabled
+        cross_region:
+          const: false
+        quality:
+          const: engineering_only
+      required:
+      - schema_version
+      - pin
+      - release_sha256
+      - generation
+      - country_iso
+      - mode
+      - cost_model
+      - policy_start_ms
+      - policy_end_ms
+      - locales
+      - timezone
+      - bounds
+      - capabilities
+      - source
+      - policy
+      - visual
+      - zones
+      - traffic
+      - cross_region
+      - quality
+    Failure:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+        result:
+          type: 'null'
+      required:
+      - status
+      - result
+    Response:
+      type: object
+      additionalProperties: true
+      properties:
+        status:
+          type: string
+        result:
+          description: Operation-specific Rust result. Null on domain failure. Preserve
+            individual cell statuses.
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        as_of_ms:
+          type: integer
+          format: int64
+        algorithm_version:
+          type: string
+        traffic:
+          const: not_enabled
+        cost_model:
+          type: string
+        units:
+          type: object
+      required:
+      - status
+      - result
+      - pin
+      - release_sha256
+      - as_of_ms
+      - algorithm_version
+      - traffic
+      - cost_model
+      - units
+    SnapQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            coordinate:
+              $ref: '#/components/schemas/Point'
+            radius_m:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 5000
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 100
+          required:
+          - coordinate
+          - radius_m
+          - limit
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    RouteQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            origin:
+              $ref: '#/components/schemas/Point'
+            destination:
+              $ref: '#/components/schemas/Point'
+            options:
+              $ref: '#/components/schemas/Options'
+          required:
+          - origin
+          - destination
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    MatrixQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            origins:
+              type: array
+              minItems: 1
+              maxItems: 128
+              items:
+                $ref: '#/components/schemas/Point'
+            destinations:
+              type: array
+              minItems: 1
+              maxItems: 128
+              items:
+                $ref: '#/components/schemas/Point'
+            options:
+              $ref: '#/components/schemas/Options'
+          required:
+          - origins
+          - destinations
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    EtaQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            graph_sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+            origin:
+              $ref: '#/components/schemas/Point'
+            destination:
+              $ref: '#/components/schemas/Point'
+            avoid_tolls:
+              type: boolean
+          required:
+          - graph_sha256
+          - origin
+          - destination
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    SearchQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            query:
+              type: string
+            structured_address:
+              $ref: '#/components/schemas/AddressFilter'
+            language:
+              type: string
+            near:
+              $ref: '#/components/schemas/Point'
+            radius_m:
+              type: number
+            category:
+              type: string
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+            fuzzy:
+              type: boolean
+          required:
+          - query
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    ReverseQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            coordinate:
+              $ref: '#/components/schemas/Point'
+            radius_m:
+              type: number
+            language:
+              type: string
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+          required:
+          - coordinate
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    PickupQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            coordinate:
+              $ref: '#/components/schemas/Point'
+            radius_m:
+              type: number
+            driver_origin:
+              $ref: '#/components/schemas/Point'
+            site_id:
+              type: string
+            limit:
+              type: integer
+          required:
+          - coordinate
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    ZonesLookupQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            coordinate:
+              $ref: '#/components/schemas/Point'
+            pin:
+              $ref: '#/components/schemas/ZonePin'
+          required:
+          - coordinate
+          - pin
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request
+    ZonesMatrixQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        pin:
+          $ref: '#/components/schemas/ReleasePin'
+        release_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        cost_model:
+          type: string
+        mode:
+          enum:
+          - taxi
+          - motorcar
+        clock_mode:
+          const: server_utc
+        timeout_ms:
+          type: integer
+          minimum: 1
+          maximum: 30000
+        request:
+          type: object
+          additionalProperties: false
+          properties:
+            origins:
+              type: array
+              minItems: 1
+              maxItems: 64
+              items:
+                $ref: '#/components/schemas/Anchor'
+            destinations:
+              type: array
+              minItems: 1
+              maxItems: 64
+              items:
+                $ref: '#/components/schemas/Anchor'
+            avoid_tolls:
+              type: boolean
+            pin:
+              $ref: '#/components/schemas/ZonePin'
+          required:
+          - pin
+          - origins
+          - destinations
+      required:
+      - pin
+      - release_sha256
+      - cost_model
+      - mode
+      - clock_mode
+      - timeout_ms
+      - request

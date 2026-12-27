@@ -1,0 +1,11 @@
+{
+  "origin": {"lon":46.6702,"lat":24.700},
+  "destination": {"lon":46.6718,"lat":24.700},
+  "options":{
+    "objective":"fastest",
+    "snap_radius_m":10.0,
+    "snap_candidates":16,
+    "avoid_tolls":false,
+    "allow_immediate_u_turns":false
+  }
+}

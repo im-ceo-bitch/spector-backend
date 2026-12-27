@@ -1,0 +1,3339 @@
+{
+  "scenario": {
+    "name": "LAB-04 native API fixture d233aea8",
+    "seed": 20261224,
+    "start_at_ms": 1798059600000,
+    "tick_seconds": 30,
+    "batch_size": 12,
+    "max_pickup_seconds": 900,
+    "pickup_sla_seconds": 480,
+    "zones": [
+      {
+        "id": "ruh",
+        "name": "RUH airport area / منطقة مطار الرياض",
+        "center": {
+          "lon": 46.6980837,
+          "lat": 24.9569798
+        },
+        "initial_vehicles": 20,
+        "local_pickup": {
+          "meters": 9526,
+          "seconds": 1435
+        },
+        "local_ride": {
+          "meters": 11823,
+          "seconds": 1653
+        }
+      },
+      {
+        "id": "north",
+        "name": "North Riyadh / شمال الرياض",
+        "center": {
+          "lon": 46.6298401,
+          "lat": 24.8099055
+        },
+        "initial_vehicles": 20,
+        "local_pickup": {
+          "meters": 3908,
+          "seconds": 432
+        },
+        "local_ride": {
+          "meters": 3189,
+          "seconds": 273
+        }
+      },
+      {
+        "id": "center",
+        "name": "Central Riyadh / وسط الرياض",
+        "center": {
+          "lon": 46.6796307,
+          "lat": 24.7101825
+        },
+        "initial_vehicles": 20,
+        "local_pickup": {
+          "meters": 3836,
+          "seconds": 358
+        },
+        "local_ride": {
+          "meters": 4418,
+          "seconds": 355
+        }
+      },
+      {
+        "id": "east",
+        "name": "East Riyadh / شرق الرياض",
+        "center": {
+          "lon": 46.7900709,
+          "lat": 24.739838
+        },
+        "initial_vehicles": 20,
+        "local_pickup": {
+          "meters": 4159,
+          "seconds": 376
+        },
+        "local_ride": {
+          "meters": 3396,
+          "seconds": 386
+        }
+      },
+      {
+        "id": "south",
+        "name": "South Riyadh / جنوب الرياض",
+        "center": {
+          "lon": 46.7297854,
+          "lat": 24.6197731
+        },
+        "initial_vehicles": 20,
+        "local_pickup": {
+          "meters": 3460,
+          "seconds": 289
+        },
+        "local_ride": {
+          "meters": 2982,
+          "seconds": 307
+        }
+      }
+    ],
+    "phases": [
+      {
+        "name": "00:00–01:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 8000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2271
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1776
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2480
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1833
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1189
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1984
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6544
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7938
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3045
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 2702
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2338
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8586
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9618
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 7938
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 7573
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1965
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3142
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8910
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6156
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2880
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1120
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 3118
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7425
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6415
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5826
+          }
+        ]
+      },
+      {
+        "name": "01:00–02:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 8000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2337
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1927
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2575
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1890
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1270
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1984
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6220
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7371
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3304
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3148
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2315
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8424
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9618
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 7857
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 8019
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1927
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3142
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 7776
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6804
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2999
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1074
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2702
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 6979
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6177
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5935
+          }
+        ]
+      },
+      {
+        "name": "02:00–03:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 8000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2293
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1814
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2386
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2003
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1212
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2041
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6544
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 8100
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3369
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 2732
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2244
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8100
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 10125
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 7371
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 6905
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1776
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 2980
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 7614
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6285
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 3029
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1108
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 3118
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7647
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6237
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5608
+          }
+        ]
+      },
+      {
+        "name": "03:00–04:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 8000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2072
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 2041
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2197
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1757
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1212
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1738
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6415
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 8424
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 2948
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 2880
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2504
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 7371
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9213
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8019
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 7573
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1833
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3466
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 7614
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 5896
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2821
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1201
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2940
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 6979
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 5821
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5390
+          }
+        ]
+      },
+      {
+        "name": "04:00–05:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 8500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2182
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1890
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2433
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1814
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1189
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1776
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6091
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 8505
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3045
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3029
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2598
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8424
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9112
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8829
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 6979
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1984
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3207
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8262
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6609
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 3059
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1097
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2732
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 6831
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 5405
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5172
+          }
+        ]
+      },
+      {
+        "name": "05:00–06:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 9000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2116
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1833
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2362
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1965
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1085
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1946
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6091
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7695
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3013
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3237
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2409
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 7776
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 10023
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 7533
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 7128
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2060
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3013
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8505
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6998
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 3088
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1131
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2702
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7202
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6177
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5553
+          }
+        ]
+      },
+      {
+        "name": "06:00–07:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 11500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2475
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 2093
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3666
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2196
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1422
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 3745
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 12916
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 19415
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 5461
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 5705
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3594
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 10151
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 15386
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 10759
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 9099
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 3910
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 6678
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 18849
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 12006
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5110
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 2376
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 5906
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 20744
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 11287
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 10566
+          }
+        ]
+      },
+      {
+        "name": "07:00–08:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 14500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2448
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 2300
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3454
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2240
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1382
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 3451
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 12668
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 19035
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 5461
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 4799
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3166
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 10039
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 18634
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 10337
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 8716
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 3831
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 6348
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 21079
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 13381
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5394
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 2182
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 6029
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 17350
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 10472
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 10037
+          }
+        ]
+      },
+      {
+        "name": "08:00–09:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 15000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2692
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 2231
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3877
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2283
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1264
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 3635
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 13289
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 17131
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 5402
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 4799
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3166
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 11489
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 16925
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 9915
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 10440
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 4261
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 7009
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 22295
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 11255
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5678
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 2352
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 5844
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 19047
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 10472
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 9826
+          }
+        ]
+      },
+      {
+        "name": "09:00–10:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 13500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2638
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 2208
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3666
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2349
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1277
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 3414
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 13662
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 19986
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 6459
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 5172
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3363
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 10931
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 17780
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 10654
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 9674
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 3636
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 7009
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 21687
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 12381
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 6075
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 2595
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 6090
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 17727
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 12218
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 11517
+          }
+        ]
+      },
+      {
+        "name": "10:00–11:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 11000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2359
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1908
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2149
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1814
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1178
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1890
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6415
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7290
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3272
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 2762
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2149
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 7776
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 10631
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8910
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 6979
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2079
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3110
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8586
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6091
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2910
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1166
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 3267
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 6756
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6118
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5989
+          }
+        ]
+      },
+      {
+        "name": "11:00–12:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 10500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2271
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1852
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2575
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2060
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1085
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2041
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6285
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 8343
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3272
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3177
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2220
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8019
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 11137
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 7857
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 8019
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1795
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 2916
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8100
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6285
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 3088
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1120
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2910
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 6756
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 5524
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5717
+          }
+        ]
+      },
+      {
+        "name": "12:00–13:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 11000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2359
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1757
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2504
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2060
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1085
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1871
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6415
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7371
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 2916
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 2762
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2220
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8181
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9416
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8829
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 8019
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1776
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3466
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8019
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6220
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 3207
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1201
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 3237
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7202
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 5702
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5063
+          }
+        ]
+      },
+      {
+        "name": "13:00–14:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 11500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2072
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1965
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2291
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1814
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1120
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1871
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6739
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7695
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 2916
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3207
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2362
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 7857
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 10125
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 7695
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 7573
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1871
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3402
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8748
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6415
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 3267
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1108
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2821
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7350
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 5583
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5717
+          }
+        ]
+      },
+      {
+        "name": "14:00–15:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 12000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2160
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 2079
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2386
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2079
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1189
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2060
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6415
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7371
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3240
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3207
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2409
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8262
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9922
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8910
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 6756
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1719
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3531
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8262
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6804
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2791
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1039
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 3267
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7425
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 5940
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5553
+          }
+        ]
+      },
+      {
+        "name": "15:00–16:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 13500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2992
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 4039
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3265
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 4261
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 2182
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2139
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 12544
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 11824
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 6348
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 5783
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3348
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 19986
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 17780
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 19255
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 19047
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2370
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 6107
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 11181
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 13131
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5410
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1250
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 5599
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 9004
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 11129
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 11622
+          }
+        ]
+      },
+      {
+        "name": "16:00–17:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 15000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2883
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 3782
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3528
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 4144
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 2304
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2116
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 11178
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 12270
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 7075
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 6583
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3630
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 17321
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 18292
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 19458
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 19801
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2218
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 5696
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 9493
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 12381
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5643
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1408
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 4799
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 8812
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 11469
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 10143
+          }
+        ]
+      },
+      {
+        "name": "17:00–18:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 15000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2964
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 3451
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3298
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 3753
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 2595
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2438
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 11302
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 10151
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 7009
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 6644
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3771
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 19225
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 15899
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 19458
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 19047
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2131
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 6048
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 11392
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 13631
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5934
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1185
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 5172
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 8716
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 10447
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 9509
+          }
+        ]
+      },
+      {
+        "name": "18:00–19:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 14500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2910
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 3855
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3133
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 3988
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 2619
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2277
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 11426
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 11043
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 6083
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 6583
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3877
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 19225
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 16070
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 18849
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 19235
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2044
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 5520
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 11181
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 13381
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5236
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1303
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 4852
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 8812
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 10447
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 11200
+          }
+        ]
+      },
+      {
+        "name": "19:00–20:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 12500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2638
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 3598
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 3594
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 3831
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 2619
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2484
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 11426
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 11043
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 6083
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 6214
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 3666
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 18273
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 18292
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 18849
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 18292
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2262
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 6107
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 10443
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 13381
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 5410
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1408
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 5385
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 8908
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 12264
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 9509
+          }
+        ]
+      },
+      {
+        "name": "20:00–21:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 11500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2315
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1965
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2433
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1965
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1074
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 2041
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 5832
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7695
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3402
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3088
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2362
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 7371
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 10125
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8019
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 7053
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1776
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3337
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8181
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6739
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2762
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1155
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2673
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 6756
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6058
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5009
+          }
+        ]
+      },
+      {
+        "name": "21:00–22:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 10500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2425
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1833
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2409
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2022
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1143
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1984
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 7128
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7695
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3466
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3237
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2409
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8100
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9315
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 7938
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 7647
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1814
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3337
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 7290
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6285
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2880
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1212
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 2880
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7573
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6118
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5336
+          }
+        ]
+      },
+      {
+        "name": "22:00–23:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 9000,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2227
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 2003
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2220
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 1908
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1212
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1908
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6998
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7452
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3531
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3177
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2575
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 8181
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9821
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8019
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 7870
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 1927
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 3369
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 7371
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6609
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2791
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1212
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 3177
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 7202
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 5346
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5989
+          }
+        ]
+      },
+      {
+        "name": "23:00–24:00 AST",
+        "duration_seconds": 3600,
+        "requests": 15,
+        "traffic_bps": 8500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 0,
+            "weight": 2160
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 1890
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 2527
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 2022
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "weight": 1178
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "weight": 1871
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 6480
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 7938
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "weight": 3142
+          },
+          {
+            "from": 1,
+            "to": 4,
+            "weight": 3207
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 2527
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 7614
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 9720
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8262
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "weight": 6905
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 2003
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 2980
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 8748
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 6739
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "weight": 2702
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "weight": 1039
+          },
+          {
+            "from": 4,
+            "to": 1,
+            "weight": 3267
+          },
+          {
+            "from": 4,
+            "to": 2,
+            "weight": 8093
+          },
+          {
+            "from": 4,
+            "to": 3,
+            "weight": 6415
+          },
+          {
+            "from": 4,
+            "to": 4,
+            "weight": 5553
+          }
+        ]
+      }
+    ],
+    "routes": {
+      "kind": "pinned_graph"
+    },
+    "tariff": {
+      "id": "c8c8a477-e636-4aca-9df5-ab95f70c7306",
+      "code": "synthetic-jeddah-makkah",
+      "version": 1,
+      "market": "saudi_national",
+      "service_class": "comfort",
+      "kind": "app_upfront",
+      "source": "synthetic",
+      "approval_ref": "no-operator-approval-demo-only",
+      "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+      "valid_from_ms": 1700000000000,
+      "valid_until_ms": 1800000000000,
+      "quote_ttl_seconds": 120,
+      "base_halalas": 500,
+      "per_km_halalas": 160,
+      "per_minute_halalas": 35,
+      "booking_halalas": 100,
+      "fixed_discount_halalas": 0,
+      "multiplier_bps": 10000,
+      "max_multiplier_bps": 10000,
+      "min_halalas": 1000,
+      "max_halalas": 100000,
+      "tax": {
+        "mode": "inclusive",
+        "vat_bps": 1500,
+        "treatment_ref": "synthetic-demo-only"
+      },
+      "platform_share_bps": 1500,
+      "avoid_tolls": false
+    },
+    "economics": {
+      "cost_per_km_halalas": 65,
+      "cost_per_busy_hour_halalas": 1800
+    }
+  },
+  "spatial": {
+    "network_sha256": "f7a68a6645c54d2c93b275c412b5bf5db75f182dd070699482f95e1b160980e4",
+    "corridor": {
+      "from": 0,
+      "to": 2,
+      "start_phase": 6,
+      "end_phase": 10,
+      "extra_bps": 15000
+    }
+  }
+}

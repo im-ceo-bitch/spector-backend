@@ -1,0 +1,63 @@
+{
+  "manifest": {
+    "bounds": [
+      46.45,
+      24.45,
+      47.05,
+      25.05
+    ],
+    "fusion": {
+      "attribution": "Overture Maps Foundation; source attribution per feature; CDLA-Permissive-2.0 sources only",
+      "dataset": "overture-places-cdla",
+      "license": "CDLA-Permissive-2.0",
+      "sha256": "cdce9cb7752efeb97373d8479c70d1dcafdf1b0c4d22fd896d8ce73ed543c07d",
+      "version": "fusion-v1:b4dce1c59da5d647084a576a0483adf906310f37b9f5a0b3b34b000ba1ecb9c1"
+    },
+    "gazetteer_sha256": "e079c3a6fdd78cc3e7b0db962d8ab1a804a37e6f32d1a7d5df056c861b235f5b",
+    "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+    "max_zoom": 16,
+    "min_zoom": 8,
+    "profile": "saudi-vector-basemap-v1",
+    "schema_version": 1,
+    "source": {
+      "attribution": "© OpenStreetMap contributors; Geofabrik extract",
+      "dataset": "osm-riyadh",
+      "license": "ODbL-1.0",
+      "manifest_sha256": "821b18c37fa47ebffc9df8cce561ae805f85e0c8fd74842db429fc7ef43c4268",
+      "map_release": "2026-12-24-map01",
+      "region": "sa-riyadh-ruh",
+      "upstream_release": "geofabrik-gcc-261224"
+    },
+    "source_bounds": [
+      46.264489700000006,
+      24.195305400000002,
+      49.2796401,
+      25.403879200000002
+    ],
+    "stats": {
+      "encoded_features": 981159,
+      "examined_tiles": 18080,
+      "max_tile_bytes": 208128,
+      "overture_features": 7748,
+      "raw_tile_bytes": 62317890,
+      "skipped_invalid_geometry": 26,
+      "source_features": 232167,
+      "source_layers": {
+        "aviation": 243,
+        "buildings": 91782,
+        "landuse": 5875,
+        "overture_places": 7748,
+        "places": 3138,
+        "railways": 873,
+        "roads": 120424,
+        "water": 248,
+        "waterways": 1836
+      },
+      "source_nodes": 1054073,
+      "source_relations": 851,
+      "source_ways": 232292,
+      "written_tiles": 16145
+    }
+  },
+  "sha256": "80a8a6d77b6c830197542fbff34dfa58b8770c795ee57992b7e1502bfa2d03e7"
+}

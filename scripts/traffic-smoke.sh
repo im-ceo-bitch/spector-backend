@@ -15,7 +15,7 @@ trap cleanup EXIT
 binary="${SPECTOR_SMOKE_BINARY:-target/debug/spector-backend}"
 map="${SPECTOR_MAP_DATA_BINARY:-target/debug/spector-map-data}"
 graph="${SPECTOR_GRAPH_BINARY:-target/debug/spector-road-graph}"
-"$map" --root "$work/maps" sync examples/road-graph/manifest.json --activate > "$work/catalog.log"
+"$map" --root "$work/maps" sync maps/examples/road-graph/manifest.json --activate > "$work/catalog.log"
 "$graph" build --map-root "$work/maps" --region saudi-synthetic --release v1 --dataset osm --output "$work/graph.json" > "$work/graph.log"
 export SPECTOR_TRAFFIC_GRAPH_PATH="$work/graph.json"
 export SMOKE_TENANT SMOKE_OTHER SMOKE_TOKEN SMOKE_OTHER_TOKEN SMOKE_DRIVER SMOKE_STALE_DRIVER

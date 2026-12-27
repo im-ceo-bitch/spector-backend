@@ -66,11 +66,14 @@ impl IntoResponse for Error {
             .into_response()
     }
 }
+mod queue;
+
 pub(crate) fn routes() -> Router<App> {
     Router::new()
         .route("/v1/trips/{id}/dispatch/preview", post(preview))
         .route("/v1/trips/{id}/dispatch", post(execute))
         .route("/v1/trips/{id}/dispatch/{dispatch_id}", get(details))
+        .merge(queue::routes())
         .layer(middleware::from_fn(no_store))
 }
 async fn no_store(request: Request, next: Next) -> Response {

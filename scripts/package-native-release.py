@@ -22,7 +22,7 @@ PACKAGES = {
     "spector-simulation": "spector-simulation",
 }
 DOCS = [
-    "docs/PRODUCTION_RELEASE.md", "docs/PRODUCTION_VALIDATION.md", "docs/RELIABILITY.md", "docs/MOBILE_INTEGRATION.md", "docs/API.md", "docs/ENTERPRISE.md",
+    "docs/PRODUCTION_RELEASE.md", "docs/PRODUCTION_VALIDATION.md", "docs/RELIABILITY.md", "docs/MOBILE_INTEGRATION.md", "docs/API.md", "core/docs/ENTERPRISE.md",
     "ops/production/runtime-grants.sql", "scripts/operator-credential.py",
     "scripts/database-backup.py", "scripts/reliability-bench.py",
 ]

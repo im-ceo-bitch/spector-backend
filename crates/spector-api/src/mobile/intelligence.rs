@@ -237,7 +237,7 @@ pub(super) async fn prepare_dispatch(app: &App, s: &Session, b: &Booking) -> Res
         .map_err(|_| DomainError::Unavailable)?;
     if let Some(ticket) = queue.waiting.first() {
         let req = ClaimRequest {
-            claim_id: b.booking_id,
+            claim_id: Uuid::new_v4(),
             expected_ticket_id: ticket.id,
             trip_id: b.trip.request.id,
             expected_trip_revision: b.trip.revision,
@@ -361,6 +361,28 @@ async fn advance(
     }
     let _p = permit(&app)?;
     let b = store.mobile_get(s.owner, id).await?;
+    let trips = app.trip.as_ref().ok_or(DomainError::Unavailable)?;
+    // Authorization/ownership precede receipt lookup. A lost response can
+    // replay the already committed demo command, never advance twice.
+    if let Some(receipt) = trips
+        .trip_receipt(s.owner.tenant, id, r.command_id)
+        .await
+        .map_err(FareError::from)?
+    {
+        let prior = receipt.command.ok_or(DomainError::Conflict)?;
+        if prior.expected_revision != r.expected_revision
+            || !matches!(
+                prior.transition,
+                spector_trip::Action::Accept
+                    | spector_trip::Action::Arrive
+                    | spector_trip::Action::Start
+                    | spector_trip::Action::Complete
+            )
+        {
+            return Err(DomainError::Conflict.into());
+        }
+        return Ok(Json(store.mobile_get(s.owner, id).await?.passenger()));
+    }
     if b.trip.revision != r.expected_revision {
         return Err(DomainError::Conflict.into());
     }

@@ -1,0 +1,274 @@
+{
+  "samples": [
+    {
+      "sample": "RUH airport",
+      "z": 10,
+      "x": 644,
+      "y": 438,
+      "compressed_bytes": 11940,
+      "layers": {
+        "aviation": 9,
+        "places": 34,
+        "roads": 460,
+        "water": 35
+      }
+    },
+    {
+      "sample": "RUH airport",
+      "z": 13,
+      "x": 5158,
+      "y": 3509,
+      "compressed_bytes": 6333,
+      "layers": {
+        "aviation": 2,
+        "landuse": 4,
+        "places": 36,
+        "railways": 12,
+        "roads": 103,
+        "water": 1,
+        "waterways": 54
+      }
+    },
+    {
+      "sample": "RUH airport",
+      "z": 15,
+      "x": 20634,
+      "y": 14036,
+      "compressed_bytes": 7173,
+      "layers": {
+        "aviation": 18,
+        "buildings": 12,
+        "overture_places": 9,
+        "places": 21,
+        "railways": 6,
+        "roads": 134,
+        "waterways": 16
+      }
+    },
+    {
+      "sample": "RUH airport",
+      "z": 16,
+      "x": 41269,
+      "y": 28073,
+      "compressed_bytes": 3250,
+      "layers": {
+        "buildings": 10,
+        "overture_places": 3,
+        "places": 17,
+        "railways": 5,
+        "roads": 47,
+        "waterways": 9
+      }
+    },
+    {
+      "sample": "KAFD",
+      "z": 10,
+      "x": 644,
+      "y": 439,
+      "compressed_bytes": 75216,
+      "layers": {
+        "places": 223,
+        "roads": 3267,
+        "water": 175
+      }
+    },
+    {
+      "sample": "KAFD",
+      "z": 13,
+      "x": 5157,
+      "y": 3514,
+      "compressed_bytes": 68727,
+      "layers": {
+        "landuse": 122,
+        "places": 65,
+        "railways": 20,
+        "roads": 1680,
+        "water": 3
+      }
+    },
+    {
+      "sample": "KAFD",
+      "z": 15,
+      "x": 20629,
+      "y": 14056,
+      "compressed_bytes": 15250,
+      "layers": {
+        "buildings": 120,
+        "landuse": 14,
+        "overture_places": 12,
+        "places": 1,
+        "railways": 5,
+        "roads": 295
+      }
+    },
+    {
+      "sample": "KAFD",
+      "z": 16,
+      "x": 41258,
+      "y": 28112,
+      "compressed_bytes": 6830,
+      "layers": {
+        "buildings": 37,
+        "overture_places": 7,
+        "places": 46,
+        "roads": 146
+      }
+    },
+    {
+      "sample": "Central Riyadh",
+      "z": 10,
+      "x": 644,
+      "y": 439,
+      "compressed_bytes": 75216,
+      "layers": {
+        "places": 223,
+        "roads": 3267,
+        "water": 175
+      }
+    },
+    {
+      "sample": "Central Riyadh",
+      "z": 13,
+      "x": 5158,
+      "y": 3515,
+      "compressed_bytes": 77064,
+      "layers": {
+        "landuse": 84,
+        "places": 108,
+        "railways": 11,
+        "roads": 1910,
+        "water": 22
+      }
+    },
+    {
+      "sample": "Central Riyadh",
+      "z": 15,
+      "x": 20633,
+      "y": 14063,
+      "compressed_bytes": 38418,
+      "layers": {
+        "buildings": 745,
+        "landuse": 5,
+        "overture_places": 83,
+        "places": 17,
+        "railways": 3,
+        "roads": 489
+      }
+    },
+    {
+      "sample": "Central Riyadh",
+      "z": 16,
+      "x": 41266,
+      "y": 28127,
+      "compressed_bytes": 10162,
+      "layers": {
+        "buildings": 77,
+        "landuse": 2,
+        "overture_places": 42,
+        "places": 10,
+        "railways": 1,
+        "roads": 143
+      }
+    },
+    {
+      "sample": "Diriyah",
+      "z": 10,
+      "x": 644,
+      "y": 439,
+      "compressed_bytes": 75216,
+      "layers": {
+        "places": 223,
+        "roads": 3267,
+        "water": 175
+      }
+    },
+    {
+      "sample": "Diriyah",
+      "z": 13,
+      "x": 5155,
+      "y": 3514,
+      "compressed_bytes": 33469,
+      "layers": {
+        "landuse": 88,
+        "places": 25,
+        "roads": 740,
+        "water": 7,
+        "waterways": 48
+      }
+    },
+    {
+      "sample": "Diriyah",
+      "z": 15,
+      "x": 20623,
+      "y": 14058,
+      "compressed_bytes": 22459,
+      "layers": {
+        "buildings": 541,
+        "landuse": 16,
+        "overture_places": 10,
+        "places": 12,
+        "roads": 181
+      }
+    },
+    {
+      "sample": "Diriyah",
+      "z": 16,
+      "x": 41246,
+      "y": 28117,
+      "compressed_bytes": 5121,
+      "layers": {
+        "buildings": 73,
+        "landuse": 7,
+        "overture_places": 4,
+        "places": 3,
+        "roads": 47
+      }
+    }
+  ],
+  "p95_http_local_ms": 10.382969999682246,
+  "assets": {
+    "glyph_ids": 3967,
+    "nonempty_bitmaps": 3935,
+    "distinct_label_codepoints": 220,
+    "missing_codepoints": [
+      2433,
+      2434,
+      2441,
+      2453,
+      2455,
+      2458,
+      2459,
+      2460,
+      2462,
+      2463,
+      2464,
+      2465,
+      2466,
+      2467,
+      2468,
+      2469,
+      2470,
+      2472,
+      2474,
+      2476,
+      2478,
+      2479,
+      2480,
+      2482,
+      2488,
+      2489,
+      2494,
+      2495,
+      2496,
+      2497,
+      2503,
+      2507,
+      2509,
+      2524,
+      2527,
+      65039
+    ],
+    "missing_arabic_basic": [],
+    "arabic_presentation_forms": 751
+  }
+}

@@ -14,7 +14,8 @@ fn graph() -> TrafficGraph {
     let temp = tempfile::tempdir().unwrap();
     let c = Catalog::new(temp.path());
     c.sync(
-        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/road-graph/manifest.json"),
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../maps/examples/road-graph/manifest.json"),
         true,
     )
     .unwrap();

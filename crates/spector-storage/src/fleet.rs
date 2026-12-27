@@ -7,6 +7,7 @@ use spector_fleet::*;
 use spector_telemetry::{Coordinate, FRESH_MS, MAX_NEARBY_CANDIDATES};
 use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
+mod hybrid;
 
 fn error(e: sqlx::Error) -> FleetError {
     if let Some(db) = e.as_database_error() {
@@ -308,14 +309,11 @@ async fn locked_candidate(
     if reserved {
         return Err(FleetError::Inactive);
     }
-    let row = sqlx::query_as::<_, CandidateRow>("SELECT s.*,p.provider_kind,v.service_class,v.passenger_seats,v.wheelchair_accessible,t.lon,t.lat,t.recorded_at_ms,t.received_at_ms,t.accuracy_m
-        FROM spector_fleet_sessions s
-        JOIN spector_fleet_registry p ON p.tenant_id=s.tenant_id AND p.id=s.fleet_id
-        JOIN spector_fleet_registry v ON v.tenant_id=s.tenant_id AND v.id=s.vehicle_id
-        JOIN spector_telemetry_vehicles tv ON tv.tenant_id=s.tenant_id AND tv.vehicle_id=s.vehicle_id
-        JOIN spector_telemetry_samples t ON t.tenant_id=tv.tenant_id AND t.vehicle_id=tv.vehicle_id AND t.sample_id=tv.latest_sample_id
-        WHERE s.tenant_id=$1 AND s.id=$2 AND t.disposition='published'")
-        .bind(tenant).bind(id).fetch_optional(&mut *conn).await.map_err(error)?
+    if hybrid::blocked(conn, tenant, locked.identity, now).await? {
+        return Err(FleetError::Inactive);
+    }
+    let row = candidate_row(conn, tenant, id)
+        .await?
         .ok_or(FleetError::Inactive)?;
     let candidate = rank_candidates(query, now, vec![row.input()?])?
         .candidates
@@ -323,6 +321,21 @@ async fn locked_candidate(
         .next()
         .ok_or(FleetError::Inactive)?;
     Ok((candidate, now))
+}
+
+async fn candidate_row(
+    conn: &mut PgConnection,
+    tenant: Uuid,
+    id: Uuid,
+) -> Result<Option<CandidateRow>, FleetError> {
+    sqlx::query_as::<_, CandidateRow>("SELECT s.*,p.provider_kind,v.service_class,v.passenger_seats,v.wheelchair_accessible,t.lon,t.lat,t.recorded_at_ms,t.received_at_ms,t.accuracy_m
+        FROM spector_fleet_sessions s
+        JOIN spector_fleet_registry p ON p.tenant_id=s.tenant_id AND p.id=s.fleet_id
+        JOIN spector_fleet_registry v ON v.tenant_id=s.tenant_id AND v.id=s.vehicle_id
+        JOIN spector_telemetry_vehicles tv ON tv.tenant_id=s.tenant_id AND tv.vehicle_id=s.vehicle_id
+        JOIN spector_telemetry_samples t ON t.tenant_id=tv.tenant_id AND t.vehicle_id=tv.vehicle_id AND t.sample_id=tv.latest_sample_id
+        WHERE s.tenant_id=$1 AND s.id=$2 AND t.disposition='published'")
+        .bind(tenant).bind(id).fetch_optional(&mut *conn).await.map_err(error)
 }
 
 /// Before pickup, require a still-live shift. Pausing offers is allowed for
@@ -589,10 +602,27 @@ impl FleetStore for PostgresStore {
         result.candidates.truncate(q.limit as usize);
         Ok(result)
     }
+    async fn channel_event(
+        &self,
+        tenant: TenantId,
+        session_id: Uuid,
+        event: ChannelEvent,
+    ) -> Result<Mutation<ChannelSnapshot>, FleetError> {
+        hybrid::submit(self, tenant, session_id, event).await
+    }
+    async fn availability(
+        &self,
+        tenant: TenantId,
+        session_id: Uuid,
+    ) -> Result<AvailabilityView, FleetError> {
+        hybrid::view(self, tenant, session_id).await
+    }
     async fn fleet_ready(&self) -> Result<(), FleetError> {
         for sql in [
             "SELECT 1 FROM spector_fleet_registry LIMIT 1",
             "SELECT 1 FROM spector_fleet_sessions LIMIT 1",
+            "SELECT 1 FROM spector_fleet_channel_states LIMIT 1",
+            "SELECT 1 FROM spector_fleet_channel_events LIMIT 1",
         ] {
             sqlx::query(sql).execute(&self.pool).await.map_err(error)?;
         }
@@ -620,6 +650,7 @@ pub(crate) async fn census_at(
              AND tv.latest_position <@ box(point($4,$5),point($6,$7))
              AND s.state='available' AND s.lease_until_ms>$3 AND s.updated_at_ms<=$3
              AND p.enabled AND d.enabled AND v.enabled AND t.disposition='published' AND t.received_at_ms<=$3 AND t.accuracy_m<=$8
+             AND NOT spector_fleet_channel_blocked(s.tenant_id,s.driver_id,s.vehicle_id,s.id,$3)
              AND NOT EXISTS (SELECT 1 FROM spector_trips tr WHERE tr.tenant_id=s.tenant_id
                AND tr.state IN ('assigned','accepted','arrived','in_progress')
                AND (tr.driver_id=s.driver_id OR tr.vehicle_id=s.vehicle_id))

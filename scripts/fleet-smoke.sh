@@ -88,6 +88,34 @@ assert not call(q)['candidates']
 call(transition,{'expected_revision':1,'action':'resume'},expect=409)
 assert call(transition,{'expected_revision':2,'action':'resume'})['state']=='available'
 assert len(call(q)['candidates'])==1
+# CORE-02 synthetic operator adapter through the actual private REST API.
+assert 'hybrid_fleet_channels_rest_v1' in call('/v1/info')['capabilities']
+channel=sessions+'/'+s+'/channel-events'
+view=sessions+'/'+s+'/availability'
+assert call(view,key=readonly)['reason']=='available'
+call(view,key=None,expect=401)
+call(view,key=other,expect=404)
+base_time=int(time.time()*1000)-1000
+def event(rev,kind,**fields):
+    return dict(schema_version=1,event_id=uid(),expected_revision=rev,source='synthetic',
+                source_id='riyadh-meter-fixture',observed_at_ms=base_time+rev,
+                action=dict(kind=kind,**fields))
+ev=event(0,'available')
+call(channel,ev,key=readonly,expect=403)
+call(channel,{**ev,'source':'operator_attested'},expect=400)
+assert call(channel,ev,expect=201)['created']
+assert not call(channel,ev)['created']
+claim=uid()
+assert call(channel,event(1,'claim',claim_id=claim,channel='street_hail'),expect=201)['item']['claim']['claim_id']==claim
+assert call(view)['reason']=='external_claim' and not call(q)['candidates']
+call(channel,event(2,'available'),expect=409)
+assert call(channel,event(2,'unknown'),expect=201)['item']['claim']['claim_id']==claim
+call(channel,event(3,'release',claim_id=uid()),expect=409)
+call(channel,event(3,'release',claim_id=claim),expect=201)
+assert call(view)['reason']=='external_unknown' and not call(q)['candidates']
+call(channel,event(4,'available'),expect=201)
+assert call(view)['eligible_for_digital'] and len(call(q)['candidates'])==1
+print('CORE-02 HTTP: street occupation, replay, source, authorization, release/reconciliation and real candidate filtering passed')
 call(registry+'/provider/'+p+'/status',{'expected_revision':2,'enabled':False})
 assert call(sessions+'/'+s)['close_reason']=='provider_disabled'
 assert not call(q)['candidates']

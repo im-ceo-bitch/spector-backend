@@ -28,8 +28,8 @@ uuid.workspace = true
 [dev-dependencies]
 spector-eta.workspace = true
 tokio.workspace = true
-spector-map-data = { path = "../spector-map-data", version = "0.2.0" }
-spector-road-graph = { path = "../spector-road-graph", version = "0.3.0" }
+spector-map-data = { path = "../../maps/spector-map-data", version = "0.2.0" }
+spector-road-graph = { path = "../../maps/spector-road-graph", version = "0.3.0" }
 tempfile = "3"
 
 [lints]

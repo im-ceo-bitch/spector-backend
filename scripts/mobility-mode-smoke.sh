@@ -82,6 +82,36 @@ with urllib.request.urlopen(urllib.request.Request(root+'/v1/info',headers={'Aut
     assert r.headers['Cache-Control']=='private, no-store'
     assert r.headers['X-Content-Type-Options']=='nosniff'
 call('/v1/info',expect=401,key=hashlib.sha256(os.environ['SMOKE_TOKEN'].encode()).hexdigest())
+# CORE-02: exercise dedicated production-role table grants and mode enforcement.
+def uid(): return str(uuid.uuid4())
+p,d,v,s=uid(),uid(),uid(),uid()
+for r in [dict(kind='provider',id=p,external_ref=p,label='fixture only',provider_kind='partner'),
+          dict(kind='driver',id=d,external_ref=d,fleet_id=p),
+          dict(kind='vehicle',id=v,external_ref=v,fleet_id=p,service_class='comfort',passenger_seats=4,wheelchair_accessible=False)]:
+    call('/v1/fleet/registry',r,expect=201)
+    call('/v1/fleet/registry/'+r['kind']+'/'+r['id']+'/status',dict(expected_revision=1,enabled=True))
+path='/v1/fleet/sessions/'+s
+call('/v1/fleet/sessions',dict(id=s,fleet_id=p,driver_id=d,vehicle_id=v),expect=201)
+event=dict(schema_version=1,event_id=uid(),expected_revision=0,source='synthetic',source_id='test-only-adapter',observed_at_ms=int(time.time()*1000)-100,action=dict(kind='unknown'))
+call(path+'/channel-events',event,expect=400)
+event['source']='operator_attested'
+assert call(path+'/channel-events',event,expect=201)['item']['source']=='operator_attested'
+assert call(path+'/availability')['reason']=='external_unknown'
+print('CORE-02 production-mode fixture: synthetic rejection, attested provenance and restricted-role DML passed')
+# CORE-03: real production serving role exercises recovery metadata and audit.
+trip=uid();tp='/v1/trips/'+trip
+call('/v1/trips',dict(id=trip,external_ref=trip,pickup=dict(lon=46.67,lat=24.7),dropoff=dict(lon=46.68,lat=24.71),
+    service_class='comfort',passenger_count=1,wheelchair_accessible=False),expect=201)
+assert call(tp+'/recovery')['control']['assignment_attempts']==0
+resolution=dict(command_id=uid(),expected_revision=1,resolution='fail_no_supply',expected_session_id=None,
+    passenger_not_onboard=True,evidence_ref='disposable-case')
+result=call(tp+'/recovery/resolve',resolution)
+assert result['event']['trip']['state']=='cancelled'
+assert call(tp+'/recovery/resolve',resolution)['replayed']
+assert call(tp+'/receipts/'+resolution['command_id'])['result']['state']=='cancelled'
+assert call(tp+'/recovery/events')['items'][0]['operator_command']==resolution
+print('CORE-03 restricted production role: metadata, resolution/replay and receipt passed')
+
 print('Disposable production-mode API rejects synthetic policy and accepts operator-attested source')
 PY
 kill -TERM "$pid"

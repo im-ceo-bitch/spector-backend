@@ -22,6 +22,7 @@ use spector_pricing::*;
 use std::future::Future;
 use tokio::sync::OwnedSemaphorePermit;
 use uuid::Uuid;
+mod intelligence;
 #[derive(Debug)]
 pub(crate) enum Error {
     Domain(DomainError),
@@ -83,6 +84,7 @@ pub(crate) fn routes() -> Router<App> {
         .route("/v1/trips/{id}/fare/accept", post(accept_quote))
         .route("/v1/trips/{id}/fare/finalize", post(finalize_fare))
         .route("/v1/trips/{id}/fare", get(agreement))
+        .merge(intelligence::routes())
         .layer(middleware::from_fn(no_store))
 }
 pub(crate) async fn no_store(request: Request, next: Next) -> Response {

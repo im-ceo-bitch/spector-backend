@@ -1,0 +1,844 @@
+{
+  "run_id": "9a7c3b2d-571c-477b-96f2-48810b60f2a5",
+  "scenario_name": "LAB-06 Riyadh/RUH assumed QA",
+  "scenario_sha256": "95408dde6390d8e810e587703cecf9845aaad39477e109e8831326d2e338679b",
+  "seed": 606,
+  "fleet_size": 32,
+  "total_requests": 102,
+  "processed_requests": 102,
+  "status": "completed",
+  "cancellation_requested": false,
+  "created_at_ms": 1798233714305,
+  "started_at_ms": 1798233714747,
+  "finished_at_ms": 1798233714798,
+  "submitted_build": "lab06-qa-core06-maps05",
+  "execution_build": "lab06-qa-core06-maps05",
+  "error_code": null,
+  "generation": null,
+  "twin": null,
+  "spatial": null,
+  "benchmark": null,
+  "commercial": {
+    "version": 1,
+    "distance_per_km_halalas": 65,
+    "busy_per_hour_halalas": 1800,
+    "fleet_per_hour_halalas": 400,
+    "platform_per_completed_halalas": 50,
+    "low_cost_bps": 8000,
+    "high_cost_bps": 12000
+  },
+  "scenario": {
+    "name": "LAB-06 Riyadh/RUH assumed QA",
+    "seed": 606,
+    "start_at_ms": 1797915600000,
+    "tick_seconds": 30,
+    "batch_size": 12,
+    "max_pickup_seconds": 900,
+    "pickup_sla_seconds": 480,
+    "zones": [
+      {
+        "id": "ruh",
+        "name": "Riyadh airport / \u0645\u0637\u0627\u0631 \u0627\u0644\u0631\u064a\u0627\u0636",
+        "center": {
+          "lon": 46.7,
+          "lat": 24.96
+        },
+        "initial_vehicles": 8,
+        "local_pickup": {
+          "meters": 1500,
+          "seconds": 180
+        },
+        "local_ride": {
+          "meters": 9000,
+          "seconds": 720
+        }
+      },
+      {
+        "id": "north",
+        "name": "North Riyadh / \u0634\u0645\u0627\u0644 \u0627\u0644\u0631\u064a\u0627\u0636",
+        "center": {
+          "lon": 46.63,
+          "lat": 24.81
+        },
+        "initial_vehicles": 8,
+        "local_pickup": {
+          "meters": 1000,
+          "seconds": 120
+        },
+        "local_ride": {
+          "meters": 5500,
+          "seconds": 540
+        }
+      },
+      {
+        "id": "center",
+        "name": "Central Riyadh / \u0648\u0633\u0637 \u0627\u0644\u0631\u064a\u0627\u0636",
+        "center": {
+          "lon": 46.68,
+          "lat": 24.71
+        },
+        "initial_vehicles": 8,
+        "local_pickup": {
+          "meters": 1100,
+          "seconds": 150
+        },
+        "local_ride": {
+          "meters": 6000,
+          "seconds": 600
+        }
+      },
+      {
+        "id": "east",
+        "name": "East Riyadh / \u0634\u0631\u0642 \u0627\u0644\u0631\u064a\u0627\u0636",
+        "center": {
+          "lon": 46.79,
+          "lat": 24.74
+        },
+        "initial_vehicles": 8,
+        "local_pickup": {
+          "meters": 900,
+          "seconds": 120
+        },
+        "local_ride": {
+          "meters": 5000,
+          "seconds": 480
+        }
+      }
+    ],
+    "phases": [
+      {
+        "name": "Morning airport arrivals",
+        "duration_seconds": 7200,
+        "requests": 34,
+        "traffic_bps": 10500,
+        "flows": [
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 30
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 40
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "weight": 20
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 10
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 8
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 10
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 12
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 12
+          }
+        ]
+      },
+      {
+        "name": "Daytime city travel",
+        "duration_seconds": 14400,
+        "requests": 34,
+        "traffic_bps": 12000,
+        "flows": [
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 30
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 30
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 30
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "weight": 30
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "weight": 10
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "weight": 10
+          },
+          {
+            "from": 3,
+            "to": 3,
+            "weight": 20
+          },
+          {
+            "from": 1,
+            "to": 1,
+            "weight": 20
+          }
+        ]
+      },
+      {
+        "name": "Evening peak",
+        "duration_seconds": 7200,
+        "requests": 34,
+        "traffic_bps": 14500,
+        "flows": [
+          {
+            "from": 2,
+            "to": 1,
+            "weight": 35
+          },
+          {
+            "from": 3,
+            "to": 1,
+            "weight": 20
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "weight": 35
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "weight": 15
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "weight": 25
+          },
+          {
+            "from": 2,
+            "to": 2,
+            "weight": 20
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "weight": 10
+          }
+        ]
+      }
+    ],
+    "routes": {
+      "kind": "assumed",
+      "rows": [
+        [
+          null,
+          {
+            "meters": 19000,
+            "seconds": 1200
+          },
+          {
+            "meters": 29000,
+            "seconds": 1800
+          },
+          {
+            "meters": 22000,
+            "seconds": 1500
+          }
+        ],
+        [
+          {
+            "meters": 18500,
+            "seconds": 1140
+          },
+          null,
+          {
+            "meters": 11500,
+            "seconds": 660
+          },
+          {
+            "meters": 14000,
+            "seconds": 840
+          }
+        ],
+        [
+          {
+            "meters": 30000,
+            "seconds": 1860
+          },
+          {
+            "meters": 12000,
+            "seconds": 720
+          },
+          null,
+          {
+            "meters": 9000,
+            "seconds": 540
+          }
+        ],
+        [
+          {
+            "meters": 22000,
+            "seconds": 1440
+          },
+          {
+            "meters": 13000,
+            "seconds": 780
+          },
+          {
+            "meters": 8500,
+            "seconds": 510
+          },
+          null
+        ]
+      ]
+    },
+    "tariff": {
+      "id": "c8c8a477-e636-4aca-9df5-ab95f70c7306",
+      "code": "synthetic-demo-only",
+      "version": 1,
+      "market": "riyadh",
+      "service_class": "comfort",
+      "kind": "app_upfront",
+      "source": "synthetic",
+      "approval_ref": "no-operator-approval-demo-only",
+      "graph_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "valid_from_ms": 1700000000000,
+      "valid_until_ms": 1800000000000,
+      "quote_ttl_seconds": 120,
+      "base_halalas": 500,
+      "per_km_halalas": 160,
+      "per_minute_halalas": 35,
+      "booking_halalas": 100,
+      "fixed_discount_halalas": 0,
+      "multiplier_bps": 10000,
+      "max_multiplier_bps": 10000,
+      "min_halalas": 1000,
+      "max_halalas": 100000,
+      "tax": {
+        "mode": "inclusive",
+        "vat_bps": 1500,
+        "treatment_ref": "synthetic-demo-only"
+      },
+      "platform_share_bps": 1500,
+      "avoid_tolls": false
+    },
+    "economics": {
+      "cost_per_km_halalas": 65,
+      "cost_per_busy_hour_halalas": 1800
+    }
+  },
+  "report": {
+    "baseline": {
+      "metrics": {
+        "assignment_rate_bps": 8235,
+        "busy_vehicle_seconds_in_horizon": 99870,
+        "completed_money": {
+          "estimated_variable_cost_halalas": 123262,
+          "gross_halalas": 266246,
+          "net_halalas": 231524,
+          "platform_halalas": 34727,
+          "supplier_contribution_halalas": 73535,
+          "supplier_halalas": 196797,
+          "vat_halalas": 34722
+        },
+        "counts": {
+          "assigned": 84,
+          "completed_by_horizon": 78,
+          "in_flight_at_horizon": 6,
+          "no_eligible_supply": 18,
+          "no_passenger_route": 0,
+          "pickup_sla_met": 84,
+          "requests": 102
+        },
+        "deadhead_meters": 92000,
+        "horizon_ledger": {
+          "busy_seconds": 99870,
+          "completed": 78,
+          "empty_meters": 90959,
+          "fleet_seconds": 921600,
+          "occupied_meters": 1101840,
+          "occupied_seconds": 85166,
+          "revenue": {
+            "gross_halalas": 266246,
+            "net_halalas": 231524,
+            "platform_halalas": 34727,
+            "supplier_halalas": 196797,
+            "vat_halalas": 34722
+          }
+        },
+        "mean_pickup_seconds": 207,
+        "p50_pickup_seconds": 204,
+        "p95_pickup_seconds": 248,
+        "passenger_meters": 1141000,
+        "pickup_sla_rate_bps": 10000,
+        "projected_money": {
+          "estimated_variable_cost_halalas": 132075,
+          "gross_halalas": 284802,
+          "net_halalas": 247659,
+          "platform_halalas": 37148,
+          "supplier_contribution_halalas": 78436,
+          "supplier_halalas": 210511,
+          "vat_halalas": 37143
+        },
+        "utilization_bps": 1083
+      },
+      "peak_busy_vehicles": 9,
+      "phases": [
+        {
+          "counts": {
+            "assigned": 18,
+            "completed_by_horizon": 18,
+            "in_flight_at_horizon": 0,
+            "no_eligible_supply": 16,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 18,
+            "requests": 34
+          },
+          "end_second": 7200,
+          "name": "Morning airport arrivals",
+          "start_second": 0
+        },
+        {
+          "counts": {
+            "assigned": 33,
+            "completed_by_horizon": 33,
+            "in_flight_at_horizon": 0,
+            "no_eligible_supply": 1,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 33,
+            "requests": 34
+          },
+          "end_second": 21600,
+          "name": "Daytime city travel",
+          "start_second": 7200
+        },
+        {
+          "counts": {
+            "assigned": 33,
+            "completed_by_horizon": 27,
+            "in_flight_at_horizon": 6,
+            "no_eligible_supply": 1,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 33,
+            "requests": 34
+          },
+          "end_second": 28800,
+          "name": "Evening peak",
+          "start_second": 21600
+        }
+      ],
+      "policy": "greedy_nearest_eta",
+      "zones": [
+        {
+          "available_at_horizon": 0,
+          "origin_counts": {
+            "assigned": 14,
+            "completed_by_horizon": 13,
+            "in_flight_at_horizon": 1,
+            "no_eligible_supply": 18,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 14,
+            "requests": 32
+          },
+          "zone_id": "ruh"
+        },
+        {
+          "available_at_horizon": 7,
+          "origin_counts": {
+            "assigned": 20,
+            "completed_by_horizon": 18,
+            "in_flight_at_horizon": 2,
+            "no_eligible_supply": 0,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 20,
+            "requests": 20
+          },
+          "zone_id": "north"
+        },
+        {
+          "available_at_horizon": 13,
+          "origin_counts": {
+            "assigned": 30,
+            "completed_by_horizon": 28,
+            "in_flight_at_horizon": 2,
+            "no_eligible_supply": 0,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 30,
+            "requests": 30
+          },
+          "zone_id": "center"
+        },
+        {
+          "available_at_horizon": 6,
+          "origin_counts": {
+            "assigned": 20,
+            "completed_by_horizon": 19,
+            "in_flight_at_horizon": 1,
+            "no_eligible_supply": 0,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 20,
+            "requests": 20
+          },
+          "zone_id": "east"
+        }
+      ]
+    },
+    "commercial": {
+      "pair": {
+        "baseline": {
+          "cases": [
+            {
+              "busy_halalas": 39948,
+              "combined_contribution_halalas": 44510,
+              "cost_bps": 8000,
+              "distance_halalas": 62026,
+              "fleet_halalas": 81920,
+              "platform_contribution_halalas": 31607,
+              "platform_cost_halalas": 3120,
+              "supplier_contribution_halalas": 12903
+            },
+            {
+              "busy_halalas": 49935,
+              "combined_contribution_halalas": -2243,
+              "cost_bps": 10000,
+              "distance_halalas": 77532,
+              "fleet_halalas": 102400,
+              "platform_contribution_halalas": 30827,
+              "platform_cost_halalas": 3900,
+              "supplier_contribution_halalas": -33070
+            },
+            {
+              "busy_halalas": 59922,
+              "combined_contribution_halalas": -48996,
+              "cost_bps": 12000,
+              "distance_halalas": 93038,
+              "fleet_halalas": 122880,
+              "platform_contribution_halalas": 30047,
+              "platform_cost_halalas": 4680,
+              "supplier_contribution_halalas": -79043
+            }
+          ],
+          "empty_share_bps": 762,
+          "gross_per_completed_halalas": 3413,
+          "ledger": {
+            "busy_seconds": 99870,
+            "completed": 78,
+            "empty_meters": 90959,
+            "fleet_seconds": 921600,
+            "occupied_meters": 1101840,
+            "occupied_seconds": 85166,
+            "revenue": {
+              "gross_halalas": 266246,
+              "net_halalas": 231524,
+              "platform_halalas": 34727,
+              "supplier_halalas": 196797,
+              "vat_halalas": 34722
+            }
+          },
+          "occupied_share_bps": 924,
+          "utilization_bps": 1083
+        },
+        "spector": {
+          "cases": [
+            {
+              "busy_halalas": 39948,
+              "combined_contribution_halalas": 44510,
+              "cost_bps": 8000,
+              "distance_halalas": 62026,
+              "fleet_halalas": 81920,
+              "platform_contribution_halalas": 31607,
+              "platform_cost_halalas": 3120,
+              "supplier_contribution_halalas": 12903
+            },
+            {
+              "busy_halalas": 49935,
+              "combined_contribution_halalas": -2243,
+              "cost_bps": 10000,
+              "distance_halalas": 77532,
+              "fleet_halalas": 102400,
+              "platform_contribution_halalas": 30827,
+              "platform_cost_halalas": 3900,
+              "supplier_contribution_halalas": -33070
+            },
+            {
+              "busy_halalas": 59922,
+              "combined_contribution_halalas": -48996,
+              "cost_bps": 12000,
+              "distance_halalas": 93038,
+              "fleet_halalas": 122880,
+              "platform_contribution_halalas": 30047,
+              "platform_cost_halalas": 4680,
+              "supplier_contribution_halalas": -79043
+            }
+          ],
+          "empty_share_bps": 762,
+          "gross_per_completed_halalas": 3413,
+          "ledger": {
+            "busy_seconds": 99870,
+            "completed": 78,
+            "empty_meters": 90959,
+            "fleet_seconds": 921600,
+            "occupied_meters": 1101840,
+            "occupied_seconds": 85166,
+            "revenue": {
+              "gross_halalas": 266246,
+              "net_halalas": 231524,
+              "platform_halalas": 34727,
+              "supplier_halalas": 196797,
+              "vat_halalas": 34722
+            }
+          },
+          "occupied_share_bps": 924,
+          "utilization_bps": 1083
+        }
+      },
+      "snapshot": {
+        "basis": "synthetic_horizon_completion_v1",
+        "currency": "SAR",
+        "plan": {
+          "busy_per_hour_halalas": 1800,
+          "distance_per_km_halalas": 65,
+          "fleet_per_hour_halalas": 400,
+          "high_cost_bps": 12000,
+          "low_cost_bps": 8000,
+          "platform_per_completed_halalas": 50,
+          "version": 1
+        },
+        "plan_sha256": "ded08623337390b860e696712816af0acd0006d18590eb82064ffd73d142a196",
+        "synthetic": true,
+        "tariff": {
+          "approval_ref": "no-operator-approval-demo-only",
+          "avoid_tolls": false,
+          "base_halalas": 500,
+          "booking_halalas": 100,
+          "code": "synthetic-demo-only",
+          "fixed_discount_halalas": 0,
+          "graph_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "id": "c8c8a477-e636-4aca-9df5-ab95f70c7306",
+          "kind": "app_upfront",
+          "market": "riyadh",
+          "max_halalas": 100000,
+          "max_multiplier_bps": 10000,
+          "min_halalas": 1000,
+          "multiplier_bps": 10000,
+          "per_km_halalas": 160,
+          "per_minute_halalas": 35,
+          "platform_share_bps": 1500,
+          "quote_ttl_seconds": 120,
+          "service_class": "comfort",
+          "source": "synthetic",
+          "tax": {
+            "mode": "inclusive",
+            "treatment_ref": "synthetic-demo-only",
+            "vat_bps": 1500
+          },
+          "valid_from_ms": 1700000000000,
+          "valid_until_ms": 1800000000000,
+          "version": 1
+        },
+        "tariff_sha256": "48ba0a5a3e32d175e362ede2c8fb73a5088f471615d342575a8cdfa30afbe69a",
+        "version": 1
+      }
+    },
+    "currency": "SAR",
+    "delta": {
+      "assigned": 0,
+      "assignment_rate_bps": 0,
+      "completed_by_horizon": 0,
+      "deadhead_meters": 0,
+      "gross_halalas": 0,
+      "p95_pickup_seconds": 0,
+      "supplier_contribution_halalas": 0
+    },
+    "engine_version": "0.18.0",
+    "fleet_size": 32,
+    "horizon_seconds": 28800,
+    "route_evidence": {
+      "kind": "assumed"
+    },
+    "runtime_mode": "sandbox",
+    "scenario_name": "LAB-06 Riyadh/RUH assumed QA",
+    "scenario_sha256": "95408dde6390d8e810e587703cecf9845aaad39477e109e8831326d2e338679b",
+    "schema_version": 1,
+    "seed": 606,
+    "spector": {
+      "metrics": {
+        "assignment_rate_bps": 8235,
+        "busy_vehicle_seconds_in_horizon": 99870,
+        "completed_money": {
+          "estimated_variable_cost_halalas": 123262,
+          "gross_halalas": 266246,
+          "net_halalas": 231524,
+          "platform_halalas": 34727,
+          "supplier_contribution_halalas": 73535,
+          "supplier_halalas": 196797,
+          "vat_halalas": 34722
+        },
+        "counts": {
+          "assigned": 84,
+          "completed_by_horizon": 78,
+          "in_flight_at_horizon": 6,
+          "no_eligible_supply": 18,
+          "no_passenger_route": 0,
+          "pickup_sla_met": 84,
+          "requests": 102
+        },
+        "deadhead_meters": 92000,
+        "horizon_ledger": {
+          "busy_seconds": 99870,
+          "completed": 78,
+          "empty_meters": 90959,
+          "fleet_seconds": 921600,
+          "occupied_meters": 1101840,
+          "occupied_seconds": 85166,
+          "revenue": {
+            "gross_halalas": 266246,
+            "net_halalas": 231524,
+            "platform_halalas": 34727,
+            "supplier_halalas": 196797,
+            "vat_halalas": 34722
+          }
+        },
+        "mean_pickup_seconds": 207,
+        "p50_pickup_seconds": 204,
+        "p95_pickup_seconds": 248,
+        "passenger_meters": 1141000,
+        "pickup_sla_rate_bps": 10000,
+        "projected_money": {
+          "estimated_variable_cost_halalas": 132075,
+          "gross_halalas": 284802,
+          "net_halalas": 247659,
+          "platform_halalas": 37148,
+          "supplier_contribution_halalas": 78436,
+          "supplier_halalas": 210511,
+          "vat_halalas": 37143
+        },
+        "utilization_bps": 1083
+      },
+      "peak_busy_vehicles": 9,
+      "phases": [
+        {
+          "counts": {
+            "assigned": 18,
+            "completed_by_horizon": 18,
+            "in_flight_at_horizon": 0,
+            "no_eligible_supply": 16,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 18,
+            "requests": 34
+          },
+          "end_second": 7200,
+          "name": "Morning airport arrivals",
+          "start_second": 0
+        },
+        {
+          "counts": {
+            "assigned": 33,
+            "completed_by_horizon": 33,
+            "in_flight_at_horizon": 0,
+            "no_eligible_supply": 1,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 33,
+            "requests": 34
+          },
+          "end_second": 21600,
+          "name": "Daytime city travel",
+          "start_second": 7200
+        },
+        {
+          "counts": {
+            "assigned": 33,
+            "completed_by_horizon": 27,
+            "in_flight_at_horizon": 6,
+            "no_eligible_supply": 1,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 33,
+            "requests": 34
+          },
+          "end_second": 28800,
+          "name": "Evening peak",
+          "start_second": 21600
+        }
+      ],
+      "policy": "spector_max_cardinality_min_eta",
+      "zones": [
+        {
+          "available_at_horizon": 0,
+          "origin_counts": {
+            "assigned": 14,
+            "completed_by_horizon": 13,
+            "in_flight_at_horizon": 1,
+            "no_eligible_supply": 18,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 14,
+            "requests": 32
+          },
+          "zone_id": "ruh"
+        },
+        {
+          "available_at_horizon": 7,
+          "origin_counts": {
+            "assigned": 20,
+            "completed_by_horizon": 18,
+            "in_flight_at_horizon": 2,
+            "no_eligible_supply": 0,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 20,
+            "requests": 20
+          },
+          "zone_id": "north"
+        },
+        {
+          "available_at_horizon": 13,
+          "origin_counts": {
+            "assigned": 30,
+            "completed_by_horizon": 28,
+            "in_flight_at_horizon": 2,
+            "no_eligible_supply": 0,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 30,
+            "requests": 30
+          },
+          "zone_id": "center"
+        },
+        {
+          "available_at_horizon": 6,
+          "origin_counts": {
+            "assigned": 20,
+            "completed_by_horizon": 19,
+            "in_flight_at_horizon": 1,
+            "no_eligible_supply": 0,
+            "no_passenger_route": 0,
+            "pickup_sla_met": 20,
+            "requests": 20
+          },
+          "zone_id": "east"
+        }
+      ]
+    },
+    "start_at_ms": 1797915600000,
+    "synthetic": true,
+    "time_zone": "Asia/Riyadh",
+    "total_requests": 102,
+    "workload_sha256": "19a20acc89432074d3980173318ad7c01dfad68db505865bc6de770194c59f33"
+  }
+}

@@ -1,4 +1,6 @@
 //! Transport-neutral domain contracts. No HTTP, database or routing dependencies.
+pub mod contracts;
+
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

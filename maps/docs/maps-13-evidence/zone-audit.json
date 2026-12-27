@@ -1,0 +1,11 @@
+{
+  "zone_sha256": "a61852f63254b8043f57ae00d6e22af84968f29f322b920cf7eea18c61eb3f0f",
+  "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+  "zones": 144,
+  "verified_anchor_node_memberships": 276,
+  "anchors_across_weak_components": 24,
+  "zones_with_anchors_in_multiple_weak_components": 19,
+  "ordered_anchor_pairs_total": 76176,
+  "ordered_anchor_pairs_between_distinct_weak_components": 14134,
+  "note": "Independent source-data check: distinct weak components cannot be connected on graph nodes. Same component does NOT imply legal directed route; turn rules, snap, traffic and pickup access untested. Graph header only compared here; original graph previously validated."
+}

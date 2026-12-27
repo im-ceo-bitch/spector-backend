@@ -1,0 +1,85 @@
+--- a/crates/spector-api/src/mobile/intelligence.rs
++++ b/crates/spector-api/src/mobile/intelligence.rs
+@@ -50,7 +50,7 @@
+ ) -> Result<Json<Value>, Error> {
+     geo(&app,&h,move |e| {
+         let result=e.search(r)?;
+-        Ok(json!({"graph_sha256":result.graph_sha256,"hits":result.hits.into_iter().map(|v|json!({"id":v.place.id,"label":v.label,"coordinate":v.place.coordinate,"category":v.place.category,"address":v.place.address,"distance_m":v.distance_m})).collect::<Vec<_>>(),"shortlist_truncated":result.shortlist_truncated}))
++        Ok(json!({"graph_sha256":result.graph_sha256,"hits":result.hits.into_iter().map(|v|json!({"id":v.place.id,"label":v.label,"coordinate":v.place.coordinate,"category":v.place.category,"address":v.place.address,"distance_m":v.distance_m,"source":v.source,"match_kind":v.match_kind,"address_verified":v.address_verified})).collect::<Vec<_>>(),"shortlist_truncated":result.shortlist_truncated,"ambiguous":result.ambiguous,"search_version":result.search_version,"status":result.status,"overlay_sha256":result.overlay_sha256,"gazetteer_sha256":result.gazetteer_sha256}))
+     }).await
+ }
+ async fn reverse(
+@@ -61,7 +61,7 @@
+     geo(&app,&h,move |e| {
+         let c=r.coordinate;
+         let result=e.reverse(r)?;
+-        Ok(json!({"coordinate":c,"label":result.places.first().map(|x|x.label.clone()),"address_verified":false,"graph_sha256":result.graph_sha256}))
++        Ok(json!({"coordinate":c,"label":result.places.first().map(|x|x.label.clone()),"address_verified":false,"graph_sha256":result.graph_sha256,"nearby_source":result.places.first().map(|x|&x.source),"nearby_distance_m":result.places.first().map(|x|x.distance_m),"overlay_sha256":result.overlay_sha256}))
+     }).await
+ }
+ async fn pickup(
+@@ -69,11 +69,61 @@
+     h: HeaderMap,
+     Json(mut r): Json<PickupRequest>,
+ ) -> Result<Json<Value>, Error> {
+-    // Never accept an arbitrary driver's position from passenger input.
++    // Passenger cannot supply a driver location or upload operator policy.
+     r.driver_origin = None;
++    let (session, _) = auth(&app, &h)?;
++    if r.coordinate.validate().is_err()
++        || !r.coordinate.in_saudi_envelope()
++        || !(1..=12).contains(&r.limit)
++        || !r.radius_m.is_finite()
++        || r.radius_m <= 0.
++        || r.radius_m > 500.
++        || r.site_id
++            .as_ref()
++            .is_some_and(|v| v.is_empty() || v.len() > 160 || v.chars().any(char::is_control))
++    {
++        return Err(DomainError::Invalid("invalid pickup query").into());
++    }
++    let policy_permit = permit(&app)?;
++    let policies = mobility_policies(&app, session).await?;
++    drop(policy_permit);
++    let p = Coordinate {
++        lon: r.coordinate.lon,
++        lat: r.coordinate.lat,
++    };
++    let zones: Vec<_> = policies
++        .into_iter()
++        .filter_map(|p| match p.service {
++            Service::AirportQueue(a) => Some(a),
++            _ => None,
++        })
++        .filter(|a| a.pickup.contains(p) || a.staging.contains(p))
++        .collect();
+     geo(&app,&h,move |e| {
+-        let x=e.pickup(r)?;
+-        Ok(json!({"graph_sha256":x.graph_sha256,"candidates":x.candidates.into_iter().map(|v|json!({"evidence":v.evidence,"coordinate":v.road.coordinate,"passenger_offset_m":v.passenger_offset_m,"requires_local_confirmation":true})).collect::<Vec<_>>(),"stopping_permission_verified":false,"pedestrian_access_verified":false,"curb_side_verified":false}))
++        let limit=r.limit;
++        anyhow::ensure!((1..=12).contains(&limit),"pickup limit invalid");
++        if !zones.is_empty(){r.limit=12;}
++        let mut x=e.pickup(r)?;
++        let policy_status=if zones.len()>1 {
++            x.candidates.clear(); "ambiguous_sandbox_airport_policy"
++        }else if let Some(zone)=zones.first(){
++            if zone.staging.contains(p) || !zone.pickup.contains(p) {
++                x.candidates.clear(); "sandbox_staging_not_passenger_pickup"
++            }else{
++                x.candidates.retain(|v|{let c=Coordinate{lon:v.road.coordinate.lon,lat:v.road.coordinate.lat};
++                    zone.pickup.contains(c)&&!zone.staging.contains(c)});
++                "sandbox_airport_zone_limited"
++            }
++        }else{"no_applicable_operator_zone"};
++        x.candidates.truncate(limit);
++        let fallback_required=x.fallback_required||x.candidates.is_empty()
++            || x.candidates.iter().all(|c| c.confidence!=spector_geocoding::model::PickupConfidence::MappedEvidenceWithPath);
++        Ok(json!({"graph_sha256":x.graph_sha256,"gazetteer_sha256":x.gazetteer_sha256,"access_sha256":x.access_sha256,"pickup_version":x.pickup_version,
++            "site_status":x.site_status,"policy_status":policy_status,"fallback_required":fallback_required,"candidate_search_truncated":x.candidate_search_truncated,
++            "candidates":x.candidates.into_iter().map(|v|json!({"evidence":v.evidence,"coordinate":v.road.coordinate,
++                "passenger_offset_m":v.passenger_offset_m,"walking":v.walking,"confidence":v.confidence,
++                "linked_site_ids":v.linked_site_ids,"entry_kind":v.entry_kind,"requires_local_confirmation":true})).collect::<Vec<_>>(),
++            "stopping_permission_verified":false,"pedestrian_access_verified":false,"curb_side_verified":false}))
+     }).await
+ }
+ async fn mobility_policies(app: &App, s: &Session) -> Result<Vec<Policy>, Error> {

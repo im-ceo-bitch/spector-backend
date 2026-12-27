@@ -113,6 +113,10 @@ pub(crate) fn routes() -> Router<App> {
         .route("/v1/trips/{id}", get(details))
         .route("/v1/trips/{id}/commands", post(command))
         .route("/v1/trips/{id}/journal", get(journal))
+        .route("/v1/trips/{id}/receipts/{command_id}", get(receipt))
+        .route("/v1/trips/{id}/recovery", get(recovery_view))
+        .route("/v1/trips/{id}/recovery/events", get(recovery_events))
+        .route("/v1/trips/{id}/recovery/resolve", post(recovery_resolve))
         .layer(middleware::from_fn(no_store))
 }
 async fn no_store(request: Request, next: Next) -> Response {
@@ -185,6 +189,60 @@ async fn journal(
         timed(
             &app,
             store(&app)?.trip_journal(p.tenant, path(location)?, query(value)?),
+        )
+        .await?,
+    ))
+}
+
+async fn receipt(
+    State(app): State<App>,
+    headers: HeaderMap,
+    location: Result<Path<(Uuid, Uuid)>, PathRejection>,
+) -> Result<Json<JournalEntry>, Error> {
+    let p = authorize(&app, &headers, false)?;
+    let (id, c) = path(location)?;
+    Ok(Json(
+        timed(&app, store(&app)?.trip_receipt(p.tenant, id, c))
+            .await?
+            .ok_or(TripError::NotFound)?,
+    ))
+}
+async fn recovery_view(
+    State(app): State<App>,
+    headers: HeaderMap,
+    location: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<RecoveryView>, Error> {
+    let p = authorize(&app, &headers, false)?;
+    Ok(Json(
+        timed(&app, store(&app)?.recovery_view(p.tenant, path(location)?)).await?,
+    ))
+}
+async fn recovery_events(
+    State(app): State<App>,
+    headers: HeaderMap,
+    location: Result<Path<Uuid>, PathRejection>,
+    value: Result<Query<RecoveryQuery>, QueryRejection>,
+) -> Result<Json<RecoveryPage>, Error> {
+    let p = authorize(&app, &headers, false)?;
+    Ok(Json(
+        timed(
+            &app,
+            store(&app)?.recovery_events(p.tenant, path(location)?, query(value)?),
+        )
+        .await?,
+    ))
+}
+async fn recovery_resolve(
+    State(app): State<App>,
+    headers: HeaderMap,
+    location: Result<Path<Uuid>, PathRejection>,
+    value: Result<Json<RecoveryCommand>, JsonRejection>,
+) -> Result<Json<RecoveryOutcome>, Error> {
+    let p = authorize(&app, &headers, true)?;
+    Ok(Json(
+        timed(
+            &app,
+            store(&app)?.recovery_resolve(p.tenant, path(location)?, body(value)?),
         )
         .await?,
     ))

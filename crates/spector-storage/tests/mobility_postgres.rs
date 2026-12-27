@@ -1,7 +1,7 @@
 //! Disposable Postgres only; trusted synthetic plan evidence tests transaction
 //! races separately from the real routed HTTP smoke test.
 use spector_core::{RuntimeMode, TenantId};
-use spector_dispatch::{Disposition, Plan, RankedCandidate};
+use spector_dispatch::{AssignmentSource, DispatchStore, Disposition, Plan, RankedCandidate};
 use spector_eta::{EstimateBasis, PickupQuote};
 use spector_fleet::*;
 use spector_mobility::*;
@@ -157,6 +157,21 @@ fn trusted_plan(ctx: ClaimContext, r: &ClaimRequest) -> Plan {
         evaluated_at_ms: ctx.candidates.evaluated_at_ms,
         traffic_status: SnapshotStatus::Missing,
         traffic_as_of_ms: None,
+        route_evaluation: Some(
+            spector_dispatch::project_route_context(
+                &r.dispatch_request(&ctx.policy.policy).unwrap().graph_sha256,
+                &spector_eta::EstimateContext {
+                    schema_version: spector_eta::SCHEMA,
+                    policy: spector_eta::POLICY,
+                    graph_sha256: (r.dispatch_request(&ctx.policy.policy).unwrap().graph_sha256)
+                        .to_string(),
+                    evaluated_at_ms: ctx.candidates.evaluated_at_ms,
+                    snapshot_status: SnapshotStatus::Missing,
+                    traffic_snapshot: None,
+                },
+            )
+            .unwrap(),
+        ),
         considered: 1,
         unreachable: 0,
         above_pickup_limit: 0,
@@ -265,6 +280,11 @@ async fn stale_proof_expiry_queue_reservation_and_atomic_claim() {
     assert_ne!(x.replayed, y.replayed);
     assert_eq!(x.item.ticket.state, TicketState::Claimed);
     assert_eq!(x.item.trip.assignment.unwrap().session_id, a.id);
+    let eta = s.eta_state(t, b.request.id).await.unwrap().current.unwrap();
+    assert_eq!(eta.source, AssignmentSource::Airport);
+    assert!(eta.airport_driver_queue_ms.is_some());
+    assert_eq!(eta.promise.unwrap().dispatch_id, r.claim_id);
+
     assert_eq!(s.trip_get(t, b.request.id).await.unwrap().revision, 2);
     assert!(s.mobility_queue(t, p.id).await.unwrap().waiting.is_empty());
     assert!(s
@@ -330,4 +350,112 @@ async fn stale_proof_expiry_queue_reservation_and_atomic_claim() {
         s.mobility_queue(t, p.id).await,
         Err(MobilityError::Inactive)
     ));
+}
+
+fn channel(rev: i64, ts: i64, action: ChannelAction) -> ChannelEvent {
+    ChannelEvent {
+        schema_version: HYBRID_SCHEMA,
+        event_id: id(),
+        expected_revision: rev,
+        source: ChannelSource::Synthetic,
+        source_id: "airport-street-fixture".into(),
+        observed_at_ms: ts,
+        action,
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL in TEST_DATABASE_URL"]
+async fn external_claim_races_digital_and_airport_across_pools() {
+    let url = std::env::var("TEST_DATABASE_URL").unwrap();
+    let s = PostgresStore::connect(&url, 8).await.unwrap();
+    s.migrate().await.unwrap();
+    s.bind_runtime_mode(RuntimeMode::Sandbox).await.unwrap();
+    let other = PostgresStore::connect(&url, 8).await.unwrap();
+    for n in 0..12 {
+        let t = tenant();
+        let a = setup(&s, t).await;
+        fix(&s, t, a.vehicle_id, 46.6703).await;
+        let ts = now_ms() - 1000;
+        s.channel_event(t, a.id, channel(0, ts, ChannelAction::Available))
+            .await
+            .unwrap();
+        let claim = channel(
+            1,
+            ts + 1,
+            ChannelAction::Claim {
+                claim_id: id(),
+                channel: ExternalChannel::IntercityReservation,
+            },
+        );
+        if n % 2 == 0 {
+            let b = trip(&s, t).await;
+            let assign = Command {
+                command_id: id(),
+                expected_revision: 1,
+                transition: Action::Assign {
+                    session_id: a.id,
+                    expected_session_revision: 1,
+                    max_pickup_distance_m: 1000.,
+                },
+            };
+            let (x, y) = tokio::join!(
+                s.channel_event(t, a.id, claim.clone()),
+                other.trip_command(t, b.request.id, assign)
+            );
+            assert_ne!(
+                x.is_ok(),
+                y.is_ok(),
+                "one digital or physical winner: {x:?} {y:?}"
+            );
+            let view = s.availability(t, a.id).await.unwrap();
+            assert_eq!(
+                view.reason,
+                if x.is_ok() {
+                    AvailabilityReason::ExternalClaim
+                } else {
+                    AvailabilityReason::DigitalTrip
+                }
+            );
+            if x.is_ok() {
+                assert_eq!(
+                    s.trip_get(t, b.request.id).await.unwrap().state,
+                    TripState::Requested
+                );
+            } else {
+                assert!(s.channel_event(t, a.id, claim).await.is_err());
+            }
+        } else {
+            let p = policy(a.fleet_id);
+            s.mobility_publish(t, p.clone()).await.unwrap();
+            let join = JoinRequest {
+                ticket_id: id(),
+                session_id: a.id,
+                expected_session_revision: 1,
+            };
+            let (x, y) = tokio::join!(
+                s.channel_event(t, a.id, claim.clone()),
+                other.mobility_join(t, p.id, join)
+            );
+            assert_ne!(
+                x.is_ok(),
+                y.is_ok(),
+                "one airport or physical winner: {x:?} {y:?}"
+            );
+            let view = s.availability(t, a.id).await.unwrap();
+            assert_eq!(
+                view.reason,
+                if x.is_ok() {
+                    AvailabilityReason::ExternalClaim
+                } else {
+                    AvailabilityReason::AirportQueue
+                }
+            );
+            if x.is_ok() {
+                assert!(s.mobility_queue(t, p.id).await.unwrap().waiting.is_empty());
+            } else {
+                assert!(s.channel_event(t, a.id, claim).await.is_err());
+            }
+        }
+    }
 }
