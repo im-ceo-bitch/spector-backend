@@ -84,11 +84,8 @@ pub fn create(
         json!({"id":"overture-dots","type":"circle","source":"spector","source-layer":"overture_places","minzoom":15,"paint":{"circle-color":rail,"circle-radius":2.5,"circle-stroke-color":halo,"circle-stroke-width":1}}),
     ];
     if glyphs.is_some() {
-        let (primary, fallback) = if lang == "ar" {
-            ("name_ar", "name_en")
-        } else {
-            ("name_en", "name_ar")
-        };
+        let primary = format!("name_{lang}");
+        let fallback = if lang == "en" { "name_ar" } else { "name_en" };
         for (id, source, min, placement, size, filter) in [
             (
                 "settlement-labels",

@@ -3,8 +3,9 @@ use clap::{Parser, Subcommand};
 use serde_json::json;
 use spector_map_data::Catalog;
 use spector_road_graph::{
-    build,
+    build, build_regional,
     model::{BuildLimits, Coordinate},
+    region::RegionPolicy,
     storage,
 };
 use std::{
@@ -15,7 +16,7 @@ use std::{
 #[command(
     name = "spector-road-graph",
     version,
-    about = "Saudi taxi road graph administration"
+    about = "Pinned regional road graph administration"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -35,6 +36,9 @@ enum Command {
         dataset: String,
         #[arg(long)]
         output: PathBuf,
+        /// Optional regional policy. Absent preserves legacy graph schema 1.
+        #[arg(long)]
+        region_policy: Option<PathBuf>,
     },
     /// Validate checksum, graph topology and report.
     Inspect { graph: PathBuf },
@@ -71,9 +75,18 @@ fn main() -> Result<()> {
             release,
             dataset,
             output: path,
+            region_policy,
         } => {
             let snapshot = Catalog::new(map_root).open(&region, Some(&release))?;
-            let a = build(&snapshot, &dataset, BuildLimits::default())?;
+            let a = match region_policy {
+                Some(path) => build_regional(
+                    &snapshot,
+                    &dataset,
+                    BuildLimits::default(),
+                    RegionPolicy::read(&path)?,
+                )?,
+                None => build(&snapshot, &dataset, BuildLimits::default())?,
+            };
             let checksum = storage::save(&a, &path)?;
             output(
                 &json!({"sha256":checksum,"profile":a.profile,"source":a.source,"stats":a.stats}),

@@ -1,9 +1,6 @@
 //! Evidence-based candidate generation. A taxi-drivable road is NOT a verified
 //! stopping zone, curb side, or pedestrian route. Approach uses Block 05.
-use crate::{
-    model::*,
-    search::{check_point, Engine},
-};
+use crate::{model::*, search::Engine};
 use anyhow::{ensure, Context, Result};
 use spector_road_graph::{
     model::{Coordinate, RoadClass},
@@ -24,6 +21,11 @@ impl Engine<'_> {
                 && !e.link
                 && !e.roundabout
                 && !e.toll
+                && e.posted_speed_kmh.is_none_or(|v| v <= 50.)
+                && self
+                    .access
+                    .as_ref()
+                    .is_none_or(|a| a.allows(&self.graph, s.edge_id, s.coordinate))
                 && matches!(
                     e.class,
                     RoadClass::Residential
@@ -41,7 +43,27 @@ impl Engine<'_> {
         evidence: Evidence,
         place: Option<&Place>,
     ) -> Result<PickupCandidate> {
+        let point = place.map_or(query, |p| p.coordinate);
+        let entry_kind = place
+            .and_then(|p| p.id.strip_prefix("node:")?.parse::<i64>().ok())
+            .and_then(|id| self.access.as_ref()?.entry(id))
+            .map(|e| e.kind);
+        let linked_site_ids = place
+            .and_then(|p| p.id.strip_prefix("node:")?.parse::<i64>().ok())
+            .and_then(|id| self.access.as_ref().map(|a| a.site_ids(id)))
+            .unwrap_or_default();
         Ok(PickupCandidate {
+            walking: WalkingEvidence::Unavailable,
+            confidence: if evidence == Evidence::ApproximateRoad {
+                PickupConfidence::ApproximateRoad
+            } else {
+                PickupConfidence::MappedEvidence
+            },
+            geometric_side: self.geometric_side(snap.edge_id, snap.coordinate, point),
+            geometric_side_edge_id: snap.edge_id,
+            linked_site_ids,
+            entry_kind,
+
             evidence,
             source_place_id: place.map(|p| p.id.clone()),
             mapped_point: place.map(|p| p.coordinate),
@@ -52,25 +74,79 @@ impl Engine<'_> {
             requires_local_confirmation: true,
         })
     }
+    fn geometric_side(&self, edge_id: u32, road: Coordinate, point: Coordinate) -> GeometricSide {
+        let Some(edge) = self.graph.edge(edge_id) else {
+            return GeometricSide::Undetermined;
+        };
+        let a = self.graph.artifact().nodes[edge.from as usize].coordinate;
+        let b = self.graph.artifact().nodes[edge.to as usize].coordinate;
+        if road.distance_m(point) < 3. || road.distance_m(a) < 4. || road.distance_m(b) < 4. {
+            return GeometricSide::Undetermined;
+        }
+        let scale = road.lat.to_radians().cos();
+        let cross = (b.lon - a.lon) * scale * (point.lat - road.lat)
+            - (b.lat - a.lat) * (point.lon - road.lon) * scale;
+        if cross > 0. {
+            GeometricSide::Left
+        } else if cross < 0. {
+            GeometricSide::Right
+        } else {
+            GeometricSide::Undetermined
+        }
+    }
     fn physical(&self, edge_id: u32) -> Result<(i64, u32)> {
         let e = self.graph.edge(edge_id).context("unknown graph edge")?;
         Ok((e.osm_way, e.segment))
     }
     pub fn pickup(&self, req: PickupRequest) -> Result<PickupResponse> {
-        check_point(req.coordinate)?;
+        ensure!(
+            !self.graph.region().motorcar(),
+            "taxi pickup requires a taxi graph profile"
+        );
+        self.check_point(req.coordinate)?;
         if let Some(driver) = req.driver_origin {
-            check_point(driver)?;
+            self.check_point(driver)?;
         }
         ensure!(
             req.radius_m.is_finite() && req.radius_m > 0. && req.radius_m <= 500.,
             "pickup radius must be in (0, 500] metres"
         );
         ensure!((1..=12).contains(&req.limit), "pickup limit must be 1..12");
+        ensure!(
+            req.site_id.as_ref().is_none_or(|v| !v.is_empty()
+                && v.len() <= 160
+                && !v.chars().any(char::is_control)),
+            "invalid site id"
+        );
+        let site_status = match (&req.site_id, &self.access) {
+            (None, _) => SiteStatus::NotRequested,
+            (Some(_), Some(a)) if !crate::access::in_bounds(a.data().bounds, req.coordinate) => {
+                SiteStatus::OutsideAccessCoverage
+            }
+            (Some(id), Some(a))
+                if a.data()
+                    .sites
+                    .binary_search_by(|s| s.place_id.cmp(id))
+                    .is_ok() =>
+            {
+                SiteStatus::LinkedEntrances
+            }
+            _ => SiteStatus::NoMappedEntrances,
+        };
         let mut candidates = Vec::new();
         let mut hints: Vec<_> = self
             .nearby(req.coordinate, req.radius_m)?
             .into_iter()
-            .filter(|(i, _)| self.artifact.places[*i].pickup_evidence)
+            .filter(|(i, _)| {
+                let p = &self.artifact.places[*i];
+                p.pickup_evidence
+                    && self.access.as_ref().is_none_or(|a| {
+                        p.id.strip_prefix("node:")
+                            .and_then(|id| id.parse().ok())
+                            .and_then(|id| a.entry(id))
+                            .is_some()
+                    })
+            })
             .collect();
         hints.sort_by(|a, b| {
             let key = |i: usize| {
@@ -80,8 +156,21 @@ impl Engine<'_> {
                     1
                 }
             };
-            key(a.0)
-                .cmp(&key(b.0))
+            let associated = |i: usize| {
+                let p = &self.artifact.places[i];
+                !(req.site_id.as_ref().is_some_and(|site| {
+                    p.id.strip_prefix("node:")
+                        .and_then(|id| id.parse().ok())
+                        .is_some_and(|id| {
+                            self.access
+                                .as_ref()
+                                .is_some_and(|index| index.site_ids(id).contains(site))
+                        })
+                }))
+            };
+            associated(a.0)
+                .cmp(&associated(b.0))
+                .then(key(a.0).cmp(&key(b.0)))
                 .then(a.1.total_cmp(&b.1))
                 .then(a.0.cmp(&b.0))
         });
@@ -96,7 +185,9 @@ impl Engine<'_> {
             let nearby = self.graph.snap(p.coordinate, MAX_EVIDENCE_OFFSET, 100)?;
             truncated |= nearby.len() == 100;
             if let Some(s) = nearby.into_iter().find(|s| {
-                self.road_allowed(s) && req.coordinate.distance_m(s.coordinate) <= req.radius_m
+                self.in_service(s.coordinate)
+                    && self.road_allowed(s)
+                    && req.coordinate.distance_m(s.coordinate) <= req.radius_m
             }) {
                 candidates.push(self.candidate(req.coordinate, &s, evidence, Some(p))?);
             }
@@ -104,7 +195,7 @@ impl Engine<'_> {
         let nearby = self.graph.snap(req.coordinate, req.radius_m, 100)?;
         truncated |= nearby.len() == 100;
         for s in nearby {
-            if self.road_allowed(&s) {
+            if self.in_service(s.coordinate) && self.road_allowed(&s) {
                 candidates.push(self.candidate(
                     req.coordinate,
                     &s,
@@ -113,9 +204,38 @@ impl Engine<'_> {
                 )?);
             }
         }
+        if let Some(access) = &self.access {
+            let ctx = access.walk_context(req.coordinate);
+            for candidate in &mut candidates {
+                candidate.walking = access.walking(
+                    &ctx,
+                    &self.graph,
+                    candidate.road.edge_id,
+                    candidate.road.coordinate,
+                );
+                if candidate.evidence != Evidence::ApproximateRoad
+                    && matches!(candidate.walking, WalkingEvidence::MappedPath { .. })
+                {
+                    candidate.confidence = PickupConfidence::MappedEvidenceWithPath;
+                }
+            }
+        }
+        let site_priority = |c: &PickupCandidate| {
+            !req.site_id
+                .as_ref()
+                .is_some_and(|id| c.linked_site_ids.contains(id))
+        };
+        let walking_priority =
+            |c: &PickupCandidate| !matches!(c.walking, WalkingEvidence::MappedPath { .. });
         candidates.sort_by(|a, b| {
-            a.evidence
-                .cmp(&b.evidence)
+            site_priority(a)
+                .cmp(&site_priority(b))
+                .then(a.evidence.cmp(&b.evidence))
+                .then(walking_priority(a).cmp(&walking_priority(b)))
+                .then(
+                    (a.entry_kind != Some(crate::access::EntryKind::MainEntrance))
+                        .cmp(&(b.entry_kind != Some(crate::access::EntryKind::MainEntrance))),
+                )
                 .then(a.passenger_offset_m.total_cmp(&b.passenger_offset_m))
                 .then(a.road.edge_id.cmp(&b.road.edge_id))
         });
@@ -162,8 +282,10 @@ impl Engine<'_> {
                         TargetCell::Reachable { metrics } => {
                             // Matrix may snap to a nearby different carriageway. Don't pass it off
                             // as reaching this suggested point; check segment and offset explicitly.
-                            if self.physical(metrics.destination_snap.edge_id)?
-                                == self.physical(candidate.road.edge_id)?
+                            if self.in_service(metrics.origin_snap.coordinate)
+                                && self.in_service(metrics.destination_snap.coordinate)
+                                && self.physical(metrics.destination_snap.edge_id)?
+                                    == self.physical(candidate.road.edge_id)?
                                 && metrics
                                     .destination_snap
                                     .coordinate
@@ -173,6 +295,7 @@ impl Engine<'_> {
                                 Approach::MatchedRoad {
                                     baseline_duration_s: metrics.baseline_duration_s,
                                     distance_m: metrics.distance_m,
+                                    arrival_edge_id: metrics.destination_snap.edge_id,
                                 }
                             } else {
                                 Approach::DifferentSnap
@@ -182,6 +305,19 @@ impl Engine<'_> {
                         TargetCell::NoDestinationSnap => Approach::NoDestinationSnap,
                         TargetCell::Unreachable => Approach::Unreachable,
                     };
+                }
+                for c in &mut selected {
+                    if let Approach::MatchedRoad {
+                        arrival_edge_id, ..
+                    } = c.approach
+                    {
+                        c.geometric_side = self.geometric_side(
+                            arrival_edge_id,
+                            c.road.coordinate,
+                            c.mapped_point.unwrap_or(req.coordinate),
+                        );
+                        c.geometric_side_edge_id = arrival_edge_id;
+                    }
                 }
                 fn approach_class(a: &Approach) -> u8 {
                     match a {
@@ -195,15 +331,31 @@ impl Engine<'_> {
                 selected.sort_by(|a, b| {
                     approach_class(&a.approach)
                         .cmp(&approach_class(&b.approach))
+                        .then(site_priority(a).cmp(&site_priority(b)))
                         .then(a.evidence.cmp(&b.evidence))
+                        .then(walking_priority(a).cmp(&walking_priority(b)))
+                        .then(
+                            (a.entry_kind != Some(crate::access::EntryKind::MainEntrance)).cmp(
+                                &(b.entry_kind != Some(crate::access::EntryKind::MainEntrance)),
+                            ),
+                        )
                         .then(a.passenger_offset_m.total_cmp(&b.passenger_offset_m))
                         .then(a.road.edge_id.cmp(&b.road.edge_id))
                 });
             }
         }
         selected.truncate(req.limit);
+        let fallback_required = selected.is_empty()
+            || selected
+                .iter()
+                .all(|c| c.confidence != PickupConfidence::MappedEvidenceWithPath)
+            || (req.site_id.is_some() && selected.iter().all(site_priority));
         Ok(PickupResponse {
-            schema_version: SCHEMA,
+            pickup_version: self.artifact.pickup_version(),
+            access_sha256: self.access_sha256().map(str::to_owned),
+            site_status,
+            fallback_required,
+            schema_version: self.artifact.schema_version,
             source: self.artifact.source.clone(),
             graph_sha256: self.artifact.graph_sha256.clone(),
             gazetteer_sha256: self.gazetteer_sha256.clone(),

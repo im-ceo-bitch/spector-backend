@@ -1,6 +1,6 @@
 //! Immutable PMTiles publication and verified local-file reader.
 use crate::{
-    model::{is_sha, vector_layers, Manifest, Options, MAX_PACK_BYTES, MAX_TILE_BYTES, PROFILE},
+    model::{is_sha, Manifest, Options, MAX_PACK_BYTES, MAX_TILE_BYTES, PROFILE, REGIONAL_PROFILE},
     source, tiles,
 };
 use anyhow::{ensure, Context, Result};
@@ -75,8 +75,14 @@ pub fn build_with_coverage(
         "selected coverage is invalid or outside source feature extent"
     );
     let mut m = Manifest {
-        schema_version: 1,
-        profile: PROFILE.into(),
+        schema_version: if graph.region().is_legacy() { 1 } else { 2 },
+        profile: if graph.region().is_legacy() {
+            PROFILE
+        } else {
+            REGIONAL_PROFILE
+        }
+        .into(),
+        region_policy: graph.region().policy().cloned(),
         source: graph.artifact().source.clone(),
         graph_sha256: spector_road_graph::storage::fingerprint(graph.artifact())?,
         gazetteer_sha256: spector_geocoding::storage::fingerprint(gazetteer)?,
@@ -89,7 +95,7 @@ pub fn build_with_coverage(
     };
     let coords = tiles::enumerate(&grid, bounds, options)?;
     m.stats.examined_tiles = coords.len();
-    let renderer = tiles::Renderer::new(&features, &grid);
+    let renderer = tiles::Renderer::new(&features, &grid, m.graph_field());
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -125,7 +131,7 @@ pub fn build_with_coverage(
     }
     m.stats.raw_tile_bytes = total;
     m.validate()?;
-    writer.set_metadata(serde_json::to_string(&serde_json::json!({"name":format!("Spector Maps — {}",m.source.region),"format":"pbf","attribution":m.attribution(),"vector_layers":vector_layers(m.min_zoom,m.max_zoom),"spector":m}))?);
+    writer.set_metadata(serde_json::to_string(&serde_json::json!({"name":format!("Spector Maps — {}",m.source.region),"format":"pbf","attribution":m.attribution(),"vector_layers":m.vector_layers(),"spector":m}))?);
     writer.finalize()?;
     temp.as_file().sync_all()?;
     ensure!(

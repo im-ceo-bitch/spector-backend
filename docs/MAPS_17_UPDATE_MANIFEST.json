@@ -1,0 +1,1072 @@
+{
+  "format_version": 1,
+  "project": "Spector Maps",
+  "plan": "2.0",
+  "block": "MAPS-01–06 + 13 + 17",
+  "type": "repository-root cumulative source overlay",
+  "date": "2026-12-27",
+  "status": "engineering sandbox, no production authorization",
+  "base": {
+    "filename": "spector-backend-main 2.zip",
+    "sha256": "73352153d642e7225645bcda0a6313cd82d1e1506de7af827d3a29a1fcc6668f",
+    "commit": "0102afa26a580133f509883adf8d80b94ce88ea0"
+  },
+  "incorporates": {
+    "spector-backend-update-maps-01-06-13-cumulative.zip": "506e7fc6fc2012a5723de631bef4ef7db8a1f140efe9b8031a5411b35b08d692",
+    "spector-backend-update-maps-01-06-13-17-cumulative-review.zip": "973153aeceefa9938cb602dbeea87bc741cbe73d423dc157ae4259a8ff8dbd31"
+  },
+  "removed_paths": [],
+  "migration": "none",
+  "deployment": "none",
+  "validation": "docs/MAPS_17_VALIDATION.md",
+  "changes_since_maps13": [
+    "Cargo.lock",
+    "crates/spector-eta/src/lib.rs",
+    "crates/spector-eta/tests/maps17_regional.rs",
+    "crates/spector-geocoding/README.md",
+    "crates/spector-geocoding/examples/verify_regions.rs",
+    "crates/spector-geocoding/src/access.rs",
+    "crates/spector-geocoding/src/build.rs",
+    "crates/spector-geocoding/src/fusion.rs",
+    "crates/spector-geocoding/src/lib.rs",
+    "crates/spector-geocoding/src/main.rs",
+    "crates/spector-geocoding/src/model.rs",
+    "crates/spector-geocoding/src/normalize.rs",
+    "crates/spector-geocoding/src/overlay.rs",
+    "crates/spector-geocoding/src/pickup.rs",
+    "crates/spector-geocoding/src/search.rs",
+    "crates/spector-geocoding/src/storage.rs",
+    "crates/spector-geocoding/tests/geocoding.rs",
+    "crates/spector-maps-delivery/README.md",
+    "crates/spector-maps-delivery/src/assets.rs",
+    "crates/spector-maps-delivery/src/audit.rs",
+    "crates/spector-maps-delivery/src/model.rs",
+    "crates/spector-maps-delivery/src/pack.rs",
+    "crates/spector-maps-delivery/src/service.rs",
+    "crates/spector-maps-delivery/src/source.rs",
+    "crates/spector-maps-delivery/src/style.rs",
+    "crates/spector-maps-delivery/src/tiles.rs",
+    "crates/spector-maps-delivery/tests/delivery.rs",
+    "crates/spector-road-graph/Cargo.toml",
+    "crates/spector-road-graph/src/builder.rs",
+    "crates/spector-road-graph/src/lib.rs",
+    "crates/spector-road-graph/src/main.rs",
+    "crates/spector-road-graph/src/model.rs",
+    "crates/spector-road-graph/src/policy.rs",
+    "crates/spector-road-graph/src/region.rs",
+    "crates/spector-road-graph/src/runtime.rs",
+    "crates/spector-road-graph/src/storage.rs",
+    "crates/spector-route-matrix/src/bin/spector-map-spatial.rs",
+    "crates/spector-route-matrix/src/bin/spector-maps-region.rs",
+    "crates/spector-route-matrix/src/lib.rs",
+    "crates/spector-route-matrix/src/main.rs",
+    "crates/spector-route-matrix/src/region.rs",
+    "crates/spector-route-matrix/src/spatial.rs",
+    "crates/spector-route-matrix/tests/maps17_region.rs",
+    "crates/spector-route-matrix/tests/spatial.rs",
+    "crates/spector-routing/src/audit.rs",
+    "crates/spector-routing/src/main.rs",
+    "crates/spector-routing/src/router.rs",
+    "crates/spector-routing/src/router/matrix.rs",
+    "crates/spector-routing/tests/routing.rs",
+    "crates/spector-server/Cargo.toml",
+    "crates/spector-server/src/main.rs",
+    "crates/spector-server/src/maps/mod.rs",
+    "crates/spector-server/src/maps/release.rs",
+    "crates/spector-telemetry/src/lib.rs",
+    "crates/spector-traffic/src/lib.rs",
+    "docs/MAPS_17_EVIDENCE.json",
+    "docs/MAPS_17_INTERNATIONAL_RUNTIME.md",
+    "docs/MAPS_17_OPENAPI.yaml",
+    "docs/MAPS_17_VALIDATION.md",
+    "docs/MAPS_MASTER_DEVELOPMENT_PLAN_2_0.md",
+    "scripts/maps-zone-audit.py",
+    "scripts/maps-zone-catalog.py",
+    "scripts/maps17-check.sh",
+    "scripts/maps17-hardcode-audit.py",
+    "scripts/maps17-pack.py",
+    "scripts/maps17-riyadh.py",
+    "scripts/maps17-smoke.py"
+  ],
+  "excludes_self": "docs/MAPS_17_UPDATE_MANIFEST.json",
+  "files": [
+    {
+      "path": "Cargo.lock",
+      "bytes": 127310,
+      "sha256": "5ce2735b1a4ea46faef5cb4b952930c4758884730c15a6a5b3a8a7d0356e7e7d",
+      "base_sha256": "786e40cbbf8d5011606fd8b4e5c6cb275740a2bc58bd5e2cf571d7fcf1ad032f"
+    },
+    {
+      "path": "crates/spector-api/src/mobile/intelligence.rs",
+      "bytes": 17866,
+      "sha256": "27fbba15979edc4f60c269f847046cc92531fc3cdec3840b2c3d7ad4db7b9d72",
+      "base_sha256": "700c582b69978e3c4a5b786910e2c3002b44c55e08dce8022db51138aee38670"
+    },
+    {
+      "path": "crates/spector-eta/src/lib.rs",
+      "bytes": 18243,
+      "sha256": "a25a22f01b7b44ec89fde351793bba45ddb6a1634879bdc8150f18279a663068",
+      "base_sha256": "ae7acba2f2042d9417bb9a0bb3fc743092ba23986a1d419722a83607252670e1"
+    },
+    {
+      "path": "crates/spector-eta/tests/maps17_regional.rs",
+      "bytes": 10530,
+      "sha256": "39aad5dda01f246e2ed82133dbc50b308561665b928e84cb7f301f6910510fd3",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-geocoding/Cargo.toml",
+      "bytes": 882,
+      "sha256": "c0469013c0b085bcaa195757f1dfd13cdc7bf39c815ef8df75b04acce15cbebc",
+      "base_sha256": "c15f992293c96c00ef888935bceeff5479505675e3aee7250f39502fcb7e58a2"
+    },
+    {
+      "path": "crates/spector-geocoding/README.md",
+      "bytes": 3156,
+      "sha256": "ce1ecac4fc85ebe51cee419dfc749bfdee000831ed6280a70e9c8795785fcb4f",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-geocoding/examples/maps05_eval.rs",
+      "bytes": 1709,
+      "sha256": "85cd642f189a237a1511b4b6cc7ac01bd0d14306db33ad3a9641686d61e78c59",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-geocoding/examples/maps06_eval.rs",
+      "bytes": 1543,
+      "sha256": "412d5c52c514a9478d7b16f76513023f3dec11703afa99bb646c156b65610161",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-geocoding/examples/verify_regions.rs",
+      "bytes": 4546,
+      "sha256": "342f6d31979acba23764aa08a701036fb4b99c9da1baa37898c1f3b829e80885",
+      "base_sha256": "1c5f98db36ba5c9b7eee44dd81a27fb12dc32adb7df6db6235c04e3b590b0ddc"
+    },
+    {
+      "path": "crates/spector-geocoding/src/access.rs",
+      "bytes": 32995,
+      "sha256": "69bb807f6cafcf1e31cd0362102a3da83804938cd1e9bf5e59f7b0140b5bd0ae",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-geocoding/src/build.rs",
+      "bytes": 22850,
+      "sha256": "3ef35835fb8aed40e614f637fd30a9b62748503fb9d60f98492b7c1536d976da",
+      "base_sha256": "712093bc058d7dc0afac639e6169cab84e2b4d3103cd8e2ec845cbb7332fbb40"
+    },
+    {
+      "path": "crates/spector-geocoding/src/fusion.rs",
+      "bytes": 8151,
+      "sha256": "7f582922df3a0e3dd79a4d87b73d61b2b06fcdfe119b2a90ead75d05c3cf7304",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-geocoding/src/lib.rs",
+      "bytes": 306,
+      "sha256": "9c21167437fdc98fd0097ddc68b43ca871914d5d4a3fdaa2fe551734b81bdd13",
+      "base_sha256": "9f5e684668166f6bb725a3c10b7d2fbd659ec42d8bddf690ac77c969e7f8604f"
+    },
+    {
+      "path": "crates/spector-geocoding/src/main.rs",
+      "bytes": 7283,
+      "sha256": "2e35d2ef8ad5d6c181e00f2a15c0ca5632b9319877af7bc137f36ace907c8165",
+      "base_sha256": "2ccb61ce7e6acd8ab52c7c6b2650f4854958fb05032e97a815cf42d13eb20507"
+    },
+    {
+      "path": "crates/spector-geocoding/src/model.rs",
+      "bytes": 16225,
+      "sha256": "35e173f86837dbcfb4e547688be0ff01fa034ec929d3c8022ebaa04a09cd7713",
+      "base_sha256": "31912a3db415172b5c38fef822ebd4adc1faced4434170766594e5f19bc90c47"
+    },
+    {
+      "path": "crates/spector-geocoding/src/normalize.rs",
+      "bytes": 5155,
+      "sha256": "8f63e478227b20e460cf3efbf0d257ec7a804b5f4ee25a6841360cbc86652c73",
+      "base_sha256": "2cceb340098fd91647ec472b58d222d99eab6a5f0d7df40e45acb9bad4e0f772"
+    },
+    {
+      "path": "crates/spector-geocoding/src/overlay.rs",
+      "bytes": 8898,
+      "sha256": "0afb67fe3a60c04e2f241783cdebec9dca47692faad4941b3ada133583c7e94f",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-geocoding/src/pickup.rs",
+      "bytes": 16071,
+      "sha256": "ead1f7eb8e29ee1952946aaac9fc48dec00baf985b4375e7ef35aac5d8f474aa",
+      "base_sha256": "f5b33ecb36dfe72d02ba9c7f1dc50ed4b458698800edd67a298a22d946d3fdd7"
+    },
+    {
+      "path": "crates/spector-geocoding/src/search.rs",
+      "bytes": 39129,
+      "sha256": "b5014ae2344e86461cb010cf6804d26576839d2f0252b54301872de55ce08c96",
+      "base_sha256": "b6ffc3adcec2f31fc4607f1ac2205992fce6a90680de003b3572ff82e1907122"
+    },
+    {
+      "path": "crates/spector-geocoding/src/storage.rs",
+      "bytes": 4705,
+      "sha256": "83dc712063cac84967087d2fc3b7792d5a76ee88c09d76efddb4916f3f40fe48",
+      "base_sha256": "1dfe6b4d936aa8f1a59cc451f27ea5cadd77efae3dea6aff1cc4eb7e9032aba8"
+    },
+    {
+      "path": "crates/spector-geocoding/tests/geocoding.rs",
+      "bytes": 31199,
+      "sha256": "255cfe0515a0d8a58b30b94d580e3900d4d6e0365a6542f179c2d3289bf2115b",
+      "base_sha256": "9ff35712d7065b95917ff80ddeab0739bffdc09501b96ee68d221a4528bec7cf"
+    },
+    {
+      "path": "crates/spector-map-data/Cargo.toml",
+      "bytes": 888,
+      "sha256": "f072d5bfa90378102539933f020a291b8504f169663e6aef3a89f3a8e725cb9a",
+      "base_sha256": "0573d8408e5a252709820fe240205391f905362a8970f619f023bbb62b0fb829"
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/category.rs",
+      "bytes": 3881,
+      "sha256": "44248ca7db640db3a04ee0c0a8095024f60128cacc9646a7ad9a4a800b4a84eb",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/duplicates.rs",
+      "bytes": 6879,
+      "sha256": "7aa73f033e258500bc645906fcee82120615ca5ba279e202f2dc5c7397b32efa",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/mod.rs",
+      "bytes": 33811,
+      "sha256": "ddd29a40edca99e07945edf749fee8a2d7f2c9c5cd90155226e4efde2dcbc668",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/fusion/names.rs",
+      "bytes": 5131,
+      "sha256": "d9baf73610fefad38a492c1ed11d611e1d170223a6e7e485d29aecad70807e83",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/import.rs",
+      "bytes": 15095,
+      "sha256": "0e72e450056147cab76a7a48db709051238934507a947dbaedc093fc492684ed",
+      "base_sha256": "a0d979f51eb1bbd3131afd16eba775157fc5cc29cc889e00f1cfce5e8796191d"
+    },
+    {
+      "path": "crates/spector-map-data/src/lib.rs",
+      "bytes": 206,
+      "sha256": "165e8e36d935955f6c7e25b0464c01923898d30817f76f81f2c0f6aa6da10879",
+      "base_sha256": "d0a132124212088a1d71f14db966b906b4e6189869bbfad2b736d06fb178dc4c"
+    },
+    {
+      "path": "crates/spector-map-data/src/main.rs",
+      "bytes": 4449,
+      "sha256": "2b8b33bda2ed067451dae787b57bb5da8758f2c2429789291fbec3a6bc05f9b5",
+      "base_sha256": "88e9e7670123746cfa903b341211dd2512b818d03b9c4d53f0ca3d960ca93c6e"
+    },
+    {
+      "path": "crates/spector-map-data/src/regional.rs",
+      "bytes": 8961,
+      "sha256": "d18f44bed6c0893314e76abe0aa9d9d40119c1d6163bcc8dd5b286f6cfbefb98",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/src/selection.rs",
+      "bytes": 6591,
+      "sha256": "e41b962bf3c7e7659ab37953102697a08e8888c99b2f73467eccf05122cb8a5e",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-map-data/tests/pipeline.rs",
+      "bytes": 18562,
+      "sha256": "bcb686965a5be89fdbcabb772d046d0e292947f0700308430a39240eb9711765",
+      "base_sha256": "8271071052a3fb9bb3dada4e006d142d1d972ed9e48c4ada47d887b66865296c"
+    },
+    {
+      "path": "crates/spector-maps-delivery/README.md",
+      "bytes": 2362,
+      "sha256": "ef400585e48ec996ea6e4b9b309719bc2fd3d4cfd5a820a2a2d245f839ffb2f7",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/assets.rs",
+      "bytes": 5923,
+      "sha256": "ff8e9b472943bdad7b1f49c718762a84dc461f6932faf095f7de7d98f1c9c6e4",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/audit.rs",
+      "bytes": 6628,
+      "sha256": "002f3e9203d48a642c95c9dd99da7c4daaa159dcc47d9d03ad9d7131fd06d9ef",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/fusion.rs",
+      "bytes": 97,
+      "sha256": "02567f76a0addcd318c21bb1559e70bd4df6e6aaf91ed8e5a5ac7fb5eeed30d7",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/lib.rs",
+      "bytes": 188,
+      "sha256": "24376cc942f272d194135c243e786c918144bfa82df22d7a6d3ccae48a1d6ae5",
+      "base_sha256": "9caf3806c3d0bc5a953d0fd627e70df995dcb08903143d09b25594ead030a9f9"
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/main.rs",
+      "bytes": 5903,
+      "sha256": "210257efd75e86ac2eb5b64b52db92024eaa2ed33059b03954722cfcb7211ac8",
+      "base_sha256": "6d50c2baf0481a90e7540bcedef9cbe332b6b28a6c7fcc3a1d8a989e3626b871"
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/model.rs",
+      "bytes": 7374,
+      "sha256": "b34e8fc183ec2993ea8b007310d7f0606a24314fa3692ad758235a74a078597d",
+      "base_sha256": "b9dc6779336e8a3761aa4ea8da0cf51c3482f139f60a67ec4ae6126d68138f7a"
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/pack.rs",
+      "bytes": 7854,
+      "sha256": "a7e0f00db46ebfd247c10b4b7f2b581d2f7663d61361d05bd6ee9e0460de6a2b",
+      "base_sha256": "40706d839e2bcf74d22780d55eeeb08bed07bfc2da885706782a7fb213b2018b"
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/service.rs",
+      "bytes": 14649,
+      "sha256": "30a74651a0f2780791766c3694c9c68153aca0e88f3ae3ab8265fb95d397bef1",
+      "base_sha256": "4f42a61fc10075e492e7ee802baa0409a9cb11b3eb5d72ec1bbf9ddf02abc4d8"
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/source.rs",
+      "bytes": 19902,
+      "sha256": "19da46b13d8c57fd4614328853592b11830bb082c041860fa0f1e0d5b55a57b4",
+      "base_sha256": "5ef56458cb1dd386776a51502b9022cc637bd34dd921e8415b7b15d6d7318263"
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/style.rs",
+      "bytes": 7238,
+      "sha256": "fd4fecf4b0445cdca575c154b9ffd144203369eb68f00cdc7c09e64d52216e92",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-maps-delivery/src/tiles.rs",
+      "bytes": 10487,
+      "sha256": "f271d985bad866f1ab0738a2f0af78ad319115d861090046c2a21fc19544ef76",
+      "base_sha256": "7558b1d1d4188970e482f849d8586832707eb5c9ffa84229179997a25e9e6e01"
+    },
+    {
+      "path": "crates/spector-maps-delivery/tests/delivery.rs",
+      "bytes": 18914,
+      "sha256": "2e08160b51004692540184f62893561c29831c973f2c8df8af1f0d98a6b403f1",
+      "base_sha256": "9ee82ec9df423707fa061df90eca54d999734eb443221e0cb213dd2f0312b776"
+    },
+    {
+      "path": "crates/spector-road-graph/Cargo.toml",
+      "bytes": 682,
+      "sha256": "804fc12cd65b4c5df5a24221f5533499d1fce74a0bc72c86b12a98a3cdc47ab6",
+      "base_sha256": "f25e95e7b98a66e54258d340357d476d715c904fd789e714837ab71fa2b8df96"
+    },
+    {
+      "path": "crates/spector-road-graph/src/builder.rs",
+      "bytes": 25709,
+      "sha256": "df2fab4ec2089e754bc228660e9a4d223348985c7a691de49c6d3a015a747012",
+      "base_sha256": "8546432af07f011277d399d2019936ff3e8c5a67af920ed19b403ab382a7a43c"
+    },
+    {
+      "path": "crates/spector-road-graph/src/lib.rs",
+      "bytes": 360,
+      "sha256": "8a5a309b3e12192ede91ddb4b1e788d2d18ded3c2389070082a74628e1dca613",
+      "base_sha256": "77caa441d49aeeb8ad4de35541538f11cf90bda5638d6f8ceb1ffae0c956ed58"
+    },
+    {
+      "path": "crates/spector-road-graph/src/main.rs",
+      "bytes": 3425,
+      "sha256": "1b67ce9927babc9b9beae6916419fa6d1886f04e7121b8a47a0751cc577ea0cb",
+      "base_sha256": "5ddb990f705ee9c72dc73a8b4c120b28fc2a787dceec4923baae150641601eb2"
+    },
+    {
+      "path": "crates/spector-road-graph/src/model.rs",
+      "bytes": 7049,
+      "sha256": "cb3a17a443280f1e7150deab8ebbcd33f5330a76454942574f8564cf6e050b01",
+      "base_sha256": "b50a8a2e174b444da2ce8a515b0029759359564084f53c18e16dde83527c08a1"
+    },
+    {
+      "path": "crates/spector-road-graph/src/path_rules.rs",
+      "bytes": 5077,
+      "sha256": "58823ae9970193628f187a26e05fcbfe19691de8385c04313df80470a08e5c66",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-road-graph/src/policy.rs",
+      "bytes": 6197,
+      "sha256": "ae2833e4b478e67fee23966845fdeb81f68e571d353fc532d68cf9fcf4bcd001",
+      "base_sha256": "c9a1ceb873f2405609adbd3e6eb59ff7b57fdfef081ddae967e7434bbfab3788"
+    },
+    {
+      "path": "crates/spector-road-graph/src/region.rs",
+      "bytes": 9524,
+      "sha256": "460a6fe281b99c2443f44fd8aec2e53f4efc6e6d9a96149908f145f725259551",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-road-graph/src/restriction.rs",
+      "bytes": 8355,
+      "sha256": "db4ead958fc6c6a877d1e3ed2ce627b074316f2054f2195992eb606ff6094bd4",
+      "base_sha256": "e4a44ea9d7d97b264ed6007a35ac64bf6096d94f845d7d57fe8a558e3440823c"
+    },
+    {
+      "path": "crates/spector-road-graph/src/runtime.rs",
+      "bytes": 14118,
+      "sha256": "98174034844c18847894ae1dd90f41ca16e6701cbdb648dab2da3c16a65de18c",
+      "base_sha256": "ea7b1c8a1d3c9a05c8f03be53fa788fde5c7304d70813336ffc5fb5c42af07cc"
+    },
+    {
+      "path": "crates/spector-road-graph/src/storage.rs",
+      "bytes": 4344,
+      "sha256": "8875b46b8df94b9afdf7d4813a3b3c83cde5d391a28f340979572b1eed58cee5",
+      "base_sha256": "14417e9ebdad8cee1250793493d606166ac4e79331603a3591d2997bb6331ebc"
+    },
+    {
+      "path": "crates/spector-road-graph/tests/pipeline.rs",
+      "bytes": 7713,
+      "sha256": "e108c651f62ede100b4b654a54e968a1cbd536ea8a4b9a14b95aabfc06b306ab",
+      "base_sha256": "0af2219928fc020d93b5a18025a4db4b1559ed34912097f4a292f3bd6731bf86"
+    },
+    {
+      "path": "crates/spector-route-matrix/Cargo.toml",
+      "bytes": 711,
+      "sha256": "d80d9489196768f53fa847356a50bc9e4e14c7b5ba81b224f110944f74b514dd",
+      "base_sha256": "962ffae0809d91bb117afab1eee6f15ebc1448382288899d4c281536b3ca8aca"
+    },
+    {
+      "path": "crates/spector-route-matrix/src/bin/spector-map-spatial.rs",
+      "bytes": 2459,
+      "sha256": "35b5f2decf4007e5d6a85a7e348d474558fbb70584aae13cb07284d8e5ce496c",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-route-matrix/src/bin/spector-maps-region.rs",
+      "bytes": 976,
+      "sha256": "c207dfd01c41b24dfdf9fe618bffea9dbf7cc68d649fb5c7b29d344cdb5f19ae",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-route-matrix/src/lib.rs",
+      "bytes": 9801,
+      "sha256": "e9dafea8de08339ee33d179a1cacd997f6ceae89e14af473247657d5e26851ce",
+      "base_sha256": "a356532db9246d7b4c40dc66f116b3c10a478dd84f53bd60361d02115db89f00"
+    },
+    {
+      "path": "crates/spector-route-matrix/src/main.rs",
+      "bytes": 1864,
+      "sha256": "0601e5bea0031ba0bf291725ce31fba8634845cdfc17f485b7448238aae4c9fc",
+      "base_sha256": "04a8107308779e2723dbcaec7d91e66aad0cea108e828ff174added50a50788f"
+    },
+    {
+      "path": "crates/spector-route-matrix/src/region.rs",
+      "bytes": 9653,
+      "sha256": "97dee332bb2bcd3121d9114135ac7adc072022f878537d94df893cc60be30d8d",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-route-matrix/src/spatial.rs",
+      "bytes": 26256,
+      "sha256": "e43a80d96efc4cfb614a2ddeeeeaf64860eac91056f062bbe2a9a12be8bd22cc",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-route-matrix/tests/maps17_region.rs",
+      "bytes": 10988,
+      "sha256": "e00dbb98c434450c754a1a0a40d0b1e30eb988fa4318ed6ab76ab2e94fbe479e",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-route-matrix/tests/matrix.rs",
+      "bytes": 10302,
+      "sha256": "c835367f3671720c562635b2927df12a9ce0409880034e0f04b4516b695f78c8",
+      "base_sha256": "10b2860344c6860e8e1f387bdb81fe516e13095d708a609702070ab2d88e6a6c"
+    },
+    {
+      "path": "crates/spector-route-matrix/tests/spatial.rs",
+      "bytes": 16640,
+      "sha256": "cf5806681eb0011b99b5e1870616ae9d64be1f9e6503f1fce891f41bcff54c11",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-routing/src/audit.rs",
+      "bytes": 8185,
+      "sha256": "00d053a05c96aff0180d988bda0eb20a9be47306fc92e863eb92921fb0b8ca8f",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-routing/src/main.rs",
+      "bytes": 3470,
+      "sha256": "38df9c23fc6a880c957bdfbb004323a96369644945a3142915fb0d4552ef24d5",
+      "base_sha256": "da06a1c8b37812a22e0edd5cfb4ad6aea271b7d399237913aba9d064b7ee2d73"
+    },
+    {
+      "path": "crates/spector-routing/src/model.rs",
+      "bytes": 4987,
+      "sha256": "af416dbeb6f48b9ed3fe0605c6afbac115d3ce459a3a4fc5c66ef029a98087ca",
+      "base_sha256": "089f8b1e5bd654e2c7e2cdf0b96730fb84dfea1f426792b84ac1f99dffdcc87b"
+    },
+    {
+      "path": "crates/spector-routing/src/router.rs",
+      "bytes": 46628,
+      "sha256": "ba41eefa95f32a443bea1090ddc07b770995207ff8c2c24e553bf11783d8172c",
+      "base_sha256": "2843dc8ad703b0ea0eed46676bcd2d6976fad647a447d9b67ee4d33347b94e85"
+    },
+    {
+      "path": "crates/spector-routing/src/router/matrix.rs",
+      "bytes": 11334,
+      "sha256": "09e4e220978498e586b780ec450e1477db125cf867b893842e7d11f77bea7cfd",
+      "base_sha256": "e106fde0c304007a47c37f03a7c2bb6302c9ef107364d1cdc5cd56272c2e4907"
+    },
+    {
+      "path": "crates/spector-routing/tests/routing.rs",
+      "bytes": 23348,
+      "sha256": "4727409b99f89df97fc5b9c948812d9e2fd73cba6ca018583b30d1007974810b",
+      "base_sha256": "5fecec93f3ac7ab08ae331bfa707dd03aecdd18ae0ef13ce8551736d8d61ac9f"
+    },
+    {
+      "path": "crates/spector-server/Cargo.toml",
+      "bytes": 1228,
+      "sha256": "49687a21a20587a8283059d70a737d1f5740aa5e592067f5c551f44f422ea994",
+      "base_sha256": "058060f865c3057a7d563e576b6989c259c2a2592f2a2d92b64a0ada5c74c97d"
+    },
+    {
+      "path": "crates/spector-server/src/main.rs",
+      "bytes": 22518,
+      "sha256": "c912cd713181512921fa0b5f799ebe4a438bf95c5dc3d5c517bb2bdd14c38507",
+      "base_sha256": "b596738e1a5e588461906ebdd75d4cfe3b5b6ab0165035d804ccfe67073c47a1"
+    },
+    {
+      "path": "crates/spector-server/src/maps/mod.rs",
+      "bytes": 14756,
+      "sha256": "181ce194647151a00a92ce40901d4297ffefff13a6c11543c443a9adb4afeb92",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-server/src/maps/release.rs",
+      "bytes": 16784,
+      "sha256": "514685407eed09b7639abf8df050c790572c7630815ba3d5b4c11dcdc74af2b4",
+      "base_sha256": null
+    },
+    {
+      "path": "crates/spector-telemetry/src/lib.rs",
+      "bytes": 17836,
+      "sha256": "95adc7030a73b3740eff5601664f2358f865c2a495b07cad6b3070dc0325e51b",
+      "base_sha256": "83e8cc3694fcdf6fb86a84edc74fffb5b16edec022937698172c480d51b8e292"
+    },
+    {
+      "path": "crates/spector-traffic/src/lib.rs",
+      "bytes": 18706,
+      "sha256": "c1d9882af66462f62963d2400cd162febe54f7887d5a39285ef2de3f9be3f914",
+      "base_sha256": "e46c80ed097cd2e269f0270adde9378a1534a111b8306d6503119925477085bb"
+    },
+    {
+      "path": "docs/MAPS_01_SAUDI_FOUNDATION.md",
+      "bytes": 9577,
+      "sha256": "c74dc94ccd5066443b39e6b3809e6d42b785f8f333e49b587d16f42d9e94bf7b",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_01_UPDATE_MANIFEST.json",
+      "bytes": 3650,
+      "sha256": "c5932bd7eb3b6c993de5f8f44506db66e834fa38778cfb874c7c9f665bc2ae15",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_01_VALIDATION.md",
+      "bytes": 4967,
+      "sha256": "b99bced4079c7cad6aaba506647f74fa78c02ec15344d3bd4a4fa67eeb986b63",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_02_SAUDI_FUSION.md",
+      "bytes": 7324,
+      "sha256": "a11587df25502e278d41d55ea00f663f31edf22d52b510223f2fc777ac68e3ed",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_02_UPDATE_MANIFEST.json",
+      "bytes": 6859,
+      "sha256": "96d3ae1b814b49b4184141b32272c58dd71c99f2b0a174cbfc8902c1e4e59b3a",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_02_VALIDATION.md",
+      "bytes": 4325,
+      "sha256": "3a222f4eae5e789e68a61be54c4af6b27746e525a12894d69fec7d75ac0251eb",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_03_SAUDI_ROAD_ROUTING.md",
+      "bytes": 6753,
+      "sha256": "64bd8e8d75fd81c768bd154ec3ea2c5100a7a3c45de46253dc21246cecd5aea7",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_03_UPDATE_MANIFEST.json",
+      "bytes": 12681,
+      "sha256": "0859cfbbed316663d9db8217bd2c2074aeb9fae6644cad1711451306e52c7e90",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_03_VALIDATION.md",
+      "bytes": 5016,
+      "sha256": "8b0c6d92e56917a6c8f675b08bc2ec0276fc361a5ac19fc9d31e667bb39b22e0",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_04_UPDATE_MANIFEST.json",
+      "bytes": 17690,
+      "sha256": "05965fd949fe495e9fa481a16790d42bedc61161f7facc57828e76bcbb4d486b",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_04_VALIDATION.md",
+      "bytes": 2740,
+      "sha256": "57dfba63148742609b4a12414d70b088aa0cccd64362799e689a6af8e20cf837",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_04_VECTOR_CARTOGRAPHY.md",
+      "bytes": 6859,
+      "sha256": "4cb2149b7b3854fafb061c857f2140ca09aa55ca0e3f816464fb5c26abb34286",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_05_SAUDI_SEARCH_INTELLIGENCE.md",
+      "bytes": 7049,
+      "sha256": "b0e1e914482ea3c46dfe18ab6bde4c17874e32111bc115c2760769a0f0f97b56",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_05_UPDATE_MANIFEST.json",
+      "bytes": 21920,
+      "sha256": "19d023ee1a6f97e0d69e99fb373aff96e2e64daa300bbb4a187ca3119c7ab455",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_05_VALIDATION.md",
+      "bytes": 4210,
+      "sha256": "a07bdace3a72641eb00209b43d602d1c44546f0726b4e4a99199353c9d0e00d9",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_06_PICKUP_ACCESS_INTELLIGENCE.md",
+      "bytes": 5294,
+      "sha256": "b772becd5498bfe19c6c9d8d7bd725e860719d0f08e159467c1ad951f6d5b57a",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_06_UPDATE_MANIFEST.json",
+      "bytes": 24624,
+      "sha256": "724da9431b887bf68f633637ef189bd6aabe85b1cd789ae75a0e0c6ec58c2aaf",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_06_VALIDATION.md",
+      "bytes": 3677,
+      "sha256": "733ee9a5b0b9318f7fd3b48f76e0675f8215b68d17d0f35a41d65bd1936f7977",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_13_SPATIAL_CONTRACTS.md",
+      "bytes": 6673,
+      "sha256": "c8ad5d0154b684476513f2718647997834cf21c177eb548e3db2eb1c62c81ee8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_13_UPDATE_MANIFEST.json",
+      "bytes": 27142,
+      "sha256": "329ee556a4d2b94ca31d9dc07c5c27ee15f9b41063bbfc682b5bd1efa7e96441",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_17_EVIDENCE.json",
+      "bytes": 19535,
+      "sha256": "e2f081d3b6e398b147195a7f2b8fc1c80dd693f7a7173d39b08668f5f8729ef6",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_17_INTERNATIONAL_RUNTIME.md",
+      "bytes": 20513,
+      "sha256": "e38b9f8b26d33d01d21c6c82770f9e594077cf409d4d416db805d3e567d3f25d",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_17_OPENAPI.yaml",
+      "bytes": 26624,
+      "sha256": "69a721b36996be9a5601e6d0e2f34c5e0454079871e1396c52bf7adbda930580",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_17_VALIDATION.md",
+      "bytes": 13660,
+      "sha256": "165c4e10230fe02b1d346ece4c3842f8d8459e1d50ac11f2dabbef8ec3f5c62e",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_DELIVERY.md",
+      "bytes": 7889,
+      "sha256": "b84638529280bfbd4198a9d5fe5fa643b141f21d2f20a369f6ee9e814b7f4983",
+      "base_sha256": "2ec25d59b964d074f65ff454c35810e09a7aeede98d0f3fd3eb7c2f22f7da36c"
+    },
+    {
+      "path": "docs/MAPS_MASTER_DEVELOPMENT_PLAN_1_1.md",
+      "bytes": 13436,
+      "sha256": "87d84561b9a16e53f0e8aacbe0427484f2755fab42a30b5c8b180ea16d91fe32",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/MAPS_MASTER_DEVELOPMENT_PLAN_2_0.md",
+      "bytes": 100475,
+      "sha256": "dabd1e9c51ebae7dd73a2efc8099f3fc65f04618b70f8d89275c8eda5d26a986",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/audit.json",
+      "bytes": 1876,
+      "sha256": "8bbd7ff0edac183e4f67b8549a08a14149b8117856bc22c6ee7f5b1c97789618",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/manifest.json",
+      "bytes": 1276,
+      "sha256": "89fb2fc04ae4b635e19ecfa5df727f21639238b0f0dc65cf56673bf2aa53afa8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/provenance.json",
+      "bytes": 3573,
+      "sha256": "9b70ad8b79f6c203f014f0a14518870bf2dab4709379489aff7648b33ac990cc",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/quality.json",
+      "bytes": 989,
+      "sha256": "2576b4f64f60ff3d041411608d2c09a8c11431344c4c81df325f05b27198e9db",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-01-evidence/release.json",
+      "bytes": 1909,
+      "sha256": "993dc5731f61fbb9b98b413d0e5b7f6cb35f55bf94399011e07700dbf919b6a0",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/repeat-metrics.json",
+      "bytes": 137,
+      "sha256": "910ff77fb58e45b0ea2c9d93298a4f1853521725ae08192eec7cfb5de3545425",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/report.json",
+      "bytes": 5731,
+      "sha256": "9c9e731f867c829cbce22e808ce2d8c9effd6a8b10dcdb46f201d0983b8b934f",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/run-metrics.json",
+      "bytes": 137,
+      "sha256": "9fba0485de41ce04265662f71b55947eebf984cb66467e3bd507a171af8d24d6",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-02-evidence/verify.json",
+      "bytes": 597,
+      "sha256": "1e332205a731d965116b05581a71ebe887b29132994b6c9e2c9a0f95c1b5f6d7",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/airport-route-summary.json",
+      "bytes": 540,
+      "sha256": "fb3f3a9bb59c40753e166cdc5c02aac577bea6c6731f5eb46541ab128a2c272e",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/audit-metrics.json",
+      "bytes": 138,
+      "sha256": "dee0a0cc5b886b006aca15a2288f56fa02f67c4eed5025d5d3765b12a723fced",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/audit-summary.json",
+      "bytes": 1314,
+      "sha256": "42190f7f9d3d5d847eda14bf657dbd8ed945f11499a4b08675ce33df0a375f07",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/build-metrics.json",
+      "bytes": 138,
+      "sha256": "992c005f26a3021780a1b043ed42d375037a091303a7f169a69cbc255b6b8e65",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/build-report.json",
+      "bytes": 1319,
+      "sha256": "27da4d56b5283f4c4484da8e2237f37cfa16bc6081ed7542be02d0501471cabf",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/central-route-summary.json",
+      "bytes": 1825,
+      "sha256": "939bbfa525c493e318f69096f0f82e84952571ea12688980bdcfc4a4d3458cf8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/repeat-metrics.json",
+      "bytes": 138,
+      "sha256": "90bd0b76b988fb9475e04b4fd80ed26b4860fefa8e8bfc2284ad334e5f4cf9d9",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-03-evidence/topology-verify.json",
+      "bytes": 1255,
+      "sha256": "57d25db2834774f49dc30ddcdbc66e888ccfd262df54181e39de6db529c398da",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-04-evidence/assets-report.json",
+      "bytes": 452,
+      "sha256": "cdaa86b7732b34c8c7e5958b5e2c790a876e261df80cea097e5af860a4c3d602",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-04-evidence/audit.json",
+      "bytes": 3153,
+      "sha256": "abe4e3f692d632c6ed9f316de07b6f68e8b10906784eec94062ec6317ace4b81",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-04-evidence/build-report.json",
+      "bytes": 2001,
+      "sha256": "f4872368ff11c304a47a01cba3412ffea060dca656080943befb50a40f70d9e8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-04-evidence/gazetteer-report.json",
+      "bytes": 789,
+      "sha256": "dffe12946fed6bbf3eee828ab05010f08b2c6c063a3a41e1795a89c3a3b656e4",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-04-evidence/http-verification.json",
+      "bytes": 4982,
+      "sha256": "e5b8a9d29922c67c2e123fc5a8180a0516c6f5b9f19977313df1f1c9febd485c",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-05-evidence/clippy-final.log",
+      "bytes": 220,
+      "sha256": "0776a02f5fc674bb5a53e30a641cd6dfaba01b2228553d1f18d1ce4b19ee67ae",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-05-evidence/metrics.json",
+      "bytes": 5771,
+      "sha256": "74a6d99ff3fdcdf47e0a144eefe19ebda41cafb79cfc764d593a08b383669939",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-05-evidence/overlay-report.json",
+      "bytes": 547,
+      "sha256": "c0a9b0b566ad9d04f44e5f81b620d5b156cf37da48d64e0394a907985dab34c8",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-05-evidence/server-final.log",
+      "bytes": 354,
+      "sha256": "566570e23ef0a186b3ac0724243995ab86ed68f109b0516569051a9442c76a5d",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-05-evidence/test-final.log",
+      "bytes": 3385,
+      "sha256": "429c366e7242a8200c59b5d38444518a33e2da0b30830e39df0d486bc88b4113",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-06-evidence/build-access.json",
+      "bytes": 670,
+      "sha256": "e024dcb24cd3060441ded50ab32b659f196de3433ec2c3450ab9f1fa47c5064c",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-06-evidence/clippy-final.log",
+      "bytes": 213,
+      "sha256": "fb71888568e2bcf51be1718ab39d35e7bae22c6d75e8d5e61c7ebca3f432d35b",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-06-evidence/metrics.json",
+      "bytes": 14283,
+      "sha256": "e4648bf02f1c2b382bcc63dd59aa2afb1622a47fec7ba923d4a9ad4dd3ae6afa",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-06-evidence/server-final2.log",
+      "bytes": 186,
+      "sha256": "8a47d8987f71f0a4560bf49ad53b7dc3db9b3308182f34cd26cbe957a6eb0c39",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-06-evidence/test-final2.log",
+      "bytes": 3524,
+      "sha256": "b2326c0a69c802846e47dab1e082b68f1acd35d71e9a961a1c183a80ee875223",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-13-evidence/zone-audit.json",
+      "bytes": 715,
+      "sha256": "dc06d9f3e5aac132d40598c66f9e6dda431c42e801585242d0eac9b8a3cc6f9b",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/maps-13-evidence/zone-inventory.json",
+      "bytes": 14853,
+      "sha256": "4b6009c5b47424a7238305ac5df98a29dbe1e63253aa16cac3899e092f90f80a",
+      "base_sha256": null
+    },
+    {
+      "path": "examples/access/manifest.json",
+      "bytes": 616,
+      "sha256": "65e8f51393796aa57b28770d7fad0d6fba408629f2a5c7678e459d651c2bb528",
+      "base_sha256": null
+    },
+    {
+      "path": "examples/access/saudi-access.osm",
+      "bytes": 7747,
+      "sha256": "ea19bcb7ecc6308146fb60c44afa33e39593dc6d795d6bbe396db7f3c8914a7e",
+      "base_sha256": null
+    },
+    {
+      "path": "examples/access/saudi-access.osm.pbf",
+      "bytes": 1649,
+      "sha256": "e5ec95dc6eef773e988d23a827d6050544b05a89f0f48b08fe0986447a4c5afd",
+      "base_sha256": null
+    },
+    {
+      "path": "examples/maps-foundation/riyadh-ruh.json",
+      "bytes": 569,
+      "sha256": "f5b47719dbd72d69f75e3bf8a1ce2514b8d4409773d90fe5bff0cfcb9627357d",
+      "base_sha256": null
+    },
+    {
+      "path": "ops/maps/serve-riyadh-pilot.sh",
+      "bytes": 955,
+      "sha256": "330035e6badbe4aed8d438302cf44504143b6526f2841fb05e5347761af6745d",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-cartography-assets.py",
+      "bytes": 5226,
+      "sha256": "8f2c183f26ae6f64921c7cbf91f22c5afdedcee58eea74a0340efbddb34ddd65",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-cartography-preview.py",
+      "bytes": 5917,
+      "sha256": "bba8c4831eab46cad958494ea159f21504bcc3e38a4a6bb8f956e98de329c0ca",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-cartography-verify.py",
+      "bytes": 6765,
+      "sha256": "e08d704f5f45b175772a46b339d330c58fd0b763aff5b41154d05d2a27010400",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-fusion-verify.py",
+      "bytes": 7062,
+      "sha256": "ab47cc9a08885dc5f8275a947a75ec52670dac14a6cafc71b5569336679dfde8",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-osm-pack.py",
+      "bytes": 2400,
+      "sha256": "50733f2f998fc247628acf408b032b2d56c9de575e4fb75cb26f6a5903f3b439",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-overture.py",
+      "bytes": 5053,
+      "sha256": "e586b48d5a02abf628346860d7cbb6ce1ceb7d490456f92e9aa2446b956dcd90",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-region-test.py",
+      "bytes": 3918,
+      "sha256": "672f7981590f353235a40be4e2026c05188c9b570ebbab89e6520282aa87a63e",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-region.py",
+      "bytes": 24571,
+      "sha256": "92ccff33935f1d6666449e8d40464eee373d5cc4dae99ad2e044c0fc54be1ac9",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-road-topology-verify.py",
+      "bytes": 6684,
+      "sha256": "c99a08db83887f5452ef76d84146f4fdffed33fc25fe4349b41b783bbf15a626",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-zone-audit.py",
+      "bytes": 6176,
+      "sha256": "865ec68867d86765f7ea375785588166916c7439112444021a5dd41e41327124",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps-zone-catalog.py",
+      "bytes": 11121,
+      "sha256": "62ab266fda530fe2ec88c8c17556214432018d9f2cc97e7b7220fae7c86cca70",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps13-check.sh",
+      "bytes": 447,
+      "sha256": "1ac26aa74b2c7257cd6cc1cf8a34d8c86f27a1d6ccd6ad450061468e303e015f",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps17-check.sh",
+      "bytes": 1802,
+      "sha256": "480744b44f74d018f2c8347c45d0d15241e7ebd1f49236ce6713916a016d00be",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps17-hardcode-audit.py",
+      "bytes": 7290,
+      "sha256": "d303b2265640ad8ed852c19a0d5a122cd7b8f09c50e384b0df10587981f4d691",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps17-pack.py",
+      "bytes": 5443,
+      "sha256": "1cecc4556bb4aaef706211754476004c961d16781d80c1a39ec03086925c4f8c",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps17-riyadh.py",
+      "bytes": 13807,
+      "sha256": "0c0a71835e539db08171df93c9482bb120c7f9b618e3c37e2a88be8983ec8d43",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/maps17-smoke.py",
+      "bytes": 14293,
+      "sha256": "0bd4ce43fa5d71b220ef9b956a81f8e693b8a3b0cfe25272310cd97e67ef57b1",
+      "base_sha256": null
+    },
+    {
+      "path": "scripts/mobile-smoke.sh",
+      "bytes": 15299,
+      "sha256": "91c85a42063dd71203c5041f3b2824ee59334daeb7c194e6f08d9f414029e2af",
+      "base_sha256": "2a11bfc911584352f38c06bb57b86a99f14987cca52115940c9ee1f8200a674c"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 //! Read-only map CDN origin. No ride/driver/location endpoints or upstream requests.
-use crate::{model::vector_layers, pack::Pack};
+use crate::pack::Pack;
 use anyhow::{ensure, Result};
 use axum::{
     body::Body,
@@ -77,6 +77,14 @@ pub fn content_router_with_assets(
         !(glyphs.is_some() && assets.is_some()),
         "choose local or external glyphs, not both"
     );
+    if let Some(a) = assets.as_ref() {
+        a.validate_locales(
+            pack.manifest
+                .region_policy
+                .as_ref()
+                .map(|p| p.locales.as_slice()),
+        )?;
+    }
     let url = validate_url(base)?;
     ensure!(url.path() == "/", "base URL must be an origin, not a path");
     if let Some(t) = &glyphs {
@@ -131,6 +139,29 @@ fn prefix(s: &App) -> String {
     format!("{}/maps/{}", s.base, s.pack.sha256)
 }
 async fn current(State(s): State<App>) -> Response {
+    if let Some(policy) = &s.pack.manifest.region_policy {
+        let base = prefix(&s);
+        let mut styles = json!({});
+        for lang in &policy.locales {
+            styles[lang] = json!({
+                "day": format!("{base}/style-{lang}.json"),
+                "night": format!("{base}/style-{lang}-dark.json")
+            });
+        }
+        return cached(
+            Json(json!({
+                "version": s.pack.sha256,
+                "manifest": s.pack.manifest,
+                "tilejson": format!("{base}/tilejson.json"),
+                "styles": styles,
+                "style_revision": crate::style::STYLE_REVISION,
+                "assets_sha256": s.assets.as_ref().map(|a| &a.sha256),
+                "labels_available": s.glyphs.is_some() || s.assets.is_some()
+            }))
+            .into_response(),
+            "no-cache",
+        );
+    }
     cached(Json(json!({"version":s.pack.sha256,"manifest":s.pack.manifest,"tilejson":format!("{}/tilejson.json",prefix(&s)),"style_ar":format!("{}/style-ar.json",prefix(&s)),"style_en":format!("{}/style-en.json",prefix(&s)),"style_ar_dark":format!("{}/style-ar-dark.json",prefix(&s)),"style_en_dark":format!("{}/style-en-dark.json",prefix(&s)),"style_revision":crate::style::STYLE_REVISION,"assets_sha256":s.assets.as_ref().map(|a| &a.sha256),"labels_available":s.glyphs.is_some() || s.assets.is_some()})).into_response(),"no-cache")
 }
 async fn tilejson(State(s): State<App>, Path(version): Path<String>) -> Response {
@@ -138,19 +169,28 @@ async fn tilejson(State(s): State<App>, Path(version): Path<String>) -> Response
         return error(StatusCode::NOT_FOUND, "unknown_map_version");
     }
     let m = &s.pack.manifest;
-    cached(Json(json!({"tilejson":"3.0.0","name":format!("Spector Maps — {}",m.source.region),"scheme":"xyz","tiles":[format!("{}/tiles/{{z}}/{{x}}/{{y}}.pbf",prefix(&s))],"bounds":m.bounds,"minzoom":m.min_zoom,"maxzoom":m.max_zoom,"attribution":m.attribution(),"vector_layers":vector_layers(m.min_zoom,m.max_zoom)})).into_response(),SHORT)
+    cached(Json(json!({"tilejson":"3.0.0","name":format!("Spector Maps — {}",m.source.region),"scheme":"xyz","tiles":[format!("{}/tiles/{{z}}/{{x}}/{{y}}.pbf",prefix(&s))],"bounds":m.bounds,"minzoom":m.min_zoom,"maxzoom":m.max_zoom,"attribution":m.attribution(),"vector_layers":m.vector_layers()})).into_response(),SHORT)
 }
 async fn style(State(s): State<App>, Path((version, style)): Path<(String, String)>) -> Response {
     if version != s.pack.sha256 {
         return error(StatusCode::NOT_FOUND, "unknown_map_version");
     }
-    let (lang, dark) = match style.as_str() {
-        "style-ar.json" => ("ar", false),
-        "style-en.json" => ("en", false),
-        "style-ar-dark.json" => ("ar", true),
-        "style-en-dark.json" => ("en", true),
-        _ => return error(StatusCode::NOT_FOUND, "unknown_style"),
+    let Some(selector) = style
+        .strip_prefix("style-")
+        .and_then(|s| s.strip_suffix(".json"))
+    else {
+        return error(StatusCode::NOT_FOUND, "unknown_style");
     };
+    let (lang, dark) = selector
+        .strip_suffix("-dark")
+        .map_or((selector, false), |tag| (tag, true));
+    let allowed = s.pack.manifest.region_policy.as_ref().map_or_else(
+        || matches!(lang, "ar" | "en"),
+        |p| p.locales.iter().any(|l| l == lang),
+    );
+    if !allowed {
+        return error(StatusCode::NOT_FOUND, "unknown_style");
+    }
     let assets = s
         .assets
         .as_ref()

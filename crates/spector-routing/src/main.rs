@@ -16,7 +16,7 @@ use std::{
 #[command(
     name = "spector-routing",
     version,
-    about = "Spector Saudi taxi route engine (operator CLI)"
+    about = "Spector regional route engine (operator CLI)"
 )]
 struct Cli {
     #[command(subcommand)]

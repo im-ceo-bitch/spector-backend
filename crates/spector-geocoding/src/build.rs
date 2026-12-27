@@ -193,7 +193,24 @@ fn area_like(t: &Tags) -> bool {
         || matches!(tag(t, "aeroway"), Some("terminal" | "aerodrome" | "apron"))
         || t.keys().any(|k| k.starts_with("addr:"))
 }
-fn draft(r: &Record, is_road: bool) -> Option<Place> {
+/// Preserve only operator-selected localized labels, never aliases or addresses in tiles.
+pub fn localized_labels(t: &Map<String, Value>, locales: &[String]) -> BTreeMap<String, String> {
+    locales
+        .iter()
+        .filter(|l| !matches!(l.as_str(), "ar" | "en"))
+        .filter_map(|lang| {
+            let v = value(t, &format!("name:{lang}")).or_else(|| {
+                if lang == "uz-Latn" {
+                    value(t, "name:uz")
+                } else {
+                    None
+                }
+            })?;
+            Some((lang.clone(), v))
+        })
+        .collect()
+}
+fn draft(r: &Record, is_road: bool, locales: &[String]) -> Option<Place> {
     let t = &r.properties;
     let category = category(t, is_road, &r.kind)?;
     let address = Address {
@@ -208,6 +225,7 @@ fn draft(r: &Record, is_road: bool) -> Option<Place> {
     let name = value(t, "name");
     let name_ar = value(t, "name:ar");
     let name_en = value(t, "name:en");
+    let names_by_locale = localized_labels(t, locales);
     let aliases = [
         "alt_name",
         "alt_name:ar",
@@ -225,6 +243,7 @@ fn draft(r: &Record, is_road: bool) -> Option<Place> {
     let named = name.is_some()
         || name_ar.is_some()
         || name_en.is_some()
+        || !names_by_locale.is_empty()
         || !aliases.is_empty()
         || address.values().next().is_some();
     if !named && !matches!(category, Category::TaxiStand | Category::Entrance) {
@@ -247,6 +266,7 @@ fn draft(r: &Record, is_road: bool) -> Option<Place> {
         name,
         name_ar,
         name_en,
+        names_by_locale,
         aliases,
         address,
         pickup_evidence,
@@ -416,6 +436,7 @@ pub fn way_polygon(ids: &[i64], nodes: &HashMap<i64, Coordinate>) -> Option<Poly
 }
 
 fn push(
+    graph: &RoadGraph,
     places: &mut Vec<Place>,
     stats: &mut BuildStats,
     mut p: Place,
@@ -426,7 +447,7 @@ fn push(
         stats.missing_or_invalid_geometry += 1;
         return Ok(());
     };
-    if !position.in_saudi_envelope() {
+    if !graph.contains(position) {
         stats.outside_envelope += 1;
         return Ok(());
     }
@@ -443,6 +464,9 @@ fn push(
     );
     p.coordinate = position;
     p.geometry_kind = kind;
+    if graph.region().motorcar() {
+        p.pickup_evidence = false;
+    }
     if p.pickup_evidence {
         stats.mapped_pickup_evidence += 1;
     }
@@ -451,6 +475,10 @@ fn push(
 }
 
 pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Artifact> {
+    let locales = graph
+        .region()
+        .policy()
+        .map_or(&[][..], |p| p.locales.as_slice());
     let source = &graph.artifact().source;
     ensure!(
         source.dataset == dataset
@@ -512,8 +540,9 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
                         "duplicate node"
                     );
                 }
-                if let Some(p) = draft(&r, false) {
+                if let Some(p) = draft(&r, false, locales) {
                     push(
+                        graph,
                         &mut places,
                         &mut stats,
                         p,
@@ -545,9 +574,10 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
                         excluded.insert(id);
                     }
                 }
-                if let Some(p) = draft(&r, road.is_some()) {
+                if let Some(p) = draft(&r, road.is_some(), locales) {
                     if let Some((_, c)) = road {
                         push(
+                            graph,
                             &mut places,
                             &mut stats,
                             p,
@@ -582,7 +612,7 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
                     tag(&r.properties, "type"),
                     Some("multipolygon" | "boundary")
                 ) {
-                    if let Some(p) = draft(&r, false) {
+                    if let Some(p) = draft(&r, false, locales) {
                         ensure!(
                             pending_ways.len() + pending_relations.len() + places.len()
                                 < MAX_PLACES,
@@ -623,10 +653,11 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
             .and_then(|ids| ring(ids, &nodes))
             .and_then(|line| polygon_point(&Polygon::new(line, vec![])))
             .map(|p| (p, GeometryKind::AreaInteriorPoint));
-        push(&mut places, &mut stats, p, point, &mut text_bytes)?;
+        push(graph, &mut places, &mut stats, p, point, &mut text_bytes)?;
     }
     for (refs, p) in pending_relations {
         push(
+            graph,
             &mut places,
             &mut stats,
             p,
@@ -638,8 +669,18 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
     stats.indexed_places = places.len();
     stats.pickup_excluded_ways = excluded.len();
     Ok(Artifact {
-        schema_version: SCHEMA,
-        profile: PROFILE.into(),
+        schema_version: if graph.region().is_legacy() {
+            SCHEMA
+        } else {
+            2
+        },
+        profile: if graph.region().is_legacy() {
+            PROFILE
+        } else {
+            REGIONAL_PROFILE
+        }
+        .into(),
+        region_policy: graph.region().policy().cloned(),
         source: source.clone(),
         graph_sha256: storage::fingerprint(graph.artifact())?,
         stats,

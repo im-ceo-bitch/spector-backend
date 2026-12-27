@@ -56,6 +56,7 @@ impl<'g> Router<'g> {
         }
         for &point in destinations {
             validate_request(
+                &self.graph,
                 RouteRequest {
                     origin: point,
                     destination: point,
@@ -106,12 +107,31 @@ impl<'r, 'g> PreparedTargets<'r, 'g> {
         origin: Coordinate,
         limits: SearchLimits,
     ) -> Result<TargetRow, RouteError> {
+        self.search_inner(origin, limits, false)
+    }
+
+    /// Spatial queries may include independent road islands in one row.
+    /// Leave the unpruned Dijkstra search available for the routing audit.
+    pub fn search_pruning_disconnected(
+        &self,
+        origin: Coordinate,
+        limits: SearchLimits,
+    ) -> Result<TargetRow, RouteError> {
+        self.search_inner(origin, limits, true)
+    }
+
+    fn search_inner(
+        &self,
+        origin: Coordinate,
+        limits: SearchLimits,
+        prune_disconnected: bool,
+    ) -> Result<TargetRow, RouteError> {
         let request = RouteRequest {
             origin,
             destination: self.anchor,
             options: self.options,
         };
-        validate_request(request, limits)?;
+        validate_request(&self.router.graph, request, limits)?;
         let origins = match self.router.snaps(origin, self.options, "origin") {
             Ok(snaps) => snaps,
             Err(RouteError::NoSnap(_)) => {
@@ -137,7 +157,30 @@ impl<'r, 'g> PreparedTargets<'r, 'g> {
                 }
             })
             .collect();
-        let mut remaining = self.available.iter().filter(|&&yes| yes).count();
+        let mut remaining = if prune_disconnected {
+            // A snap always belongs to the component of both endpoints of its
+            // edge. Include *all* retained candidates after policy filtering.
+            // A single common component still requires the directed search.
+            let component = |snap: &Snap| {
+                self.router
+                    .graph
+                    .weak_component(self.router.edge(snap.edge_id).from)
+                    .ok_or(RouteError::Invariant("missing weak component"))
+            };
+            let origin_components = origins
+                .iter()
+                .map(component)
+                .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+            let mut possible = vec![false; self.available.len()];
+            for (&target, snap) in self.index.targets.iter().zip(&self.index.snaps) {
+                if origin_components.contains(&component(snap)?) {
+                    possible[target] = true;
+                }
+            }
+            possible.into_iter().filter(|&yes| yes).count()
+        } else {
+            self.available.iter().filter(|&&yes| yes).count()
+        };
         let budget = RefCell::new(Budget::new(limits, origins.len(), self.index.snaps.len()));
         if remaining == 0 {
             return Ok(TargetRow {

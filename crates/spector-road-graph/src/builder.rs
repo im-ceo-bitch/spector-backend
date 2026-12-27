@@ -2,9 +2,10 @@
 use crate::{
     model::{
         Artifact, BuildLimits, Coordinate, Direction, Edge, ForbiddenTurn, GraphStats, Node,
-        PathRestriction, Provenance, GRAPH_SCHEMA, PROFILE,
+        PathRestriction, Provenance, GRAPH_SCHEMA,
     },
     policy::{self, Exclusion, Tags, WayPolicy},
+    region::{RegionContext, RegionPolicy, INTERNATIONAL_SCHEMA},
     restriction::{self, Decision, Rule, ViaRule},
 };
 use anyhow::{bail, ensure, Context, Result};
@@ -25,6 +26,7 @@ struct Road {
     policy: WayPolicy,
 }
 struct Builder {
+    region: RegionContext,
     limits: BuildLimits,
     stats: GraphStats,
     raw_nodes: HashMap<i64, RawNode>,
@@ -36,8 +38,9 @@ struct Builder {
     source_refs: usize,
 }
 impl Builder {
-    fn new(limits: BuildLimits) -> Self {
+    fn new(limits: BuildLimits, region: RegionContext) -> Self {
         Self {
+            region,
             limits,
             stats: GraphStats::default(),
             raw_nodes: HashMap::new(),
@@ -49,7 +52,15 @@ impl Builder {
             source_refs: 0,
         }
     }
-    fn add(&mut self, r: Record) -> Result<()> {
+    fn add(&mut self, mut r: Record) -> Result<()> {
+        if self.region.motorcar() {
+            let other_mode_only = policy::motorcar_tags(&mut r.properties);
+            if r.kind == "relation" && other_mode_only {
+                self.stats.restriction_relations += 1;
+                self.stats.ignored_mode_restrictions += 1;
+                return Ok(());
+            }
+        }
         match r.kind.as_str() {
             "node" => {
                 self.stats.source_nodes += 1;
@@ -222,9 +233,13 @@ impl Builder {
             let mut next = Vec::new();
             let mut changed = false;
             for rule in pending {
-                if let Some(keys) =
-                    compile_via(&rule, &self.roads, &self.raw_nodes, &self.quarantine)
-                {
+                if let Some(keys) = compile_via(
+                    &rule,
+                    &self.roads,
+                    &self.raw_nodes,
+                    &self.quarantine,
+                    &self.region,
+                ) {
                     compiled.push((rule.only, keys));
                     next.push(rule);
                 } else {
@@ -255,11 +270,11 @@ impl Builder {
                 self.stats.excluded_missing_nodes += 1;
                 continue; // no phantom connections across absent nodes
             }
-            if road
-                .refs
-                .iter()
-                .any(|id| !self.raw_nodes[id].node.coordinate.in_saudi_envelope())
-            {
+            if road.refs.iter().any(|id| {
+                !self
+                    .region
+                    .graph_contains(self.raw_nodes[id].node.coordinate)
+            }) {
                 self.stats.excluded_outside_envelope += 1;
                 continue;
             }
@@ -290,7 +305,10 @@ impl Builder {
                         "directed-edge budget exceeded"
                     );
                     let posted = policy::speed(&road.tags, direction);
-                    let baseline = f64::from(road.policy.class.baseline_kmh(road.policy.is_link));
+                    let baseline = f64::from(
+                        self.region
+                            .baseline_kmh(road.policy.class, road.policy.is_link),
+                    );
                     let copy_tag = |k| policy::tag(&road.tags, k).map(str::to_owned);
                     let suffix = if direction == Direction::Forward {
                         "forward"
@@ -332,7 +350,7 @@ impl Builder {
         }
         ensure!(
             !edges.is_empty(),
-            "no eligible Saudi-profile taxi roads; check source extent and quality report"
+            "no eligible roads for graph profile; check source extent and quality report"
         );
         let mut incoming: HashMap<u32, Vec<u32>> = HashMap::new();
         let mut outgoing: HashMap<u32, Vec<u32>> = HashMap::new();
@@ -413,18 +431,23 @@ impl Builder {
             .iter()
             .filter(|e| e.posted_speed_kmh.is_none())
             .count() as u64;
-        let (count, largest) = components(nodes.len(), &edges);
+        let (count, largest, _) = components(nodes.len(), &edges);
         self.stats.weak_components = count as u64;
         self.stats.largest_component_nodes = largest as u64;
         Ok(Artifact {
-            schema_version: GRAPH_SCHEMA,
-            profile: PROFILE.into(),
+            schema_version: if self.region.is_legacy() {
+                GRAPH_SCHEMA
+            } else {
+                INTERNATIONAL_SCHEMA
+            },
+            profile: self.region.profile().into(),
             source,
             stats: self.stats,
             nodes,
             edges,
             forbidden_turns: blocked.into_iter().collect(),
             path_restrictions: path_restrictions.into_iter().collect(),
+            region_policy: self.region.policy().cloned(),
         })
     }
 }
@@ -437,6 +460,7 @@ fn compile_via(
     roads: &BTreeMap<i64, Road>,
     nodes: &HashMap<i64, RawNode>,
     quarantine: &BTreeSet<i64>,
+    region: &RegionContext,
 ) -> Option<Vec<EdgeKey>> {
     let ids: Vec<i64> = std::iter::once(rule.from)
         .chain(rule.via.iter().copied())
@@ -453,7 +477,7 @@ fn compile_via(
                 || !w.refs.iter().all(|id| {
                     nodes
                         .get(id)
-                        .is_some_and(|n| n.node.coordinate.in_saudi_envelope())
+                        .is_some_and(|n| region.graph_contains(n.node.coordinate))
                 })
             {
                 return None;
@@ -577,18 +601,45 @@ fn intern(node: &Node, nodes: &mut Vec<Node>, indices: &mut HashMap<i64, u32>) -
     indices.insert(node.osm_id, i);
     Ok(i)
 }
-pub(crate) fn components(n: usize, edges: &[Edge]) -> (usize, usize) {
-    let mut uf = UnionFind::<usize>::new(n);
+pub(crate) fn components(n: usize, edges: &[Edge]) -> (usize, usize, Vec<u32>) {
+    // Validated graph node IDs are u32. Reuse the union-find backing array
+    // as an immutable graph-local index, never as a serialized identifier.
+    let mut uf = UnionFind::<u32>::new(n);
     for e in edges {
-        uf.union(e.from as usize, e.to as usize);
+        uf.union(e.from, e.to);
     }
+    let labels = uf.into_labeling();
     let mut sizes = HashMap::new();
-    for i in 0..n {
-        *sizes.entry(uf.find(i)).or_insert(0usize) += 1;
+    for &label in &labels {
+        *sizes.entry(label).or_insert(0usize) += 1;
     }
-    (sizes.len(), sizes.values().copied().max().unwrap_or(0))
+    (
+        sizes.len(),
+        sizes.values().copied().max().unwrap_or(0),
+        labels,
+    )
 }
 pub fn build(snapshot: &Snapshot, dataset: &str, limits: BuildLimits) -> Result<Artifact> {
+    build_with_context(snapshot, dataset, limits, RegionContext::legacy())
+}
+pub fn build_regional(
+    snapshot: &Snapshot,
+    dataset: &str,
+    limits: BuildLimits,
+    policy: RegionPolicy,
+) -> Result<Artifact> {
+    ensure!(
+        policy.region_id == snapshot.meta.manifest.region,
+        "region policy / map snapshot mismatch"
+    );
+    build_with_context(snapshot, dataset, limits, RegionContext::new(Some(policy))?)
+}
+fn build_with_context(
+    snapshot: &Snapshot,
+    dataset: &str,
+    limits: BuildLimits,
+    region: RegionContext,
+) -> Result<Artifact> {
     let Some(input) = snapshot
         .meta
         .manifest
@@ -600,7 +651,7 @@ pub fn build(snapshot: &Snapshot, dataset: &str, limits: BuildLimits) -> Result<
     };
     ensure!(
         input.provider == Provider::OpenStreetMap,
-        "Saudi graph v1 requires an OSM PBF dataset; other providers remain separate"
+        "road graph requires an OSM PBF dataset; other providers remain separate"
     );
     ensure!(
         limits.max_edges <= u32::MAX as usize && limits.max_source_nodes <= u32::MAX as usize,
@@ -615,7 +666,7 @@ pub fn build(snapshot: &Snapshot, dataset: &str, limits: BuildLimits) -> Result<
         license: input.license.clone(),
         attribution: input.attribution.clone(),
     };
-    let mut builder = Builder::new(limits);
+    let mut builder = Builder::new(limits, region);
     snapshot.for_each_dataset(dataset, |record| builder.add(record))?;
     builder.finish(source)
 }

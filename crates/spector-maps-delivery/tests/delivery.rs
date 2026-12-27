@@ -405,3 +405,116 @@ fn explicit_coverage_is_pinned_separately_from_source_extent() -> Result<()> {
     .is_err());
     Ok(())
 }
+
+#[tokio::test]
+async fn regional_pack_localized_labels_motorcar_styles_and_policy_pins() -> Result<()> {
+    use spector_road_graph::{
+        model::Coordinate,
+        region::{DrivingSide, RegionPolicy},
+    };
+    let (d, s, legacy, legacy_gaz) = fixture()?;
+    let c = |lon, lat| Coordinate { lon, lat };
+    let policy = RegionPolicy {
+        schema_version: 1,
+        region_id: s.meta.manifest.region.clone(),
+        country_iso: "SA".into(),
+        revision: "test-only-v1".into(),
+        timezone: "Asia/Riyadh".into(),
+        locales: ["en", "uz-Latn", "uz-Cyrl", "ru"]
+            .map(str::to_owned)
+            .to_vec(),
+        driving_side: DrivingSide::Right,
+        access_model: "osm-motorcar-conservative-v1".into(),
+        graph_bounds: [46., 24., 47., 25.],
+        coverage: vec![vec![vec![
+            c(46., 24.),
+            c(47., 24.),
+            c(47., 25.),
+            c(46., 25.),
+            c(46., 24.),
+        ]]],
+        speed_priors_kmh: [90, 70, 55, 45, 35, 30, 25, 10, 15, 30],
+        policy_sources: vec!["test-only multilingual synthetic fixture".into()],
+    };
+    let graph = RoadGraph::new(spector_road_graph::build_regional(
+        &s,
+        "osm",
+        BuildLimits::default(),
+        policy.clone(),
+    )?)?;
+    let mut gaz = spector_geocoding::build(&s, "osm", &graph)?;
+    let p = gaz.places.iter_mut().find(|p| p.id == "node:10").unwrap();
+    p.names_by_locale
+        .insert("ru".into(), "Гостиница Тестовая".into());
+    p.names_by_locale
+        .insert("uz-Latn".into(), "Sinov mehmonxonasi".into());
+    let center = p.coordinate;
+    let path = d.path().join("regional.pmtiles");
+    assert!(pack::build(&s, &graph, &legacy_gaz, &path, Options::default()).is_err());
+    assert!(pack::build(&s, &legacy, &gaz, &path, Options::default()).is_err());
+    let (mut m, sha) = pack::build(&s, &graph, &gaz, &path, Options::default())?;
+    assert_eq!(m.schema_version, 2);
+    assert_eq!(m.region_policy.as_ref(), Some(&policy));
+    m.region_policy.as_mut().unwrap().region_id = "wrong".into();
+    assert!(m.validate().is_err());
+    let pack = Pack::open(&path, &sha)?;
+    assert_eq!(pack.manifest.region_policy.as_ref(), Some(&policy));
+    let audit = spector_maps_delivery::audit::run(&pack)?;
+    assert!(audit["name_tag_instances"]["name_ru"].as_u64().unwrap() > 0);
+    let tile = pack
+        .tile(coord(center.lon, center.lat, 17), false)?
+        .unwrap();
+    let decoded = Tile::decode(tile.as_slice())?;
+    let places = decoded.layers.iter().find(|l| l.name == "places").unwrap();
+    assert!(places.features.iter().any(|f| props(places, f)
+        .get("name_ru")
+        .and_then(|v| v.string_value.as_deref())
+        == Some("Гостиница Тестовая")));
+    let roads = decoded.layers.iter().find(|l| l.name == "roads").unwrap();
+    assert!(roads.keys.iter().any(|k| k == "motorcar_graph_member"));
+    assert!(!roads.keys.iter().any(|k| k == "taxi_graph_member"));
+    let app = service::router(
+        pack,
+        "http://127.0.0.1:8081",
+        Some("https://fonts.example.test/{fontstack}/{range}.pbf".into()),
+        1,
+    )?;
+    let get = |uri: &str| Request::builder().uri(uri).body(Body::empty());
+    let current = app.clone().oneshot(get("/maps/current.json")?).await?;
+    let current: serde_json::Value =
+        serde_json::from_slice(&to_bytes(current.into_body(), 1_000_000).await?)?;
+    assert!(current["styles"]["uz-Latn"]["night"]
+        .as_str()
+        .unwrap()
+        .ends_with("/style-uz-Latn-dark.json"));
+    assert!(current["styles"]["ar"].is_null());
+    let tilejson = app
+        .clone()
+        .oneshot(get(&format!("/maps/{sha}/tilejson.json"))?)
+        .await?;
+    let tilejson: serde_json::Value =
+        serde_json::from_slice(&to_bytes(tilejson.into_body(), 1_000_000).await?)?;
+    let fields = &tilejson["vector_layers"][0]["fields"];
+    assert_eq!(fields["name_uz-Latn"], "String");
+    assert_eq!(fields["motorcar_graph_member"], "Boolean");
+    assert!(fields["taxi_graph_member"].is_null());
+    for lang in &policy.locales {
+        for suffix in ["", "-dark"] {
+            let r = app
+                .clone()
+                .oneshot(get(&format!("/maps/{sha}/style-{lang}{suffix}.json"))?)
+                .await?;
+            assert_eq!(r.status(), 200);
+            let style = String::from_utf8(to_bytes(r.into_body(), 1_000_000).await?.to_vec())?;
+            assert!(style.contains(&format!("name_{lang}")));
+        }
+    }
+    for lang in ["ar", "xx", "ru-dark-dark"] {
+        let r = app
+            .clone()
+            .oneshot(get(&format!("/maps/{sha}/style-{lang}.json"))?)
+            .await?;
+        assert_eq!(r.status(), 404);
+    }
+    Ok(())
+}

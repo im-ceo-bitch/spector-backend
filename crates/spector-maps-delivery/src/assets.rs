@@ -29,7 +29,7 @@ impl Assets {
         );
         let m: Manifest = serde_json::from_slice(&bytes)?;
         ensure!(
-            m.schema_version == 1
+            matches!(m.schema_version, 1 | 2)
                 && m.font_stack == crate::style::FONT
                 && !m.files.is_empty()
                 && m.files.len() <= 512,
@@ -66,17 +66,48 @@ impl Assets {
             "sprite@2x.json",
             "sprite@2x.png",
             "glyphs/0-255.pbf",
-            "glyphs/1536-1791.pbf",
-            "glyphs/65024-65279.pbf",
         ] {
             files
                 .get(f)
                 .with_context(|| format!("required asset missing: {f}"))?;
         }
-        Ok(Self {
+        let assets = Self {
             sha256: expected.into(),
             files: Arc::new(files),
-        })
+        };
+        if m.schema_version == 1 {
+            // V1 always required the legacy Arabic ranges even when opened alone.
+            assets.validate_locales(None)?;
+        }
+        Ok(assets)
+    }
+
+    /// A minimum range-file check, not a claim of coverage for every glyph.
+    /// The full audit lists actual codepoints for comparison with the font PBFs.
+    pub(crate) fn validate_locales(&self, locales: Option<&[String]>) -> Result<()> {
+        let require = |name: &str| {
+            ensure!(
+                self.files.contains_key(name),
+                "required glyph range missing: {name}"
+            );
+            Ok::<(), anyhow::Error>(())
+        };
+        let has = |lang: &str| {
+            locales.is_some_and(|ls| ls.iter().any(|l| l.split('-').next() == Some(lang)))
+        };
+        if locales.is_none() || has("ar") {
+            require("glyphs/1536-1791.pbf")?;
+            require("glyphs/65024-65279.pbf")?;
+        }
+        if has("ru")
+            || locales.is_some_and(|ls| ls.iter().any(|l| l.split('-').any(|part| part == "Cyrl")))
+        {
+            require("glyphs/1024-1279.pbf")?;
+        }
+        if locales.is_some_and(|ls| ls.iter().any(|l| l == "uz" || l.starts_with("uz-Latn"))) {
+            require("glyphs/512-767.pbf")?;
+        }
+        Ok(())
     }
     pub(crate) fn get(&self, name: &str) -> Option<&[u8]> {
         self.files.get(name).map(Vec::as_slice)
@@ -104,4 +135,40 @@ fn valid(name: &str) -> bool {
         .is_some_and(|(a, b)| {
             a % 256 == 0 && a <= 65280 && b == a + 255 && range == format!("{a}-{b}")
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn regional_asset_ranges_are_checked_independently() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        std::fs::create_dir(root.path().join("glyphs"))?;
+        let mut files = BTreeMap::new();
+        for name in [
+            "sprite.json",
+            "sprite.png",
+            "sprite@2x.json",
+            "sprite@2x.png",
+            "glyphs/0-255.pbf",
+            "glyphs/512-767.pbf",
+            "glyphs/1024-1279.pbf",
+        ] {
+            std::fs::write(root.path().join(name), b"test-only")?;
+            files.insert(name, format!("{:x}", Sha256::digest(b"test-only")));
+        }
+        let open = |schema_version| -> Result<Assets> {
+            let bytes = serde_json::to_vec(
+                &serde_json::json!({"schema_version":schema_version,"font_stack":crate::style::FONT,"files":files}),
+            )?;
+            std::fs::write(root.path().join("assets.json"), &bytes)?;
+            Assets::open(root.path(), &format!("{:x}", Sha256::digest(&bytes)))
+        };
+        assert!(open(1).is_err());
+        let assets = open(2)?;
+        assets.validate_locales(Some(&["uz-Latn".into(), "uz-Cyrl".into(), "ru".into()]))?;
+        assert!(assets.validate_locales(None).is_err());
+        assert!(assets.validate_locales(Some(&["ar-SA".into()])).is_err());
+        Ok(())
+    }
 }

@@ -1,3 +1,4 @@
+mod maps;
 use anyhow::{Context, Result};
 use spector_api::{grpc::GrpcCore, http, App};
 use spector_config::Config;
@@ -34,6 +35,13 @@ async fn main() -> Result<()> {
         );
     }
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args == ["--maps-v2"] {
+        anyhow::ensure!(
+            runtime_mode == RuntimeMode::Sandbox,
+            "Maps V2 is sandbox-only"
+        );
+        return maps::run().await;
+    }
     if let [mode, tenant, graph] = args.as_slice() {
         if mode == "--build-traffic" {
             let tenant = TenantId::new(tenant.parse().context("invalid tenant UUID")?)?;
@@ -184,6 +192,25 @@ async fn main() -> Result<()> {
         app = app.with_simulation();
     }
     let mut mobile_map_routes = None;
+    let access_path = std::env::var_os("SPECTOR_MOBILE_ACCESS_PATH");
+    let access_sha = std::env::var("SPECTOR_MOBILE_ACCESS_SHA256").ok();
+    anyhow::ensure!(
+        access_path.is_some() == access_sha.is_some()
+            && (access_path.is_none()
+                || (std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH").is_some()
+                    && std::env::var_os("SPECTOR_MOBILE_GAZETTEER_PATH").is_some())),
+        "access layer requires both pins, graph and gazetteer"
+    );
+    let search_overlay_path = std::env::var_os("SPECTOR_MOBILE_SEARCH_OVERLAY_PATH");
+    let search_overlay_sha = std::env::var("SPECTOR_MOBILE_SEARCH_OVERLAY_SHA256").ok();
+    anyhow::ensure!(
+        search_overlay_path.is_some() == search_overlay_sha.is_some()
+            && (search_overlay_path.is_none()
+                || (std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH").is_some()
+                    && std::env::var_os("SPECTOR_MOBILE_GAZETTEER_PATH").is_some())),
+        "search overlay requires both pins, graph and gazetteer"
+    );
+
     anyhow::ensure!(
         std::env::var_os("SPECTOR_EXPECTED_GRAPH_SHA256").is_none()
             || std::env::var_os("SPECTOR_TRAFFIC_GRAPH_PATH").is_some(),
@@ -228,8 +255,45 @@ async fn main() -> Result<()> {
                     && pack.manifest.gazetteer_sha256 == gazetteer_sha,
                 "map, graph and gazetteer must match exactly"
             );
-            let engine = spector_geocoding::Engine::from_shared(artifact, graph.shared_graph())?;
-            let release = serde_json::json!({"version":pack.sha256,"graph_sha256":pack.manifest.graph_sha256,"gazetteer_sha256":gazetteer_sha,"bounds":pack.manifest.bounds,"min_zoom":pack.manifest.min_zoom,"max_zoom":pack.manifest.max_zoom,"attribution":pack.manifest.attribution(),"labels_available":glyphs.is_some() || assets.is_some(),"assets_sha256":assets.as_ref().map(|a| &a.sha256)});
+            let access = access_path
+                .as_ref()
+                .zip(access_sha.as_deref())
+                .map(|(path, hash)| {
+                    let index = spector_geocoding::access::load(
+                        Path::new(path),
+                        hash,
+                        &artifact,
+                        &graph.shared_graph(),
+                    )?;
+                    anyhow::ensure!(
+                        index.data().bounds == pack.manifest.bounds,
+                        "access and visual coverage must match"
+                    );
+                    Ok::<_, anyhow::Error>(index)
+                })
+                .transpose()?;
+            let mut engine = if let Some((path, hash)) = search_overlay_path
+                .as_ref()
+                .zip(search_overlay_sha.as_deref())
+            {
+                let overlay = spector_geocoding::overlay::load(Path::new(path), hash, &artifact)?;
+                anyhow::ensure!(
+                    pack.manifest.fusion.as_ref() == Some(&overlay.data().fusion)
+                        && pack.manifest.bounds == overlay.data().bounds,
+                    "search and visual fusion releases/coverage must match"
+                );
+                spector_geocoding::Engine::from_shared_with_overlay(
+                    artifact,
+                    graph.shared_graph(),
+                    overlay,
+                )?
+            } else {
+                spector_geocoding::Engine::from_shared(artifact, graph.shared_graph())?
+            };
+            if let Some(index) = access {
+                engine = engine.with_access(index)?;
+            }
+            let release = serde_json::json!({"version":pack.sha256,"graph_sha256":pack.manifest.graph_sha256,"gazetteer_sha256":gazetteer_sha,"bounds":pack.manifest.bounds,"min_zoom":pack.manifest.min_zoom,"max_zoom":pack.manifest.max_zoom,"attribution":pack.manifest.attribution(),"labels_available":glyphs.is_some() || assets.is_some(),"assets_sha256":assets.as_ref().map(|a| &a.sha256),"search_version":"saudi-search-v2","search_overlay_sha256":engine.overlay_sha256(),"pickup_version":"saudi-pickup-v2","access_sha256":engine.access_sha256()});
             mobile_map_routes = Some(spector_maps_delivery::service::content_router_with_assets(
                 pack, &base, glyphs, 8, assets,
             )?);

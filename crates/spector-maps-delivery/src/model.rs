@@ -2,6 +2,8 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use spector_road_graph::model::{Coordinate, Provenance};
 
+use spector_road_graph::region::{RegionContext, RegionPolicy};
+pub const REGIONAL_PROFILE: &str = "regional-vector-basemap-v2";
 pub const PROFILE: &str = "saudi-vector-basemap-v1";
 pub const EXTENT: u32 = 4096;
 pub const BUFFER: f64 = 64.;
@@ -62,6 +64,8 @@ pub struct Manifest {
     pub schema_version: u32,
     pub profile: String,
     pub source: Provenance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region_policy: Option<RegionPolicy>,
     pub graph_sha256: String,
     pub gazetteer_sha256: String,
     /// Data extent, not an assertion of complete coverage or national boundary.
@@ -75,15 +79,7 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fusion: Option<FusionProvenance>,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FusionProvenance {
-    pub sha256: String,
-    pub version: String,
-    pub dataset: String,
-    pub attribution: String,
-    pub license: String,
-}
+pub use spector_geocoding::fusion::FusionProvenance;
 impl Manifest {
     pub fn attribution(&self) -> String {
         self.fusion.as_ref().map_or_else(
@@ -98,11 +94,39 @@ pub fn is_sha(s: &str) -> bool {
             .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
 }
 impl Manifest {
+    pub fn graph_field(&self) -> &'static str {
+        if self
+            .region_policy
+            .as_ref()
+            .is_some_and(|p| p.access_model == "osm-motorcar-conservative-v1")
+        {
+            "motorcar_graph_member"
+        } else {
+            "taxi_graph_member"
+        }
+    }
+    pub fn vector_layers(&self) -> Vec<serde_json::Value> {
+        vector_layers_for_locales(
+            self.min_zoom,
+            self.max_zoom,
+            self.region_policy
+                .as_ref()
+                .map_or(&[], |p| p.locales.as_slice()),
+            self.graph_field(),
+        )
+    }
     pub fn validate(&self) -> Result<()> {
-        ensure!(
-            self.schema_version == 1 && self.profile == PROFILE,
-            "unsupported map pack"
-        );
+        let region = match (
+            self.schema_version,
+            self.profile.as_str(),
+            self.region_policy.as_ref(),
+        ) {
+            (1, PROFILE, None) => RegionContext::legacy(),
+            (2, REGIONAL_PROFILE, Some(policy)) if policy.region_id == self.source.region => {
+                RegionContext::new(Some(policy.clone()))?
+            }
+            _ => anyhow::bail!("unsupported map pack or region policy mismatch"),
+        };
         ensure!(
             is_sha(&self.source.manifest_sha256)
                 && is_sha(&self.graph_sha256)
@@ -125,8 +149,8 @@ impl Manifest {
         ensure!(
             w <= e
                 && s <= n
-                && Coordinate::new(w, s)?.in_saudi_envelope()
-                && Coordinate::new(e, n)?.in_saudi_envelope(),
+                && region.graph_contains(Coordinate::new(w, s)?)
+                && region.graph_contains(Coordinate::new(e, n)?),
             "invalid regional data extent"
         );
         if let Some([sw, ss, se, sn]) = self.source_bounds {
@@ -135,7 +159,9 @@ impl Manifest {
                     && sw <= w
                     && ss <= s
                     && se >= e
-                    && sn >= n,
+                    && sn >= n
+                    && region.graph_contains(Coordinate::new(sw, ss)?)
+                    && region.graph_contains(Coordinate::new(se, sn)?),
                 "coverage exceeds source extent"
             );
         }
@@ -168,9 +194,20 @@ pub const LAYERS: &[(&str, u8)] = &[
     ("overture_places", 14),
 ];
 pub fn vector_layers(min_zoom: u8, max_zoom: u8) -> Vec<serde_json::Value> {
+    vector_layers_for_locales(min_zoom, max_zoom, &[], "taxi_graph_member")
+}
+fn vector_layers_for_locales(
+    min_zoom: u8,
+    max_zoom: u8,
+    locales: &[String],
+    graph_field: &str,
+) -> Vec<serde_json::Value> {
     LAYERS.iter().filter(|(_,min)| *min <= max_zoom).map(|(id,min)| {
         let mut fields = serde_json::json!({"osm_id":"String","class":"String","name":"String","name_ar":"String","name_en":"String"});
-        if *id == "roads" { fields["taxi_graph_member"] = "Boolean".into(); }
+        for locale in locales {
+            fields[format!("name_{locale}")] = "String".into();
+        }
+        if *id == "roads" { fields[graph_field] = "Boolean".into(); }
         if *id == "buildings" { fields["height_m"] = "Number".into(); }
         if *id == "overture_places" { fields.as_object_mut().unwrap().remove("osm_id"); fields["source_id"]="String".into(); fields["source_attribution"]="String".into(); }
         serde_json::json!({"id":id,"minzoom":(*min).max(min_zoom),"maxzoom":max_zoom,"fields":fields})

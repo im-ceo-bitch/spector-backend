@@ -5,6 +5,33 @@ pub type Tags = Map<String, Value>;
 pub fn tag<'a>(tags: &'a Tags, name: &str) -> Option<&'a str> {
     tags.get(name).and_then(Value::as_str)
 }
+/// Project mode-specific OSM tags before applying the same conservative rules.
+/// Return true only for clearly taxi/PSV-only turn relations. Do not drop a
+/// generic restriction just because a taxi exception is present.
+pub(crate) fn motorcar_tags(t: &mut Tags) -> bool {
+    let specific = t.keys().any(|k| {
+        matches!(
+            k.as_str(),
+            "restriction:taxi"
+                | "restriction:psv"
+                | "restriction:taxi:conditional"
+                | "restriction:psv:conditional"
+        )
+    });
+    t.retain(|k, _| !k.split(':').any(|v| matches!(v, "taxi" | "psv")));
+    if let Some(Value::String(exceptions)) = t.get_mut("except") {
+        *exceptions = exceptions
+            .split(';')
+            .map(str::trim)
+            .filter(|m| !matches!(*m, "taxi" | "psv"))
+            .collect::<Vec<_>>()
+            .join(";");
+    }
+    specific
+        && !t
+            .keys()
+            .any(|k| k == "restriction" || k.starts_with("restriction:"))
+}
 const MODES: [&str; 5] = ["taxi", "motorcar", "motor_vehicle", "vehicle", "access"];
 const ONEWAY: [&str; 5] = [
     "oneway:taxi",

@@ -1,0 +1,24 @@
+{
+  "bounds": [
+    46.45,
+    24.45,
+    47.05,
+    25.05
+  ],
+  "gazetteer_sha256": "e079c3a6fdd78cc3e7b0db962d8ab1a804a37e6f32d1a7d5df056c861b235f5b",
+  "graph_sha256": "fdd2356050bc3d1638edfd1d5e85f90e622c92212e13e580059ef7fb6287a8e0",
+  "sha256": "3c396df88a000a3b73bc786237e83bdc285fb49d0710a44c15c063a55dc35bde",
+  "stats": {
+    "directed_walk_edges": 43292,
+    "eligible_walk_ways": 6294,
+    "entrances": 479,
+    "linked_sites": 44,
+    "missing_or_blocked_segments": 2474,
+    "rejected_walk_ways": 1325,
+    "restricted_nodes": 9191,
+    "restricted_road_ways": 1350,
+    "shared_road_walk_nodes": 3520,
+    "taxi_stands": 4,
+    "walk_nodes": 21692
+  }
+}

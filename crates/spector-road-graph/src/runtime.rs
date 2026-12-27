@@ -1,5 +1,5 @@
 //! Immutable validated graph, library-backed adjacency and road segment spatial queries.
-use crate::{builder::components, model::*};
+use crate::{builder::components, model::*, region::RegionContext};
 use anyhow::{ensure, Context, Result};
 use geo::{Closest, ClosestPoint, Distance, Euclidean, Line, Point};
 use petgraph::graph::{DiGraph, NodeIndex};
@@ -8,11 +8,8 @@ use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
 const MAX_SPATIAL_CANDIDATES: usize = 100_000;
-pub(crate) fn validate(a: &Artifact) -> Result<()> {
-    ensure!(
-        a.schema_version == GRAPH_SCHEMA && a.profile == PROFILE,
-        "unsupported graph schema/profile"
-    );
+pub(crate) fn validate(a: &Artifact) -> Result<Vec<u32>> {
+    let region = RegionContext::for_artifact(a)?;
     let s = &a.source;
     ensure!(
         spector_map_data::model::safe_name(&s.region)
@@ -38,10 +35,14 @@ pub(crate) fn validate(a: &Artifact) -> Result<()> {
     for n in &a.nodes {
         n.coordinate.validate()?;
         ensure!(
-            n.osm_id > 0 && n.coordinate.in_saudi_envelope() && identities.insert(n.osm_id),
+            n.osm_id > 0 && region.graph_contains(n.coordinate) && identities.insert(n.osm_id),
             "invalid or duplicate graph node"
         );
     }
+    ensure!(
+        a.nodes.iter().any(|n| region.contains(n.coordinate)),
+        "graph has no nodes inside pinned coverage"
+    );
     let mut keys = HashSet::new();
     let mut used = vec![false; a.nodes.len()];
     for e in &a.edges {
@@ -69,7 +70,7 @@ pub(crate) fn validate(a: &Artifact) -> Result<()> {
                 .is_none_or(|v| v.is_finite() && (1.0..=250.0).contains(&v))
                 && e.baseline_speed_kmh.is_finite()
                 && e.baseline_speed_kmh > 0.0
-                && e.baseline_speed_kmh <= f64::from(e.class.baseline_kmh(e.link))
+                && e.baseline_speed_kmh <= f64::from(region.baseline_kmh(e.class, e.link))
                 && e.posted_speed_kmh.is_none_or(|v| e.baseline_speed_kmh <= v),
             "invalid edge speed"
         );
@@ -121,7 +122,7 @@ pub(crate) fn validate(a: &Artifact) -> Result<()> {
         a.stats.path_restrictions == a.path_restrictions.len() as u64,
         "path restriction statistics mismatch"
     );
-    let (components, largest) = components(a.nodes.len(), &a.edges);
+    let (components, largest, labels) = components(a.nodes.len(), &a.edges);
     ensure!(
         a.stats.nodes == a.nodes.len() as u64
             && a.stats.directed_edges == a.edges.len() as u64
@@ -135,7 +136,7 @@ pub(crate) fn validate(a: &Artifact) -> Result<()> {
                     .count() as u64,
         "graph statistics mismatch"
     );
-    Ok(())
+    Ok(labels)
 }
 
 #[derive(Clone)]
@@ -161,7 +162,11 @@ pub struct Snap {
     pub fraction: f64,
 }
 pub struct RoadGraph {
+    canonical_sha256: String,
+    snap_bounds: Option<[f64; 4]>,
     artifact: Artifact,
+    region: RegionContext,
+    weak_components: Vec<u32>,
     graph: DiGraph<(), u32>,
     spatial: RTree<SpatialEdge>,
     osm_nodes: HashMap<i64, u32>,
@@ -170,7 +175,12 @@ pub struct RoadGraph {
 }
 impl RoadGraph {
     pub fn new(artifact: Artifact) -> Result<Self> {
-        validate(&artifact)?;
+        let canonical_sha256 = crate::storage::fingerprint(&artifact)?;
+        Self::from_checksummed(artifact, canonical_sha256)
+    }
+    pub(crate) fn from_checksummed(artifact: Artifact, canonical_sha256: String) -> Result<Self> {
+        let weak_components = validate(&artifact)?;
+        let region = RegionContext::for_artifact(&artifact)?;
         let mut graph = DiGraph::with_capacity(artifact.nodes.len(), artifact.edges.len());
         let mut osm_nodes = HashMap::with_capacity(artifact.nodes.len());
         for (i, n) in artifact.nodes.iter().enumerate() {
@@ -198,13 +208,47 @@ impl RoadGraph {
         let forbidden = artifact.forbidden_turns.iter().copied().collect();
         let paths = crate::path_rules::Machine::new(&artifact.path_restrictions)?;
         Ok(Self {
+            canonical_sha256,
+            snap_bounds: None,
             artifact,
+            region,
+            weak_components,
             graph,
             spatial: RTree::bulk_load(entries),
             osm_nodes,
             forbidden,
             paths,
         })
+    }
+    /// Computed once from the immutable serialized graph, not its runtime index.
+    pub fn fingerprint(&self) -> &str {
+        &self.canonical_sha256
+    }
+    /// A signed visual release may narrow the legacy endpoint footprint without
+    /// discarding connecting road geometry in the halo.
+    pub fn with_snap_bounds(mut self, bounds: [f64; 4]) -> Result<Self> {
+        let [w, s, e, n] = bounds;
+        ensure!(
+            w < e
+                && s < n
+                && self.region.graph_contains(Coordinate { lon: w, lat: s })
+                && self.region.graph_contains(Coordinate { lon: e, lat: n }),
+            "invalid snap bounds"
+        );
+        self.snap_bounds = Some(bounds);
+        Ok(self)
+    }
+    fn accepts_snap(&self, p: Coordinate) -> bool {
+        self.contains(p)
+            && self
+                .snap_bounds
+                .is_none_or(|b| crate::region::in_bounds(p, b))
+    }
+    pub fn region(&self) -> &RegionContext {
+        &self.region
+    }
+    pub fn contains(&self, coordinate: Coordinate) -> bool {
+        self.region.contains(coordinate)
     }
     pub fn artifact(&self) -> &Artifact {
         &self.artifact
@@ -214,6 +258,11 @@ impl RoadGraph {
     }
     pub fn edge(&self, id: u32) -> Option<&Edge> {
         self.artifact.edges.get(id as usize)
+    }
+    /// Opaque within this graph. Different components prove disconnection.
+    /// Equal components do not prove legal, directed reachability.
+    pub fn weak_component(&self, node: u32) -> Option<u32> {
+        self.weak_components.get(node as usize).copied()
     }
     pub fn outgoing(&self, node: u32) -> Result<impl Iterator<Item = (u32, &Edge)> + '_> {
         ensure!(
@@ -245,12 +294,12 @@ impl RoadGraph {
         self.paths.step(state, edge)
     }
     /// R*-tree envelope query and GeoRust closest point in a local tangent approximation.
-    /// Radius <=5 km and Saudi envelope only; directions remain separate candidates.
+    /// Radius <=5 km and the pinned coverage only; directions remain separate candidates.
     pub fn snap(&self, query: Coordinate, radius_m: f64, limit: usize) -> Result<Vec<Snap>> {
         query.validate()?;
         ensure!(
-            query.in_saudi_envelope(),
-            "query outside Saudi operational envelope"
+            self.accepts_snap(query),
+            "query outside pinned region coverage"
         );
         ensure!(
             radius_m.is_finite() && radius_m > 0.0 && radius_m <= 5000.0,
@@ -290,7 +339,7 @@ impl RoadGraph {
             let fraction = (Euclidean.distance(a, p) / Euclidean.distance(a, b)).clamp(0.0, 1.0);
             let coordinate = Coordinate::new(query.lon + p.x() / scale, query.lat + p.y())?;
             let distance_m = query.distance_m(coordinate);
-            if distance_m <= radius_m {
+            if distance_m <= radius_m && self.accepts_snap(coordinate) {
                 matches.push(Snap {
                     edge_id: candidate.id,
                     osm_way: edge.osm_way,

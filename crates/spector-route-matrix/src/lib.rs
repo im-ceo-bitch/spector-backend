@@ -1,12 +1,14 @@
 //! Block 05: bounded rectangular, directed route matrices on one immutable graph.
 //! Reuses the routing crate's prepared edge-state Dijkstra search; no external API.
+pub mod region;
+pub mod spatial;
 use serde::{Deserialize, Serialize};
 use spector_road_graph::{
     model::{Coordinate, Provenance},
     RoadGraph,
 };
 use spector_routing::{
-    model::{RouteOptions, SearchLimits, COST_MODEL},
+    model::{RouteOptions, SearchLimits},
     RouteError, Router, TargetRow,
 };
 pub use spector_routing::{TargetCell, TargetMetrics};
@@ -95,6 +97,7 @@ pub struct RowStats {
     pub searched: bool,
     pub search: spector_routing::model::SearchStats,
 }
+#[derive(Clone)]
 pub struct MatrixEngine<'g> {
     source: Provenance,
     graph_profile: String,
@@ -110,6 +113,9 @@ impl MatrixEngine<'static> {
     }
 }
 impl<'g> MatrixEngine<'g> {
+    pub fn router(&self) -> &Router<'g> {
+        &self.router
+    }
     pub fn new(graph: &'g RoadGraph) -> Result<Self, MatrixError> {
         Ok(Self {
             source: graph.artifact().source.clone(),
@@ -125,7 +131,18 @@ impl<'g> MatrixEngine<'g> {
         request: MatrixRequest,
         limits: MatrixLimits,
     ) -> Result<Matrix, MatrixError> {
-        validate(&request, limits)?;
+        self.compute(request, limits, false)
+    }
+    fn spatial_matrix(&self, request: MatrixRequest) -> Result<Matrix, MatrixError> {
+        self.compute(request, MatrixLimits::default(), true)
+    }
+    fn compute(
+        &self,
+        request: MatrixRequest,
+        limits: MatrixLimits,
+        prune_disconnected: bool,
+    ) -> Result<Matrix, MatrixError> {
+        validate(&self.router, &request, limits)?;
         let (origins, origin_row_indices, first_origins) = unique(&request.origins);
         let (destinations, destination_indices, _) = unique(&request.destinations);
         let prepared = self
@@ -152,12 +169,15 @@ impl<'g> MatrixEngine<'g> {
                 max_examined: limits.per_origin.max_examined.min(remaining_examined),
                 ..limits.per_origin
             };
-            let row = prepared
-                .search(origin, limit)
-                .map_err(|source| MatrixError::Row {
-                    origin_index: first_origins[i],
-                    source,
-                })?;
+            let row = if prune_disconnected {
+                prepared.search_pruning_disconnected(origin, limit)
+            } else {
+                prepared.search(origin, limit)
+            }
+            .map_err(|source| MatrixError::Row {
+                origin_index: first_origins[i],
+                source,
+            })?;
             stats.searches += usize::from(row.searched);
             stats.expanded_states += row.search.expanded_states;
             stats.examined_transitions += row.search.examined_transitions;
@@ -185,7 +205,7 @@ impl<'g> MatrixEngine<'g> {
         }
         Ok(Matrix {
             schema_version: MATRIX_SCHEMA,
-            cost_model: COST_MODEL,
+            cost_model: self.router.static_cost_model(),
             graph_sha256: self.router.graph_sha256().into(),
             graph_profile: self.graph_profile.clone(),
             source: self.source.clone(),
@@ -199,7 +219,11 @@ impl<'g> MatrixEngine<'g> {
         })
     }
 }
-fn validate(request: &MatrixRequest, limits: MatrixLimits) -> Result<(), MatrixError> {
+fn validate(
+    router: &Router<'_>,
+    request: &MatrixRequest,
+    limits: MatrixLimits,
+) -> Result<(), MatrixError> {
     let (m, n) = (request.origins.len(), request.destinations.len());
     if !(1..=MAX_AXIS).contains(&m) || !(1..=MAX_AXIS).contains(&n) || m * n > MAX_CELLS {
         return Err(MatrixError::Invalid(
@@ -210,11 +234,9 @@ fn validate(request: &MatrixRequest, limits: MatrixLimits) -> Result<(), MatrixE
         .origins
         .iter()
         .chain(&request.destinations)
-        .any(|p| p.validate().is_err() || !p.in_saudi_envelope())
+        .any(|p| !router.contains(*p))
     {
-        return Err(MatrixError::Invalid(
-            "point outside valid Saudi operational envelope",
-        ));
+        return Err(MatrixError::Invalid("point outside pinned region coverage"));
     }
     let s = limits.per_origin;
     if !(1..=1_000_000).contains(&s.max_expanded)

@@ -11,6 +11,8 @@ use uuid::Uuid;
 
 pub const SCHEMA: u32 = 1;
 pub const POLICY: &str = "saudi-fleet-same-edge-v1";
+pub const REGIONAL_SCHEMA: u32 = 2;
+pub const REGIONAL_POLICY: &str = "regional-fleet-same-edge-v2";
 pub const WINDOW_MS: i64 = 300_000;
 pub const TTL_MS: i64 = 120_000;
 pub const MAX_INPUT: usize = 100_000;
@@ -38,9 +40,10 @@ pub struct SnapshotMeta {
 impl SnapshotMeta {
     pub fn validate(&self, sha: &str, graph_edges: u32) -> Result<()> {
         ensure!(
-            self.schema_version == SCHEMA
-                && self.policy == POLICY
-                && self.graph_sha256 == sha
+            matches!(
+                (self.schema_version, self.policy.as_str()),
+                (SCHEMA, POLICY) | (REGIONAL_SCHEMA, REGIONAL_POLICY)
+            ) && self.graph_sha256 == sha
                 && self.graph_edges == graph_edges
                 && self.window_start_ms > 0
                 && self.as_of_ms.checked_sub(WINDOW_MS) == Some(self.window_start_ms)
@@ -170,15 +173,38 @@ pub struct TrafficGraph {
     sha: String,
 }
 impl TrafficGraph {
+    /// The existing V1 publisher reads from a Saudi-only raw telemetry store.
+    /// Regional callers select a release first and use from_shared instead.
     pub fn load(path: &Path) -> Result<Self> {
-        Self::new(storage::load(path)?)
+        let graph = storage::load(path)?;
+        ensure!(
+            graph.region().is_legacy(),
+            "legacy traffic loader requires a legacy graph"
+        );
+        Self::new(graph)
     }
     pub fn new(graph: RoadGraph) -> Result<Self> {
-        let sha = storage::fingerprint(graph.artifact())?;
-        Ok(Self {
-            graph: Arc::new(graph),
-            sha,
-        })
+        Self::from_shared(Arc::new(graph))
+    }
+    pub fn from_shared(graph: Arc<RoadGraph>) -> Result<Self> {
+        let sha = graph.fingerprint().to_owned();
+        Ok(Self { graph, sha })
+    }
+    fn model(&self) -> (u32, &'static str) {
+        if self.graph.region().is_legacy() {
+            (SCHEMA, POLICY)
+        } else {
+            (REGIONAL_SCHEMA, REGIONAL_POLICY)
+        }
+    }
+    /// The canonical graph digest includes source region, release, policy and
+    /// coverage. A legacy policy must not be substituted on the same graph.
+    pub fn validate_meta(&self, meta: &SnapshotMeta) -> Result<()> {
+        ensure!(
+            (meta.schema_version, meta.policy.as_str()) == self.model(),
+            "traffic generation policy mismatch"
+        );
+        meta.validate(&self.sha, self.graph.artifact().edges.len() as u32)
     }
     pub fn sha(&self) -> &str {
         &self.sha
@@ -205,7 +231,9 @@ impl TrafficGraph {
 
     /// Same window and same graph, deterministic with respect to the input order.
     /// All dispositions are retained until pairing: an intervening rejected fix
-    /// breaks continuity. The caller must provide an untruncated tenant window.
+    /// breaks continuity. The caller must provide an untruncated window from a
+    /// single authorized tenant, data mode and region. Graph-bound validation
+    /// supplements upstream scope isolation, which coordinates alone cannot prove.
     pub fn build(
         &self,
         tenant: TenantId,
@@ -226,7 +254,7 @@ impl TrafficGraph {
         for r in &records {
             ensure!(
                 !r.vehicle_id.is_nil()
-                    && r.fix.validate().is_ok()
+                    && r.fix.validate_in(self.graph.region()).is_ok()
                     && (start..as_of_ms).contains(&r.fix.recorded_at_ms)
                     && (1..=as_of_ms).contains(&r.received_at_ms),
                 "invalid record outside selected traffic window"
@@ -284,9 +312,10 @@ impl TrafficGraph {
                 },
             );
         }
+        let (schema_version, policy) = self.model();
         let meta = SnapshotMeta {
-            schema_version: SCHEMA,
-            policy: POLICY.into(),
+            schema_version,
+            policy: policy.into(),
             graph_sha256: self.sha.clone(),
             window_start_ms: start,
             as_of_ms,
@@ -296,7 +325,7 @@ impl TrafficGraph {
             observed_edges: observations.len() as u32,
             graph_edges: self.graph.artifact().edges.len() as u32,
         };
-        meta.validate(&self.sha, meta.graph_edges)?;
+        self.validate_meta(&meta)?;
         Ok(Snapshot {
             tenant,
             meta,
@@ -389,8 +418,7 @@ impl TrafficGraph {
         self.validate_ids(ids)?;
         let graph_edges = self.graph.artifact().edges.len() as u32;
         let status = if let Some(s) = &slice {
-            s.meta
-                .validate(&self.sha, graph_edges)
+            self.validate_meta(&s.meta)
                 .map_err(|_| DomainError::Internal)?;
             if s.observations.len() > s.meta.observed_edges as usize {
                 return Err(DomainError::Internal);

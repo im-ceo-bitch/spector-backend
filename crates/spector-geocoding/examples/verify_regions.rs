@@ -58,7 +58,8 @@ fn main() -> Result<()> {
         for (query, id, language) in queries {
             let response = engine.search(SearchRequest {
                 query: query.into(),
-                language,
+                structured_address: None,
+                language: language.clone(),
                 near: None,
                 radius_m: None,
                 category: None,
@@ -96,6 +97,7 @@ fn main() -> Result<()> {
                 radius_m: 200.,
                 limit: 5,
                 driver_origin: None,
+                site_id: None,
             })?;
             ensure!(
                 !pickup.stopping_permission_verified

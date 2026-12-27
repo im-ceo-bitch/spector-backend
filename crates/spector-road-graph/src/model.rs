@@ -30,7 +30,7 @@ impl Coordinate {
     }
     /// Operational envelope, NOT a national boundary. The operator selects a real regional extract.
     pub fn in_saudi_envelope(self) -> bool {
-        (33.0..=57.0).contains(&self.lon) && (15.0..=34.0).contains(&self.lat)
+        crate::region::legacy_contains(self)
     }
     pub fn point(self) -> Point<f64> {
         Point::new(self.lon, self.lat)
@@ -199,6 +199,9 @@ pub struct Artifact {
     pub forbidden_turns: Vec<ForbiddenTurn>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub path_restrictions: Vec<PathRestriction>,
+    /// Absent in legacy schema 1: canonical serialization and checksum unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region_policy: Option<crate::region::RegionPolicy>,
 }
 #[derive(Debug, Clone, Copy)]
 pub struct BuildLimits {

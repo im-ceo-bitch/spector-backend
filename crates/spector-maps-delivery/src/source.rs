@@ -12,7 +12,7 @@ use spector_map_data::{
     Snapshot,
 };
 use spector_road_graph::{model::Coordinate, RoadGraph};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use tile_grid::Tms;
 
 const MAX_FEATURES: usize = 350_000;
@@ -28,7 +28,8 @@ pub(crate) struct Feature {
     pub min_zoom: u8,
     pub osm_id: String,
     pub names: [Option<String>; 3],
-    pub taxi_graph_member: Option<bool>,
+    pub names_by_locale: BTreeMap<String, String>,
+    pub graph_member: Option<bool>,
     pub height_m: Option<f64>,
     pub source_attribution: Option<String>,
     pub geometry: Geometry<f64>,
@@ -120,23 +121,36 @@ struct Draft {
     min_zoom: u8,
     osm_id: String,
     names: [Option<String>; 3],
-    taxi_graph_member: Option<bool>,
+    names_by_locale: BTreeMap<String, String>,
+    graph_member: Option<bool>,
     height_m: Option<f64>,
     source_attribution: Option<String>,
 }
 impl Draft {
-    fn new(kind: &'static str, class: String, min_zoom: u8, id: String, tags: &Tags) -> Self {
+    fn new(
+        kind: &'static str,
+        class: String,
+        min_zoom: u8,
+        id: String,
+        tags: &Tags,
+        locales: &[String],
+    ) -> Self {
         Self {
             layer: kind,
             class,
             min_zoom,
             osm_id: id,
+            names_by_locale: if kind == "buildings" {
+                BTreeMap::new()
+            } else {
+                spector_geocoding::localized_labels(tags, locales)
+            },
             names: if kind == "buildings" {
                 [None, None, None]
             } else {
                 names(tags)
             },
-            taxi_graph_member: None,
+            graph_member: None,
             height_m: if kind == "buildings" {
                 tag(tags, "height")
                     .and_then(|v| {
@@ -155,6 +169,7 @@ impl Draft {
     }
 }
 struct Collector<'a> {
+    graph: &'a RoadGraph,
     grid: &'a Tms,
     features: Vec<Feature>,
     bounds: Option<Rect<f64>>,
@@ -175,7 +190,11 @@ impl Collector<'_> {
         );
         self.text += d.osm_id.len()
             + d.class.len()
-            + d.names.iter().flatten().map(String::len).sum::<usize>();
+            + d.names.iter().flatten().map(String::len).sum::<usize>()
+            + d.names_by_locale
+                .iter()
+                .map(|(k, v)| k.len() + v.len())
+                .sum::<usize>();
         ensure!(self.text <= MAX_TEXT, "visual text budget exceeded");
         let rect = geometry.bounding_rect().context("empty geometry")?;
         let rect = if let Some(b) = self.bounds {
@@ -195,7 +214,9 @@ impl Collector<'_> {
         self.bounds = Some(rect);
         let geometry = geometry.try_map_coords(|p| -> Result<Coord<f64>> {
             ensure!(
-                Coordinate::new(p.x, p.y)?.in_saudi_envelope(),
+                self.graph
+                    .region()
+                    .graph_contains(Coordinate::new(p.x, p.y)?),
                 "feature outside operational envelope"
             );
             let c = self.grid.xy(p.x, p.y)?;
@@ -210,7 +231,8 @@ impl Collector<'_> {
             min_zoom: d.min_zoom,
             osm_id: d.osm_id,
             names: d.names,
-            taxi_graph_member: d.taxi_graph_member,
+            names_by_locale: d.names_by_locale,
+            graph_member: d.graph_member,
             height_m: d.height_m,
             source_attribution: d.source_attribution,
             geometry,
@@ -227,6 +249,10 @@ pub(crate) fn collect(
     fusion: Option<&crate::fusion::Selection>,
 ) -> Result<(Vec<Feature>, [f64; 4], Stats)> {
     let source = &graph.artifact().source;
+    let locales = graph
+        .region()
+        .policy()
+        .map_or(&[][..], |p| p.locales.as_slice());
     ensure!(
         source.region == snapshot.meta.manifest.region
             && source.map_release == snapshot.meta.manifest.release
@@ -250,6 +276,7 @@ pub(crate) fn collect(
     spector_geocoding::storage::validate(gazetteer)?;
     ensure!(
         gazetteer.source == *source
+            && gazetteer.region_policy.as_ref() == graph.region().policy()
             && gazetteer.graph_sha256
                 == spector_road_graph::storage::fingerprint(graph.artifact())?,
         "gazetteer/graph provenance mismatch"
@@ -281,7 +308,7 @@ pub(crate) fn collect(
                     .filter(|g| g["type"] == "Point")
                     .and_then(|g| g["coordinates"].as_array())
                     .and_then(|p| Coordinate::new(p.first()?.as_f64()?, p.get(1)?.as_f64()?).ok())
-                    .filter(|p| p.in_saudi_envelope())
+                    .filter(|p| graph.region().graph_contains(*p))
                 {
                     ensure!(nodes.insert(id, c).is_none(), "duplicate node");
                 }
@@ -302,9 +329,15 @@ pub(crate) fn collect(
                     if let Some((class, z)) =
                         tag(&r.properties, "highway").and_then(|c| Some((c, road_zoom(c)?)))
                     {
-                        let mut d =
-                            Draft::new("roads", class.into(), z, object.clone(), &r.properties);
-                        d.taxi_graph_member = Some(graph_ways.contains(&id));
+                        let mut d = Draft::new(
+                            "roads",
+                            class.into(),
+                            z,
+                            object.clone(),
+                            &r.properties,
+                            locales,
+                        );
+                        d.graph_member = Some(graph_ways.contains(&id));
                         lines.push((id, d));
                     }
                     if let Some(c) = tag(&r.properties, "railway")
@@ -312,7 +345,14 @@ pub(crate) fn collect(
                     {
                         lines.push((
                             id,
-                            Draft::new("railways", c.into(), 12, object.clone(), &r.properties),
+                            Draft::new(
+                                "railways",
+                                c.into(),
+                                12,
+                                object.clone(),
+                                &r.properties,
+                                locales,
+                            ),
                         ));
                     }
                     if let Some(c) =
@@ -326,6 +366,7 @@ pub(crate) fn collect(
                                 if c == "runway" { 10 } else { 14 },
                                 object.clone(),
                                 &r.properties,
+                                locales,
                             ),
                         ));
                     }
@@ -334,13 +375,23 @@ pub(crate) fn collect(
                     {
                         lines.push((
                             id,
-                            Draft::new("waterways", c.into(), 12, object.clone(), &r.properties),
+                            Draft::new(
+                                "waterways",
+                                c.into(),
+                                12,
+                                object.clone(),
+                                &r.properties,
+                                locales,
+                            ),
                         ));
                     }
                 }
                 if tag(&r.properties, "area") != Some("no") {
                     if let Some((kind, class, z)) = area(&r.properties) {
-                        areas.push((id, Draft::new(kind, class, z, object, &r.properties)));
+                        areas.push((
+                            id,
+                            Draft::new(kind, class, z, object, &r.properties, locales),
+                        ));
                     }
                 }
             }
@@ -354,7 +405,7 @@ pub(crate) fn collect(
                     if let Some((kind, class, z)) = area(&r.properties) {
                         relations.push((
                             r.references,
-                            Draft::new(kind, class, z, object, &r.properties),
+                            Draft::new(kind, class, z, object, &r.properties, locales),
                         ));
                     }
                 }
@@ -370,7 +421,11 @@ pub(crate) fn collect(
         {
             pending_text += d.osm_id.len()
                 + d.class.len()
-                + d.names.iter().flatten().map(String::len).sum::<usize>();
+                + d.names.iter().flatten().map(String::len).sum::<usize>()
+                + d.names_by_locale
+                    .iter()
+                    .map(|(k, v)| k.len() + v.len())
+                    .sum::<usize>();
         }
         ensure!(
             pending_text <= MAX_TEXT && lines.len() + areas.len() + relations.len() <= MAX_FEATURES,
@@ -379,6 +434,7 @@ pub(crate) fn collect(
         Ok(())
     })?;
     let mut collector = Collector {
+        graph,
         grid,
         features: vec![],
         bounds: None,
@@ -440,6 +496,7 @@ pub(crate) fn collect(
         let names = [p.name.clone(), p.name_ar.clone(), p.name_en.clone()];
         // Never export address fields, private names of unclassified objects or aliases.
         if names.iter().all(Option::is_none)
+            && p.names_by_locale.is_empty()
             && !matches!(p.category, Category::TaxiStand | Category::Entrance)
         {
             continue;
@@ -451,7 +508,8 @@ pub(crate) fn collect(
                 min_zoom,
                 osm_id: p.id.clone(),
                 names,
-                taxi_graph_member: None,
+                names_by_locale: p.names_by_locale.clone(),
+                graph_member: None,
                 height_m: None,
                 source_attribution: None,
             },
@@ -460,7 +518,9 @@ pub(crate) fn collect(
     }
     if let Some(fusion) = fusion {
         snapshot.for_each_dataset(&fusion.provenance.dataset, |r| {
-            if let Some((class, names, position, attribution)) = fusion.feature(&r)? {
+            if let Some(((class, names, position, attribution), names_by_locale)) =
+                fusion.regional_feature(&r, graph.region())?
+            {
                 collector.push(
                     Draft {
                         layer: "overture_places",
@@ -468,7 +528,8 @@ pub(crate) fn collect(
                         min_zoom: 14,
                         osm_id: r.id.clone(),
                         names,
-                        taxi_graph_member: None,
+                        names_by_locale,
+                        graph_member: None,
                         height_m: None,
                         source_attribution: Some(attribution),
                     },

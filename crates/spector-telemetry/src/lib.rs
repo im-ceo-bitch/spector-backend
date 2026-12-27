@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use spector_core::{DomainError, TenantId};
 pub use spector_road_graph::model::Coordinate;
-use spector_road_graph::{storage, RoadGraph, Snap};
+use spector_road_graph::{region::RegionContext, storage, RoadGraph, Snap};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -29,9 +29,6 @@ fn valid_vehicle(id: Uuid) -> Result<(), DomainError> {
         Ok(())
     }
 }
-fn valid_coordinate(c: Coordinate) -> bool {
-    c.validate().is_ok() && c.in_saudi_envelope()
-}
 fn valid_number(value: f64, min: f64, max: f64) -> bool {
     value.is_finite() && (min..=max).contains(&value)
 }
@@ -48,19 +45,26 @@ pub struct Fix {
     pub heading_deg: Option<f64>,
 }
 impl Fix {
+    /// Existing V1 ingestion remains bound to its legacy envelope.
     pub fn validate(&self) -> Result<(), DomainError> {
+        self.validate_in(&RegionContext::legacy())
+    }
+    /// Use the selected graph's trusted context. The sender cannot supply the extent.
+    pub fn validate_in(&self, region: &RegionContext) -> Result<(), DomainError> {
         if self.sample_id.is_nil()
             || self.recorded_at_ms <= 0
-            || !valid_coordinate(self.coordinate)
+            || !region.contains(self.coordinate)
             || !valid_number(self.accuracy_m, 0.01, 10_000.0)
             || self.speed_mps.is_some_and(|v| !valid_number(v, 0.0, 100.0))
             || self
                 .heading_deg
                 .is_some_and(|v| !v.is_finite() || !(0.0..360.0).contains(&v))
         {
-            return Err(DomainError::Invalid(
-                "invalid telemetry fix or outside Saudi operational envelope",
-            ));
+            return Err(DomainError::Invalid(if region.is_legacy() {
+                "invalid telemetry fix or outside Saudi operational envelope"
+            } else {
+                "invalid telemetry fix or outside pinned region coverage"
+            }));
         }
         Ok(())
     }
@@ -87,6 +91,9 @@ pub struct Batch {
 }
 impl Batch {
     pub fn validate(&self) -> Result<(), DomainError> {
+        self.validate_in(&RegionContext::legacy())
+    }
+    pub fn validate_in(&self, region: &RegionContext) -> Result<(), DomainError> {
         valid_vehicle(self.vehicle_id)?;
         if !(1..=MAX_BATCH).contains(&self.fixes.len()) {
             return Err(DomainError::Invalid(
@@ -95,7 +102,7 @@ impl Batch {
         }
         let mut ids = std::collections::HashSet::with_capacity(self.fixes.len());
         for fix in &self.fixes {
-            fix.validate()?;
+            fix.validate_in(region)?;
             if !ids.insert(fix.sample_id) {
                 return Err(DomainError::Invalid(
                     "duplicate sample ID within telemetry batch",
@@ -317,12 +324,19 @@ impl NearbyQuery {
         }
     }
     pub fn validate(self) -> Result<Self, DomainError> {
-        if !valid_coordinate(self.coordinate())
+        self.validate_in(&RegionContext::legacy())
+    }
+    pub fn validate_in(self, region: &RegionContext) -> Result<Self, DomainError> {
+        if !region.contains(self.coordinate())
             || !valid_number(self.radius_m, 1., 10_000.)
             || !(1..=120).contains(&self.max_age_seconds)
             || !(1..=100).contains(&self.limit)
         {
-            return Err(DomainError::Invalid("nearby requires Saudi coordinates, 1..10000 m radius, age 1..120 s and limit 1..100"));
+            return Err(DomainError::Invalid(if region.is_legacy() {
+                "nearby requires Saudi coordinates, 1..10000 m radius, age 1..120 s and limit 1..100"
+            } else {
+                "nearby requires covered coordinates, 1..10000 m radius, age 1..120 s and limit 1..100"
+            }));
         }
         Ok(self)
     }
@@ -332,6 +346,41 @@ impl NearbyQuery {
         let dx = self.radius_m / 80_000.;
         let dy = self.radius_m / 100_000.;
         [self.lon - dx, self.lat - dy, self.lon + dx, self.lat + dy]
+    }
+    /// Regional coarse candidate boxes, in west/south/east/north order.
+    /// On WGS84, 100 km underestimates the shortest degree of latitude and
+    /// 100 km * cos(latitude) underestimates a degree of longitude. Use the
+    /// maximum absolute latitude along any path within the search radius.
+    /// A dateline crossing returns two boxes to query within the same scope.
+    /// Apply one combined candidate budget and exact geodesic ranking.
+    pub fn bounds_in(self, region: &RegionContext) -> Result<Vec<[f64; 4]>, DomainError> {
+        self.validate_in(region)?;
+        if region.is_legacy() {
+            return Ok(vec![self.bounds()]);
+        }
+        let dy = self.radius_m / 100_000.;
+        let south = (self.lat - dy).max(-90.);
+        let north = (self.lat + dy).min(90.);
+        let max_lat = south.abs().max(north.abs());
+        let dx = dy / max_lat.to_radians().cos();
+        if max_lat >= 90. || dx >= 180. {
+            return Ok(vec![[-180., south, 180., north]]);
+        }
+        let west = self.lon - dx;
+        let east = self.lon + dx;
+        if east > 180. {
+            Ok(vec![
+                [west, south, 180., north],
+                [-180., south, east - 360., north],
+            ])
+        } else if west < -180. {
+            Ok(vec![
+                [west + 360., south, 180., north],
+                [-180., south, east, north],
+            ])
+        } else {
+            Ok(vec![[west, south, east, north]])
+        }
     }
     pub fn cutoff_ms(self, now: i64) -> i64 {
         now.saturating_sub(i64::from(self.max_age_seconds) * 1000)
@@ -354,7 +403,17 @@ pub fn rank_nearby(
     now: i64,
     rows: Vec<Record>,
 ) -> Result<NearbyResult, DomainError> {
-    let query = query.validate()?;
+    rank_nearby_in(query, now, rows, &RegionContext::legacy())
+}
+/// All records must come from the same authorized tenant, mode and release.
+/// Reject any cross-coverage row before ranking, even from the graph halo.
+pub fn rank_nearby_in(
+    query: NearbyQuery,
+    now: i64,
+    rows: Vec<Record>,
+    region: &RegionContext,
+) -> Result<NearbyResult, DomainError> {
+    let query = query.validate_in(region)?;
     if rows.len() > MAX_NEARBY_CANDIDATES {
         return Err(DomainError::Invalid(
             "nearby candidate budget exceeded; decrease radius",
@@ -363,6 +422,7 @@ pub fn rank_nearby(
     let center = query.coordinate();
     let mut locations = Vec::new();
     for record in rows {
+        record.fix.validate_in(region)?;
         if record.disposition != Disposition::Published
             || record.fix.recorded_at_ms < query.cutoff_ms(now)
         {
@@ -413,7 +473,7 @@ impl<'a> RoadLookup<'a> {
         })
     }
     pub fn candidates(&self, record: &Record) -> Result<RoadCandidates, DomainError> {
-        record.fix.validate()?;
+        record.fix.validate_in(self.graph.region())?;
         if record.disposition != Disposition::Published {
             return Err(DomainError::Invalid(
                 "road candidates require a published fix",

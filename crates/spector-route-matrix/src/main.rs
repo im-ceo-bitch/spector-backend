@@ -10,7 +10,7 @@ use std::{
 };
 
 #[derive(Parser)]
-#[command(version, about = "Bounded Saudi taxi route matrix (operator CLI)")]
+#[command(version, about = "Bounded regional route matrix (operator CLI)")]
 struct Cli {
     /// Immutable road graph artifact.
     graph: PathBuf,

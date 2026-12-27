@@ -160,6 +160,7 @@ fn graph(coords: &[Coordinate], spec: &[E], turns: &[(u32, u32)]) -> Result<Road
     };
     RoadGraph::new(Artifact {
         schema_version: GRAPH_SCHEMA,
+        region_policy: None,
         profile: PROFILE.into(),
         source: Provenance {
             region: "synthetic-test".into(),

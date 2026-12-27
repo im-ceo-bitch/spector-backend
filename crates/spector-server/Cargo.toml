@@ -10,6 +10,15 @@ name = "spector-backend"
 path = "src/main.rs"
 
 [dependencies]
+serde.workspace = true
+jiff = "=1.1.1"
+sha2.workspace = true
+hex = "=0.4.3"
+ring = "=0.17.14"
+tempfile = "3"
+spector-road-graph = { path = "../spector-road-graph", version = "0.3.0" }
+spector-route-matrix = { path = "../spector-route-matrix", version = "0.5.0" }
+tower = { version = "0.5", features = ["util"] }
 serde_json.workspace = true
 spector-geocoding.workspace = true
 spector-maps-delivery.workspace = true
@@ -36,5 +45,3 @@ tracing-subscriber.workspace = true
 [lints]
 workspace = true
 
-[dev-dependencies]
-tower.workspace = true

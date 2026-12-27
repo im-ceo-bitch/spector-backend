@@ -126,5 +126,5 @@ pub fn load(path: &Path) -> Result<RoadGraph> {
         fingerprint(&data.graph)? == data.sha256,
         "graph artifact checksum mismatch"
     );
-    RoadGraph::new(data.graph)
+    RoadGraph::from_checksummed(data.graph, data.sha256)
 }

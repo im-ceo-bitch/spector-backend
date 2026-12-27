@@ -2,7 +2,7 @@ use crate::model::*;
 use pathfinding::prelude::astar;
 use spector_road_graph::{
     model::{Coordinate, Edge},
-    storage, RoadGraph, Snap,
+    RoadGraph, Snap,
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -124,6 +124,7 @@ impl Budget {
 
 /// Shared graph ownership allows a prepared routing engine in the HTTP server;
 /// existing local tools can still borrow their graph without copying it.
+#[derive(Clone)]
 enum GraphRef<'a> {
     Borrowed(&'a RoadGraph),
     Shared(Arc<RoadGraph>),
@@ -161,9 +162,10 @@ struct Constraints<'a> {
     destination: Option<Snap>,
     blocked: &'a [u32],
 }
+#[derive(Clone)]
 pub struct Router<'a> {
     graph: GraphRef<'a>,
-    full: Vec<Metrics>,
+    full: Arc<[Metrics]>,
     graph_sha256: String,
     max_speed_kmh: f64,
 }
@@ -174,7 +176,7 @@ impl<'a> Router<'a> {
     }
     fn from_graph(graph: GraphRef<'a>) -> Result<Self, RouteError> {
         let a = graph.artifact();
-        let graph_sha256 = storage::fingerprint(a).map_err(RouteError::Fingerprint)?;
+        let graph_sha256 = graph.fingerprint().to_owned();
         // Use exact WGS84 segment distances for both costs and admissible lower bounds.
         let full = a
             .edges
@@ -415,7 +417,7 @@ impl<'a> Router<'a> {
         overlay: Option<&SpeedOverlay>,
         constraints: Constraints<'_>,
     ) -> Result<Route, RouteError> {
-        validate_request(request, limits)?;
+        validate_request(&self.graph, request, limits)?;
         if overlay.is_some_and(|o| o.graph_sha256 != self.graph_sha256) {
             return Err(RouteError::InvalidRequest("speed overlay graph mismatch"));
         }
@@ -472,6 +474,21 @@ impl<'a> Router<'a> {
         }
         let (path, score) = found.ok_or(RouteError::NoRoute)?;
         search.reconstruct(&path, score, budget.stats, limits.max_segments)
+    }
+    pub fn contains(&self, point: Coordinate) -> bool {
+        self.graph.contains(point)
+    }
+    pub fn static_cost_model(&self) -> &'static str {
+        if self.graph.region().is_legacy() {
+            COST_MODEL
+        } else if self.graph.region().motorcar() {
+            "regional-motorcar-static-v2"
+        } else {
+            "regional-taxi-static-v2"
+        }
+    }
+    pub fn uses_graph(&self, graph: &RoadGraph) -> bool {
+        std::ptr::eq(&*self.graph, graph)
     }
     pub fn graph_sha256(&self) -> &str {
         &self.graph_sha256
@@ -1003,9 +1020,15 @@ impl<'r, 'g> Search<'r, 'g> {
         Ok(Route {
             schema_version: ROUTE_SCHEMA,
             cost_model: if self.overlay.is_some() {
-                OVERLAY_COST_MODEL
+                if self.router.graph.region().is_legacy() {
+                    OVERLAY_COST_MODEL
+                } else if self.router.graph.region().motorcar() {
+                    "regional-motorcar-speed-overlay-v2"
+                } else {
+                    "regional-taxi-speed-overlay-v2"
+                }
             } else {
-                COST_MODEL
+                self.router.static_cost_model()
             },
             graph_profile: a.profile.clone(),
             graph_sha256: self.router.graph_sha256.clone(),
@@ -1059,11 +1082,15 @@ fn overlap(a: &Route, b: &Route) -> f64 {
         (common / denom).clamp(0.0, 1.0)
     }
 }
-fn validate_request(request: RouteRequest, limits: SearchLimits) -> Result<(), RouteError> {
+fn validate_request(
+    graph: &RoadGraph,
+    request: RouteRequest,
+    limits: SearchLimits,
+) -> Result<(), RouteError> {
     for p in [request.origin, request.destination] {
-        if p.validate().is_err() || !p.in_saudi_envelope() {
+        if !graph.contains(p) {
             return Err(RouteError::InvalidRequest(
-                "coordinate outside valid Saudi operational envelope",
+                "coordinate outside pinned region coverage",
             ));
         }
     }

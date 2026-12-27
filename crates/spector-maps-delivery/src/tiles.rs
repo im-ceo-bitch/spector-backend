@@ -54,6 +54,7 @@ fn envelope(r: Rect<f64>) -> AABB<[f64; 2]> {
     AABB::from_corners([r.min().x, r.min().y], [r.max().x, r.max().y])
 }
 pub(crate) struct Renderer<'a> {
+    graph_field: &'static str,
     features: &'a [Feature],
     grid: &'a Tms,
     index: RTree<Indexed>,
@@ -131,7 +132,7 @@ fn clipped(
     }
 }
 impl<'a> Renderer<'a> {
-    pub(crate) fn new(features: &'a [Feature], grid: &'a Tms) -> Self {
+    pub(crate) fn new(features: &'a [Feature], grid: &'a Tms, graph_field: &'static str) -> Self {
         let index = RTree::bulk_load(
             features
                 .iter()
@@ -140,6 +141,7 @@ impl<'a> Renderer<'a> {
                 .collect(),
         );
         Self {
+            graph_field,
             features,
             grid,
             index,
@@ -195,8 +197,11 @@ impl<'a> Renderer<'a> {
                     add(key, TileValue::Str(n.clone()));
                 }
             }
-            if let Some(member) = f.taxi_graph_member {
-                add("taxi_graph_member", TileValue::Bool(member));
+            for (lang, name) in &f.names_by_locale {
+                add(&format!("name_{lang}"), TileValue::Str(name.clone()));
+            }
+            if let Some(member) = f.graph_member {
+                add(self.graph_field, TileValue::Bool(member));
             }
             features.push(feature);
         }
@@ -248,14 +253,15 @@ mod tests {
             min_zoom: 10,
             osm_id: "way:1".into(),
             names: [None, None, None],
-            taxi_graph_member: Some(true),
+            names_by_locale: Default::default(),
+            graph_member: Some(true),
             height_m: None,
             source_attribution: None,
             envelope: geometry.bounding_rect().unwrap(),
             geometry,
         };
         let features = [feature];
-        let r = Renderer::new(&features, &grid);
+        let r = Renderer::new(&features, &grid, "taxi_graph_member");
         let (left, _) = r.tile(TileCoord::new(t.z, t.x as u32, t.y as u32)?)?;
         let (right, _) = r.tile(TileCoord::new(t.z, t.x as u32 + 1, t.y as u32)?)?;
         let l = Tile::decode(&left[..])?.layers[0].features[0]

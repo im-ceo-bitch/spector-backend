@@ -98,7 +98,7 @@ pub fn run(graph: &RoadGraph, count: usize, seed: u64) -> Result<Audit> {
                 + radius * theta.cos() / (111_000.0 * origin.coordinate.lat.to_radians().cos()),
             origin.coordinate.lat + radius * theta.sin() / 111_000.0,
         )?;
-        let target = if proposed.in_saudi_envelope() {
+        let target = if graph.contains(proposed) {
             graph.snap(proposed, 300.0, 1)?.first().map(|s| {
                 let e = &a.edges[s.edge_id as usize];
                 &a.nodes[if s.fraction < 0.5 { e.from } else { e.to } as usize]

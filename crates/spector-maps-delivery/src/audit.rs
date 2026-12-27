@@ -23,6 +23,7 @@ pub fn run(pack: &Pack) -> Result<Value> {
             max_tiles: crate::model::MAX_TILES,
         },
     )?;
+    let graph_field = pack.manifest.graph_field();
     let mut counts = BTreeMap::<u8, usize>::new();
     let mut layer_counts = BTreeMap::<String, usize>::new();
     let mut languages = BTreeMap::<String, usize>::new();
@@ -83,25 +84,32 @@ pub fn run(pack: &Pack) -> Result<Value> {
                         .values
                         .get(pair[1] as usize)
                         .ok_or_else(|| anyhow::anyhow!("bad tag value"))?;
+                    let localized = key.strip_prefix("name_").is_some_and(|lang| {
+                        pack.manifest
+                            .region_policy
+                            .as_ref()
+                            .is_some_and(|p| p.locales.iter().any(|l| l == lang))
+                    });
                     ensure!(
-                        matches!(
-                            key.as_str(),
-                            "osm_id"
-                                | "source_id"
-                                | "source_attribution"
-                                | "class"
-                                | "name"
-                                | "name_ar"
-                                | "name_en"
-                                | "height_m"
-                                | "taxi_graph_member"
-                        ),
+                        localized
+                            || key == graph_field
+                            || matches!(
+                                key.as_str(),
+                                "osm_id"
+                                    | "source_id"
+                                    | "source_attribution"
+                                    | "class"
+                                    | "name"
+                                    | "name_ar"
+                                    | "name_en"
+                                    | "height_m"
+                            ),
                         "unexpected property {key}"
                     );
                     if matches!(key.as_str(), "osm_id" | "source_id") {
                         id = v.string_value.clone();
                     }
-                    if matches!(key.as_str(), "name" | "name_ar" | "name_en") {
+                    if localized || matches!(key.as_str(), "name" | "name_ar" | "name_en") {
                         let name = v
                             .string_value
                             .as_ref()

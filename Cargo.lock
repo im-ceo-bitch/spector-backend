@@ -1521,6 +1521,7 @@ checksum = "25d29b57c17c6528d0dc4c2141cfa2d08200465acb537a3909c8b9b8a4a984c0"
 dependencies = [
  "displaydoc",
  "litemap",
+ "serde",
  "tinystr",
  "writeable",
  "zerovec",
@@ -1692,6 +1693,7 @@ checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
  "jiff-core 1.1.1",
  "jiff-static 1.1.1",
+ "jiff-tzdb 1.0.0",
  "jiff-tzdb-platform 1.0.0",
  "log",
  "portable-atomic",
@@ -3447,6 +3449,7 @@ dependencies = [
  "anyhow",
  "clap",
  "geo",
+ "petgraph 0.7.1",
  "rstar 0.12.2",
  "serde",
  "serde_json",
@@ -3566,6 +3569,8 @@ dependencies = [
  "anyhow",
  "clap",
  "geo",
+ "icu_locale_core",
+ "jiff 1.1.1",
  "petgraph 0.7.1",
  "rstar 0.12.2",
  "serde",
@@ -3582,8 +3587,11 @@ version = "0.5.0"
 dependencies = [
  "anyhow",
  "clap",
+ "geo",
+ "rstar 0.12.2",
  "serde",
  "serde_json",
+ "sha2",
  "spector-map-data",
  "spector-road-graph",
  "spector-routing",
@@ -3612,7 +3620,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
+ "hex",
+ "jiff 1.1.1",
+ "ring",
+ "serde",
  "serde_json",
+ "sha2",
  "spector-api",
  "spector-config",
  "spector-core",
@@ -3620,10 +3633,13 @@ dependencies = [
  "spector-eta",
  "spector-geocoding",
  "spector-maps-delivery",
+ "spector-road-graph",
+ "spector-route-matrix",
  "spector-simulation",
  "spector-storage",
  "spector-telemetry",
  "spector-traffic",
+ "tempfile",
  "tokio",
  "tokio-stream",
  "tokio-util",
@@ -4284,6 +4300,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a"
 dependencies = [
  "displaydoc",
+ "serde_core",
  "zerovec",
 ]
 
@@ -5235,6 +5252,7 @@ version = "0.11.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f58a2799cfe9a1670c7ea8edbd52ef8edb93cb37a7f83bf31ba9e35d9dae6a40"
 dependencies = [
+ "serde",
  "yoke",
  "zerofrom",
  "zerovec-derive",

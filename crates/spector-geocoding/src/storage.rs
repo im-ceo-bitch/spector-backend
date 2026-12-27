@@ -38,10 +38,7 @@ pub fn fingerprint(a: &Artifact) -> Result<String> {
     Ok(format!("{:x}", w.0.finalize()))
 }
 pub fn validate(a: &Artifact) -> Result<()> {
-    ensure!(
-        a.schema_version == SCHEMA && a.profile == PROFILE,
-        "unsupported gazetteer schema/profile"
-    );
+    let region = a.region_context()?;
     ensure!(
         a.graph_sha256.len() == 64
             && a.graph_sha256
@@ -64,8 +61,8 @@ pub fn validate(a: &Artifact) -> Result<()> {
     for p in &a.places {
         p.coordinate.validate()?;
         ensure!(
-            p.coordinate.in_saudi_envelope(),
-            "place outside Saudi envelope"
+            region.contains(p.coordinate) && a.permits_labels(p),
+            "place outside region or unsupported localized label"
         );
         let (kind, id) = p.id.split_once(':').context("invalid OSM place id")?;
         ensure!(
@@ -88,7 +85,8 @@ pub fn validate(a: &Artifact) -> Result<()> {
         }
         if p.pickup_evidence {
             ensure!(
-                kind == "node"
+                !region.motorcar()
+                    && kind == "node"
                     && p.geometry_kind == GeometryKind::MappedPoint
                     && matches!(p.category, Category::TaxiStand | Category::Entrance),
                 "invalid pickup evidence"

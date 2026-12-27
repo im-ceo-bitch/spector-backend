@@ -13,6 +13,8 @@ use uuid::Uuid;
 
 pub const SCHEMA: u32 = 1;
 pub const POLICY: &str = "saudi-eta-frozen-current-v1";
+pub const REGIONAL_SCHEMA: u32 = 2;
+pub const REGIONAL_POLICY: &str = "regional-eta-frozen-current-v2";
 /// Bounded regional pilot; no untrusted request can raise the search budgets.
 pub const LIMITS: SearchLimits = SearchLimits {
     max_expanded: 100_000,
@@ -164,7 +166,13 @@ struct Evaluation {
 impl EtaEngine {
     pub fn new(graph: Arc<TrafficGraph>) -> Result<Self, EtaError> {
         let router = Router::from_shared(graph.shared_graph())?;
-        if router.graph_sha256() != graph.sha() {
+        Self::from_prepared(graph, router)
+    }
+    pub fn from_prepared(
+        graph: Arc<TrafficGraph>,
+        router: Router<'static>,
+    ) -> Result<Self, EtaError> {
+        if !router.uses_graph(graph.graph()) || router.graph_sha256() != graph.sha() {
             return Err(EtaError::Internal);
         }
         Ok(Self { graph, router })
@@ -175,16 +183,28 @@ impl EtaEngine {
 
     pub fn validate_route(&self, request: &RouteEtaRequest) -> Result<(), EtaError> {
         self.validate_sha(&request.graph_sha256)?;
-        validate_coordinate(request.origin)?;
-        validate_coordinate(request.destination)
+        self.validate_coordinate(request.origin)?;
+        self.validate_coordinate(request.destination)
     }
     pub fn validate_ride(&self, request: &RideEtaRequest) -> Result<(), EtaError> {
         self.validate_sha(&request.graph_sha256)?;
-        validate_coordinate(request.pickup)?;
-        validate_coordinate(request.destination)?;
+        self.validate_coordinate(request.pickup)?;
+        self.validate_coordinate(request.destination)?;
         if request.vehicle_id.is_nil() || request.pickup_wait_seconds > MAX_PICKUP_WAIT_SECONDS {
             return Err(EtaError::Invalid(
                 "invalid vehicle ID or pickup wait above 600 seconds",
+            ));
+        }
+        Ok(())
+    }
+    fn validate_coordinate(&self, c: Coordinate) -> Result<(), EtaError> {
+        if !self.graph.graph().contains(c) {
+            return Err(EtaError::Invalid(
+                if self.graph.graph().region().is_legacy() {
+                    "coordinate outside valid Saudi operational envelope"
+                } else {
+                    "coordinate outside pinned region coverage"
+                },
             ));
         }
         Ok(())
@@ -208,9 +228,8 @@ impl EtaEngine {
         }
         let mut overlay = None;
         let (snapshot_status, traffic_snapshot) = if let Some(s) = generation {
-            let graph_edges = self.graph.graph().artifact().edges.len() as u32;
-            s.meta
-                .validate(self.graph_sha(), graph_edges)
+            self.graph
+                .validate_meta(&s.meta)
                 .map_err(|_| EtaError::Internal)?;
             if s.observations.len() != s.meta.observed_edges as usize {
                 return Err(EtaError::Internal);
@@ -248,10 +267,15 @@ impl EtaEngine {
         } else {
             (SnapshotStatus::Missing, None)
         };
+        let (schema_version, policy) = if self.graph.graph().region().is_legacy() {
+            (SCHEMA, POLICY)
+        } else {
+            (REGIONAL_SCHEMA, REGIONAL_POLICY)
+        };
         Ok(Evaluation {
             context: EstimateContext {
-                schema_version: SCHEMA,
-                policy: POLICY,
+                schema_version,
+                policy,
                 graph_sha256: self.graph_sha().to_owned(),
                 evaluated_at_ms: now_ms,
                 snapshot_status,
@@ -302,8 +326,8 @@ impl EtaEngine {
         guard: impl Fn(Coordinate, Coordinate, Coordinate) -> bool,
     ) -> Result<PickupBatch, EtaError> {
         self.validate_sha(&request.graph_sha256)?;
-        validate_coordinate(request.pickup)?;
-        validate_coordinate(request.destination)?;
+        self.validate_coordinate(request.pickup)?;
+        self.validate_coordinate(request.destination)?;
         if request.origins.len() > MAX_DISPATCH_ORIGINS {
             return Err(EtaError::Invalid("dispatch origin limit exceeded"));
         }
@@ -311,7 +335,7 @@ impl EtaEngine {
         let mut quotes = Vec::with_capacity(request.origins.len());
         let second = road_request(request.pickup, request.destination, request.avoid_tolls);
         for origin in request.origins {
-            validate_coordinate(origin)?;
+            self.validate_coordinate(origin)?;
             let first = road_request(origin, request.pickup, request.avoid_tolls);
             match self
                 .router
@@ -362,7 +386,7 @@ impl EtaEngine {
             .ok_or(EtaError::VehicleUnavailable)?;
         if r.vehicle_id != request.vehicle_id
             || r.disposition != Disposition::Published
-            || r.fix.validate().is_err()
+            || r.fix.validate_in(self.graph.graph().region()).is_err()
             || r.fix.accuracy_m > MAX_VEHICLE_ACCURACY_M
             || !(0..=FRESH_MS).contains(&age)
             || r.received_at_ms > now_ms
@@ -398,15 +422,6 @@ impl EtaEngine {
             pickup_wait_seconds: request.pickup_wait_seconds,
             total_elapsed_seconds,
         })
-    }
-}
-fn validate_coordinate(c: Coordinate) -> Result<(), EtaError> {
-    if c.validate().is_err() || !c.in_saudi_envelope() {
-        Err(EtaError::Invalid(
-            "coordinate outside valid Saudi operational envelope",
-        ))
-    } else {
-        Ok(())
     }
 }
 fn road_request(origin: Coordinate, destination: Coordinate, avoid_tolls: bool) -> RouteRequest {
