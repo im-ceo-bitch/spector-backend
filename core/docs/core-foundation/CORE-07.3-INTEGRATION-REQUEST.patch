@@ -1,0 +1,166 @@
+diff --git a/crates/spector-api/src/demand.rs b/crates/spector-api/src/demand.rs
+--- a/crates/spector-api/src/demand.rs
++++ b/crates/spector-api/src/demand.rs
+@@ -16,6 +16,22 @@
+ use std::future::Future;
+ mod market_balance;
+ mod positioning;
++/// Prepared from tenant-scoped trusted storage, contract approvals, and
++/// frozen Maps/positioning evidence. Not a public HTTP input or deserializer.
++/// The pricing balance and evaluation clock are deliberately absent.
++pub(crate) struct PreparedSupplyShadow<'a> {
++    pub pricing_policy: &'a spector_pricing::DynamicPricingPolicy,
++    pub tariff: &'a spector_pricing::Tariff,
++    pub fare_route: &'a spector_pricing::Evidence,
++    pub forecast: &'a spector_pricing::QuoteExposureForecast,
++    pub demand_elasticity: &'a spector_pricing::ElasticityEvidence,
++    pub previous_price: Option<&'a spector_pricing::PreviousRecommendation>,
++    pub incentive_policy: &'a spector_pricing::IncentivePolicy,
++    pub opportunity: &'a spector_pricing::SupplyOpportunity,
++    pub supply_response: &'a spector_pricing::SupplyResponseEvidence,
++    pub budget: &'a spector_pricing::IncentiveBudget,
++    pub previous_bonus: Option<&'a spector_pricing::PreviousIncentive>,
++}
+ pub(crate) fn routes() -> Router<App> {
+     Router::new()
+         .route("/v1/demand/coverage", post(coverage))
+diff --git a/crates/spector-api/src/demand/market_balance.rs b/crates/spector-api/src/demand/market_balance.rs
+--- a/crates/spector-api/src/demand/market_balance.rs
++++ b/crates/spector-api/src/demand/market_balance.rs
+@@ -320,6 +320,76 @@
+     }
+ }
+ 
++fn bind_supply_context(
++    tenant: TenantId,
++    mode: RuntimeMode,
++    cohort: &spector_pricing::SupplyCohort,
++    balance: &spector_pricing::PricingBalance,
++) -> Result<(), DomainError> {
++    if tenant != cohort.scope.tenant || balance.scope != cohort.scope || balance.mode != mode {
++        return Err(DomainError::Conflict);
++    }
++    Ok(())
++}
++
++impl App {
++    /// Staged internal composition. No external endpoint, payout, driver
++    /// notification, write, or budget reservation. The remaining prepared
++    /// inputs still require the central trusted stores and final CAS recheck.
++    #[allow(dead_code)]
++    pub(crate) async fn driver_supply_shadow(
++        &self,
++        tenant: TenantId,
++        prepared: PreparedSupplyShadow<'_>,
++    ) -> Result<spector_pricing::IncentiveDecision, DomainError> {
++        let scope = &prepared.incentive_policy.cohort.scope;
++        if scope.tenant != tenant || &prepared.pricing_policy.scope != scope {
++            return Err(DomainError::Conflict);
++        }
++        let balance = self.pricing_balance(tenant, scope).await?;
++        bind_supply_context(
++            tenant,
++            self.runtime_mode,
++            &prepared.incentive_policy.cohort,
++            &balance,
++        )?;
++        let advice = spector_pricing::driver_supply_incentive(spector_pricing::DriverSupplyInput {
++            pricing: spector_pricing::DynamicPricingInput {
++                policy: prepared.pricing_policy,
++                tariff: prepared.tariff,
++                route: prepared.fare_route,
++                balance: &balance,
++                forecast: prepared.forecast,
++                elasticity: prepared.demand_elasticity,
++                previous: prepared.previous_price,
++                tenant,
++                mode: self.runtime_mode,
++                now_ms: now_ms(),
++            },
++            policy: prepared.incentive_policy,
++            opportunity: prepared.opportunity,
++            response: prepared.supply_response,
++            budget: prepared.budget,
++            previous: prepared.previous_bonus,
++        });
++        if !advice.advisory_only
++            || advice.binding
++            || advice.automatic_driver_contact
++            || advice.automatic_payout
++            || advice.automatic_reposition
++            || !advice.requires_atomic_budget_reservation
++        {
++            return Err(DomainError::Internal);
++        }
++        if advice.reason == spector_pricing::IncentiveReason::RecommendedCompletionBonus
++            && advice.valid_until_ms.is_none_or(|u| now_ms() >= u)
++        {
++            return Err(DomainError::Unavailable);
++        }
++        Ok(advice)
++    }
++}
++
+ struct Work<'a> {
+     cars: Vec<&'a Candidate>,
+     pickups: &'a [PendingPickup],
+@@ -818,6 +888,59 @@
+         );
+         scope.tenant = TenantId::new(Uuid::from_u128(501)).unwrap();
+         assert!(pricing_projection(&result, &scope).is_err());
++    }
++
++    #[test]
++    fn supply_shadow_context_rejects_tenant_mode_and_cohort_rebinding() {
++        let input = fixture();
++        let result = solve(
++            &input,
++            vec![vec![Cell::Routed(100)], vec![Cell::Routed(200)]],
++            vec![vec![Cell::Routed(250)]],
++        );
++        let scope = spector_pricing::PricingScope {
++            tenant: test_tenant(),
++            market: spector_pricing::Market::Riyadh,
++            market_label: "ruh".into(),
++            zone_id: "east".into(),
++            service_class: ServiceClass::Comfort,
++            graph_sha256: spector_core::contracts::Sha256Hex::parse(&input.policy.graph_sha256)
++                .unwrap(),
++            balance_policy_id: "test".into(),
++            balance_policy_version: 1,
++            tariff_id: Uuid::from_u128(6),
++            tariff_version: 1,
++            cohort_id: "demo".into(),
++            reference_gross_halalas: 3000,
++        };
++        let balance = pricing_projection(&result, &scope).unwrap();
++        let mut cohort = spector_pricing::SupplyCohort {
++            scope,
++            pricing_policy_id: "pricing".into(),
++            pricing_policy_version: 1,
++            incentive_policy_id: "incentive".into(),
++            incentive_policy_version: 1,
++            opportunity_cohort_id: "activation".into(),
++            kind: spector_pricing::SupplyKind::Activation,
++            origin_zone_id: "east".into(),
++        };
++        assert!(
++            bind_supply_context(test_tenant(), RuntimeMode::Sandbox, &cohort, &balance).is_ok()
++        );
++        assert!(
++            bind_supply_context(test_tenant(), RuntimeMode::Production, &cohort, &balance).is_err()
++        );
++        assert!(bind_supply_context(
++            TenantId::new(Uuid::from_u128(502)).unwrap(),
++            RuntimeMode::Sandbox,
++            &cohort,
++            &balance
++        )
++        .is_err());
++        cohort.scope.zone_id = "west".into();
++        assert!(
++            bind_supply_context(test_tenant(), RuntimeMode::Sandbox, &cohort, &balance).is_err()
++        );
+     }
+ 
+     fn car(id: u128, lon: f64) -> Candidate {

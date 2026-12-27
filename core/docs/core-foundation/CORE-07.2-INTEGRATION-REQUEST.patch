@@ -1,0 +1,332 @@
+diff --git a/crates/spector-api/src/demand/market_balance.rs b/crates/spector-api/src/demand/market_balance.rs
+--- a/crates/spector-api/src/demand/market_balance.rs
++++ b/crates/spector-api/src/demand/market_balance.rs
+@@ -83,6 +83,8 @@
+ 
+ #[derive(Debug, Serialize)]
+ struct ZoneBalance {
++    #[serde(skip)]
++    pricing_bounds: spector_pricing::ZoneBounds,
+     zone_id: String,
+     protected: bool,
+     has_approved_probe: bool,
+@@ -132,6 +134,8 @@
+ 
+ #[derive(Debug, Serialize)]
+ struct Balance {
++    #[serde(skip)]
++    tenant: TenantId,
+     schema_version: u32,
+     runtime_mode: RuntimeMode,
+     market: String,
+@@ -153,8 +157,14 @@
+     advisory_only: bool,
+     automatic_price_adjustment: bool,
+ }
+-fn base(input: &MarketBalanceInput, mode: RuntimeMode, status: Status) -> Balance {
++fn base(
++    input: &MarketBalanceInput,
++    mode: RuntimeMode,
++    status: Status,
++    tenant: TenantId,
++) -> Balance {
+     Balance {
++        tenant,
+         schema_version: MARKET_BALANCE_SCHEMA,
+         runtime_mode: mode,
+         market: input.policy.analysis.market.clone(),
+@@ -182,6 +192,12 @@
+             .enumerate()
+             .map(|(i, (z, s))| ZoneBalance {
+                 zone_id: z.id.clone(),
++                pricing_bounds: spector_pricing::ZoneBounds {
++                    min_lon: z.west,
++                    min_lat: z.south,
++                    max_lon: z.east,
++                    max_lat: z.north,
++                },
+                 protected: s.protected,
+                 has_approved_probe: input.policy.staging_point(&z.id).is_some(),
+                 observed_eligible_idle_in_zone: (!s.censored).then_some(s.candidates.len() as u32),
+@@ -209,6 +225,98 @@
+         market_horizons: None,
+         advisory_only: true,
+         automatic_price_adjustment: false,
++    }
++}
++
++/// Internal projection for CORE-07.2. The balance is obtained from the
++/// authenticated tenant store, never deserialized from a client response.
++/// Scope's cohort/tariff binding must be read from the approved pricing policy.
++fn pricing_projection(
++    balance: &Balance,
++    scope: &spector_pricing::PricingScope,
++) -> Result<spector_pricing::PricingBalance, DomainError> {
++    use spector_pricing::{BalanceStatus, PricingBalance};
++    if balance.tenant != scope.tenant
++        || balance.market != scope.market_label
++        || balance.policy.policy_id != scope.balance_policy_id
++        || balance.policy.version != scope.balance_policy_version
++        || balance.graph_sha256 != scope.graph_sha256.as_str()
++        || balance.service_class != scope.service_class
++    {
++        return Err(DomainError::Conflict);
++    }
++    let z = balance
++        .zones
++        .iter()
++        .find(|z| z.zone_id == scope.zone_id)
++        .ok_or(DomainError::Conflict)?;
++    let local = z
++        .horizons
++        .as_ref()
++        .and_then(|h| h.iter().find(|h| h.pickup_horizon_seconds == 300));
++    let global = balance
++        .market_horizons
++        .as_ref()
++        .and_then(|h| h.iter().find(|h| h.pickup_horizon_seconds == 300));
++    let count = |x: usize| u32::try_from(x).map_err(|_| DomainError::Internal);
++    Ok(PricingBalance {
++        schema_version: balance.schema_version,
++        scope: scope.clone(),
++        mode: balance.runtime_mode,
++        status: match balance.status {
++            Status::Ready => BalanceStatus::Ready,
++            Status::PartialRouteEvidence => BalanceStatus::PartialRouteEvidence,
++            Status::PoolCensored => BalanceStatus::PoolCensored,
++            Status::RouteBudget => BalanceStatus::RouteBudget,
++            Status::GraphUnavailable => BalanceStatus::GraphUnavailable,
++            Status::GraphChanged => BalanceStatus::GraphChanged,
++            Status::EvidenceChanged => BalanceStatus::EvidenceChanged,
++            Status::Expired => BalanceStatus::Expired,
++        },
++        zone: z.pricing_bounds,
++        as_of_ms: balance.as_of_ms,
++        rechecked_at_ms: balance.rechecked_at_ms,
++        valid_until_ms: balance.valid_until_ms,
++        horizon_seconds: 300,
++        protected: z.protected,
++        approved_probe: z.has_approved_probe,
++        idle_census_censored: z.idle_census_censored,
++        open_online_requests: z.open_online_requests,
++        local_modeled_unmatched_exact: local.and_then(|h| h.modeled_unmatched_exact),
++        local_probe_reachable: local.and_then(|h| h.confirmed_reachable_to_probe),
++        global_exclusive_matches: global.map(|h| h.exclusive_confirmed_matches),
++        global_modeled_unmatched_exact: global.and_then(|h| h.modeled_unmatched_exact),
++        global_eligible_pool: (balance.status == Status::Ready)
++            .then(|| count(balance.diagnostics.eligible_pool_vehicles))
++            .transpose()?,
++        uncertain_cells: count(balance.diagnostics.uncertain_cells)?,
++        static_baseline_cells: count(balance.diagnostics.static_baseline_cells)?,
++        mixed_traffic_cells: count(balance.diagnostics.mixed_traffic_cells)?,
++        route_evaluation: balance.route_evaluation.clone(),
++    })
++}
++
++impl App {
++    // Staged internal adapter; no new public endpoint or trust of client DTOs.
++    #[allow(dead_code)]
++    pub(crate) async fn pricing_balance(
++        &self,
++        tenant: TenantId,
++        scope: &spector_pricing::PricingScope,
++    ) -> Result<spector_pricing::PricingBalance, DomainError> {
++        if tenant != scope.tenant {
++            return Err(DomainError::Conflict);
++        }
++        let result = self
++            .market_balance(
++                tenant,
++                PolicyRef {
++                    policy_id: scope.balance_policy_id.clone(),
++                    version: scope.balance_policy_version,
++                },
++            )
++            .await?;
++        pricing_projection(&result, scope)
+     }
+ }
+ 
+@@ -518,23 +626,38 @@
+                 .market_balance_input(tenant, reference.clone(), self.runtime_mode)
+                 .await?;
+             let Some(engine) = self.eta.as_ref().cloned() else {
+-                return Ok(base(&input, self.runtime_mode, Status::GraphUnavailable));
++                return Ok(base(
++                    &input,
++                    self.runtime_mode,
++                    Status::GraphUnavailable,
++                    tenant,
++                ));
+             };
+             let Some((graph, traffic)) = self.traffic.as_ref() else {
+-                return Ok(base(&input, self.runtime_mode, Status::GraphUnavailable));
++                return Ok(base(
++                    &input,
++                    self.runtime_mode,
++                    Status::GraphUnavailable,
++                    tenant,
++                ));
+             };
+             if engine.graph_sha() != input.policy.graph_sha256
+                 || graph.sha() != input.policy.graph_sha256
+             {
+-                return Ok(base(&input, self.runtime_mode, Status::GraphChanged));
++                return Ok(base(
++                    &input,
++                    self.runtime_mode,
++                    Status::GraphChanged,
++                    tenant,
++                ));
+             }
+             let generation = traffic.traffic_generation(tenant, graph.sha()).await?;
+             let eval = now_ms();
+             if !(0..ADVICE_TTL_MS).contains(&eval.saturating_sub(input.as_of_ms)) {
+-                return Ok(base(&input, self.runtime_mode, Status::Expired));
++                return Ok(base(&input, self.runtime_mode, Status::Expired, tenant));
+             }
+             if let Err(status) = work(&input, eval) {
+-                return Ok(base(&input, self.runtime_mode, status));
++                return Ok(base(&input, self.runtime_mode, status, tenant));
+             }
+             let cpu = self
+                 .eta_permits
+@@ -557,7 +680,7 @@
+             let routed = match routed {
+                 Ok(r) => r,
+                 Err(DomainError::Unavailable) => {
+-                    return Ok(base(&input, self.runtime_mode, Status::RouteBudget))
++                    return Ok(base(&input, self.runtime_mode, Status::RouteBudget, tenant))
+                 }
+                 Err(e) => return Err(e),
+             };
+@@ -566,11 +689,16 @@
+                 .await?;
+             let now = now_ms();
+             if !input.unchanged(&fresh) {
+-                return Ok(base(&fresh, self.runtime_mode, Status::EvidenceChanged));
++                return Ok(base(
++                    &fresh,
++                    self.runtime_mode,
++                    Status::EvidenceChanged,
++                    tenant,
++                ));
+             }
+             let w = match work(&fresh, now) {
+                 Ok(w) => w,
+-                Err(status) => return Ok(base(&fresh, self.runtime_mode, status)),
++                Err(status) => return Ok(base(&fresh, self.runtime_mode, status, tenant)),
+             };
+             let mut until = (input.as_of_ms + ADVICE_TTL_MS).min(input.policy.valid_until_ms);
+             for c in &w.cars {
+@@ -603,10 +731,15 @@
+                 .and_then(|e| e.traffic_window.as_ref())
+                 .map(|g| (g.as_of_ms, g.expires_at_ms));
+             if routed.route_evaluation.is_some() && current_identity != earlier_identity {
+-                return Ok(base(&fresh, self.runtime_mode, Status::EvidenceChanged));
++                return Ok(base(
++                    &fresh,
++                    self.runtime_mode,
++                    Status::EvidenceChanged,
++                    tenant,
++                ));
+             }
+             if now_ms() >= until || now_ms() < input.as_of_ms {
+-                return Ok(base(&fresh, self.runtime_mode, Status::Expired));
++                return Ok(base(&fresh, self.runtime_mode, Status::Expired, tenant));
+             }
+             let mut result = base(
+                 &input,
+@@ -616,6 +749,7 @@
+                 } else {
+                     Status::PartialRouteEvidence
+                 },
++                tenant,
+             );
+             summarize(&mut result, &w, &routed)?;
+             result.rechecked_at_ms = Some(fresh.as_of_ms);
+@@ -623,7 +757,7 @@
+             result.route_evaluation = routed.route_evaluation;
+             result.diagnostics = routed.diagnostics;
+             if now_ms() >= until {
+-                return Ok(base(&fresh, self.runtime_mode, Status::Expired));
++                return Ok(base(&fresh, self.runtime_mode, Status::Expired, tenant));
+             }
+             Ok(result)
+         })
+@@ -639,6 +773,52 @@
+     use spector_telemetry::Coordinate;
+     use uuid::Uuid;
+     const NOW: i64 = 1_800_000_012_345;
++
++    fn test_tenant() -> TenantId {
++        TenantId::new(Uuid::from_u128(500)).unwrap()
++    }
++    #[test]
++    fn pricing_projection_preserves_scope_unknown_and_exclusive_counts() {
++        let input = fixture();
++        let mut result = solve(
++            &input,
++            vec![vec![Cell::Routed(100)], vec![Cell::Routed(200)]],
++            vec![vec![Cell::Routed(250)]],
++        );
++        result.diagnostics.eligible_pool_vehicles = 1;
++        let mut scope = spector_pricing::PricingScope {
++            tenant: test_tenant(),
++            market: spector_pricing::Market::Riyadh,
++            market_label: "ruh".into(),
++            zone_id: "east".into(),
++            service_class: ServiceClass::Comfort,
++            graph_sha256: spector_core::contracts::Sha256Hex::parse(&input.policy.graph_sha256)
++                .unwrap(),
++            balance_policy_id: "test".into(),
++            balance_policy_version: 1,
++            tariff_id: Uuid::from_u128(6),
++            tariff_version: 1,
++            cohort_id: "demo".into(),
++            reference_gross_halalas: 3000,
++        };
++        let projected = pricing_projection(&result, &scope).unwrap();
++        assert_eq!(projected.local_probe_reachable, Some(1));
++        assert_eq!(projected.global_exclusive_matches, Some(1));
++        assert_eq!(projected.global_modeled_unmatched_exact, Some(1));
++        assert_eq!(projected.global_eligible_pool, Some(1));
++        let wire = serde_json::to_value(&result).unwrap();
++        assert!(wire.get("tenant").is_none());
++        assert!(wire["zones"][1].get("pricing_bounds").is_none());
++        scope.zone_id = "west".into();
++        assert_eq!(
++            pricing_projection(&result, &scope)
++                .unwrap()
++                .local_probe_reachable,
++            None
++        );
++        scope.tenant = TenantId::new(Uuid::from_u128(501)).unwrap();
++        assert!(pricing_projection(&result, &scope).is_err());
++    }
+ 
+     fn car(id: u128, lon: f64) -> Candidate {
+         Candidate {
+@@ -755,7 +935,7 @@
+     }
+     fn solve(input: &MarketBalanceInput, pickup: Vec<Vec<Cell>>, probe: Vec<Vec<Cell>>) -> Balance {
+         let w = work(input, NOW).unwrap();
+-        let mut result = base(input, RuntimeMode::Sandbox, Status::Ready);
++        let mut result = base(input, RuntimeMode::Sandbox, Status::Ready, test_tenant());
+         summarize(
+             &mut result,
+             &w,
+@@ -896,7 +1076,12 @@
+         a = fixture();
+         a.open_pickups = None;
+         assert!(matches!(work(&a, NOW), Err(Status::PoolCensored)));
+-        let result = base(&a, RuntimeMode::Sandbox, Status::PoolCensored);
++        let result = base(
++            &a,
++            RuntimeMode::Sandbox,
++            Status::PoolCensored,
++            test_tenant(),
++        );
+         assert!(result.market_horizons.is_none());
+         assert!(result.zones[0].horizons.is_none());
+     }

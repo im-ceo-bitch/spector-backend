@@ -14,6 +14,8 @@ use uuid::Uuid;
 
 mod intelligence;
 pub use intelligence::*;
+mod marketplace;
+pub use marketplace::*;
 
 pub const SCHEMA: u32 = 1;
 pub const POLICY: &str = "saudi-fare-halala-v1";
