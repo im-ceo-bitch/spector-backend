@@ -1,0 +1,259 @@
+name: Apply Spector Backend ZIP update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'spector-backend-update-*.zip'
+      - 'spector-backend-stage-*.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: spector-backend-main-mutation
+      cancel-in-progress: false
+    env:
+      RUST_TOOLCHAIN: '1.100.1'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: spector_ci
+          POSTGRES_PASSWORD: ci_disposable_only
+          POSTGRES_DB: spector_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U spector_ci -d spector_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Bootstrap exact main3 once, or preflight modular owner ZIPs
+        id: update
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=(spector-backend-update-*.zip spector-backend-stage-*.zip)
+          if (( ${#archives[@]} == 0 )); then
+            echo 'present=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo 'present=true' >> "$GITHUB_OUTPUT"
+          bootstrap=spector-backend-update-modular-bootstrap-v1.zip
+          if [[ -f "$bootstrap" ]]; then
+            if (( ${#archives[@]} != 1 )); then
+              echo "::error::The modular bootstrap must be uploaded alone, without previous ZIP updates."
+              exit 1
+            fi
+            echo 'kind=bootstrap' >> "$GITHUB_OUTPUT"
+            python3 - "$bootstrap" "$GITHUB_SHA" <<'PYCODE'
+          import hashlib
+          import json
+          import os
+          import re
+          import stat
+          import subprocess
+          import sys
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          ROOT = Path.cwd().resolve()
+          PREFIX = "__spector_modular_bootstrap__/"
+          MANIFEST = PREFIX + "manifest.json"
+          APPLY = ".github/workflows/apply-spector-backend-update.yml"
+          DEPLOY = ".github/workflows/deploy-spector-backend.yml"
+          NAME = "spector-backend-update-modular-bootstrap-v1.zip"
+          PIN = "37be57ce635b21ca99ba6b544e02173e5fcf3db2a191819f07a71b6f2e9bf56b"
+
+
+          def require(test, why):
+              if not test:
+                  raise RuntimeError(why)
+
+
+          def digest(b):
+              return hashlib.sha256(b).hexdigest()
+
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], cwd=ROOT)
+
+
+          def safe(name):
+              p = PurePosixPath(name)
+              require(p.as_posix() == name and not p.is_absolute() and p.parts and
+                      not any(x in (".", "..", ".git") or ":" in x or
+                              (x.startswith(".env") and x != ".env.example") for x in p.parts) and
+                      "\\" not in name and "\x00" not in name, "unsafe path: " + name)
+              target = ROOT / name
+              for part in [target, *target.parents]:
+                  if part == ROOT:
+                      break
+                  require(not part.is_symlink(), "symlink path refused: " + name)
+              return target
+
+
+          def blob(name):
+              p = safe(name)
+              require(p.is_file(), "file missing: " + name)
+              return p.read_bytes()
+
+
+          def protect(name):
+              safe(name)
+              require(not name.startswith(".github/") and name not in (APPLY, DEPLOY) and
+                      not name.startswith(PREFIX) and name != NAME, "protected path: " + name)
+
+
+          archives = sorted({p.name for pattern in ("spector-backend-update-*.zip", "spector-backend-stage-*.zip")
+                             for p in ROOT.glob(pattern)})
+          require(archives == [NAME], "bootstrap must be the only queued Spector ZIP")
+          require(len(sys.argv) == 3 and sys.argv[1] == NAME, "wrong bootstrap invocation")
+          event_sha = sys.argv[2]
+          require(bool(re.fullmatch(r"[0-9a-f]{40,64}", event_sha)), "invalid workflow event SHA")
+          require(git("status", "--porcelain", "--untracked-files=all") == b"", "checkout must be clean")
+          require(digest(blob(NAME)) == PIN, "bootstrap archive SHA does not match pinned reviewed archive")
+          require(blob(APPLY) == git("show", f"{event_sha}:{APPLY}"), "apply YAML changed since this workflow event")
+          require(not (ROOT / "platform/contracts/modular-architecture.json").exists(), "modular architecture already installed; do not replay bootstrap")
+
+          with zipfile.ZipFile(ROOT / NAME) as z:
+              infos = z.infolist()
+              require(0 < len(infos) <= 2000 and sum(i.file_size for i in infos) <= 64*1024*1024,
+                      "bootstrap ZIP size or file-count limit")
+              names = [i.filename for i in infos]
+              require(len(names) == len(set(n.casefold() for n in names)), "duplicate/case alias")
+              require(all(not i.is_dir() and stat.S_IFMT(i.external_attr >> 16) in (0, stat.S_IFREG)
+                          for i in infos), "nonregular archive payload")
+              require(MANIFEST in names, "missing reviewed manifest")
+              m = json.loads(z.read(MANIFEST))
+              require(m["schema"] == "spector.modular-bootstrap.v1" and
+                      m["architecture"] == "spector-modular-1.0", "incorrect manifest schema")
+              before, after = m["before"], m["after"]
+              external = m["external_workflows"]
+              require(set(external) == {APPLY, DEPLOY} and external[APPLY] == "verify-event-blob" and
+                      digest(blob(DEPLOY)) == external[DEPLOY], "install both matching YAML files before ZIP")
+              require(set(before).isdisjoint(external) and set(after).isdisjoint(external), "external workflow overwrite forbidden")
+              orig = set(before) | set(external)
+              final = set(after) | set(external)
+              tracked = set(git("ls-files", "-z").decode().rstrip("\0").split("\0"))
+              require(tracked == orig | {NAME}, "tracked tree is not exact main3 plus reviewed YAMLs and ZIP; export fresh main")
+              require(len(orig) == 373, "unexpected baseline count")
+              for n, h in before.items():
+                  require(digest(blob(n)) == h, "old file differs: " + n)
+              deletions = set(m["remove"])
+              changes = set(m["payload"])
+              require(deletions == set(before)-set(after), "incorrect deletion ledger")
+              require(changes == {n for n, v in after.items() if before.get(n) != v["sha256"]},
+                      "incorrect change ledger")
+              require(set(names) == {MANIFEST} | {PREFIX+"payload/"+n for n in changes}, "undeclared ZIP member")
+              require(len(changes) == 541 and len(deletions) == 317 and len(final) == 582,
+                      "unexpected migration counts")
+              pending = {}
+              for n in sorted(changes):
+                  protect(n)
+                  dest = safe(n)
+                  if n not in before:
+                      require(not dest.exists(), "new path already exists (possibly ignored/local): " + n)
+                  for parent in dest.parents:
+                      if parent == ROOT:
+                          break
+                      require(not parent.exists() or parent.is_dir(), "file/directory collision: " + n)
+                  data = z.read(PREFIX+"payload/"+n)
+                  require(digest(data) == after[n]["sha256"], "payload integrity failed: " + n)
+                  pending[n] = data
+              for n in deletions:
+                  protect(n)
+                  require(safe(n).is_file(), "deletion target missing: " + n)
+              # Verify all destination modes and paths, including unchanged files.
+              for n, item in after.items():
+                  safe(n)
+                  require(item["mode"] in ("0644", "0755"), "unexpected mode: " + n)
+              # No repository writes took place before this point.
+              for n in sorted(changes):
+                  p = safe(n)
+                  p.parent.mkdir(parents=True, exist_ok=True)
+                  p.write_bytes(pending[n])
+              for n in sorted(deletions):
+                  safe(n).unlink()
+              for n, item in after.items():
+                  p = safe(n)
+                  p.chmod(int(item["mode"], 8))
+                  require(digest(p.read_bytes()) == item["sha256"], "post-migration hash failed: " + n)
+              require(all(not safe(n).exists() for n in deletions), "obsolete path survived")
+              require(digest(blob(DEPLOY)) == external[DEPLOY] and blob(APPLY) == git("show", f"{event_sha}:{APPLY}"),
+                      "external workflow modified")
+              print(f"Verified and applied exact migration: {len(changes)} payload paths, "
+                    f"{len(deletions)} obsolete tracked paths, {len(final)} final tracked files.")
+
+          PYCODE
+            git add -A
+            git rm -- "$bootstrap"
+          else
+            echo 'kind=owner' >> "$GITHUB_OUTPUT"
+            if [[ ! -f platform/tools/modular_update.py ]]; then
+              echo "::error::Install the reviewed modular bootstrap ZIP first; previous ZIP updates are unsupported."
+              exit 1
+            fi
+            python3 platform/tools/modular_update.py apply "${archives[@]}"
+            python3 platform/tools/modular_update.py apply --write "${archives[@]}"
+            git add -A -- core maps labs
+            git rm -- "${archives[@]}"
+          fi
+          git diff --cached --stat
+
+      - name: Compile, test and verify whole integrated workspace before publishing
+        if: steps.update.outputs.present == 'true'
+        shell: bash
+        env:
+          TEST_DATABASE_URL: postgres://spector_ci:ci_disposable_only@127.0.0.1:5432/spector_ci
+          SPECTOR_LAB_TEST_DATABASE_URL: postgres://spector_ci:ci_disposable_only@127.0.0.1:5432/spector_lab_test
+          PGPASSWORD: ci_disposable_only
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt --component clippy --no-self-update
+          python3 platform/tests/test_modular_update.py
+          python3 maps/scripts/maps17-hardcode-audit.py
+          python3 maps/scripts/maps-region-test.py
+          cargo +"$RUST_TOOLCHAIN" fmt --all -- --check
+          cargo +"$RUST_TOOLCHAIN" clippy --workspace --all-targets --locked -- -D warnings
+          cargo +"$RUST_TOOLCHAIN" test --workspace --locked
+          cargo +"$RUST_TOOLCHAIN" test --locked -p spector-simulation --example marketplace_price_ablation
+          createdb -h 127.0.0.1 -U spector_ci spector_lab_test
+          cargo +"$RUST_TOOLCHAIN" test --workspace --locked -- --ignored
+          (cd labs/spector-mobility-lab && npm run check)
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+
+      - name: Publish only tested snapshot (non-force, no automatic rebase)
+        if: steps.update.outputs.present == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "spector-ci"
+          git config user.email "actions@users.noreply.github.com"
+          if [[ "${{ steps.update.outputs.kind }}" == "bootstrap" ]]; then
+            git commit -m "Apply Spector modular bootstrap v1 [skip ci]"
+          else
+            git commit -m "Apply verified Spector modular update [skip ci]"
+          fi
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/main
