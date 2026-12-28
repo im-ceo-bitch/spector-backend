@@ -136,14 +136,38 @@ impl Report {
 #[test]
 #[ignore = "requires the two pinned MAPS-18 regional extracts"]
 fn compare_nearest_and_causal_matching() {
-    let cities = PathBuf::from(std::env::var_os("CITIES").expect("set CITIES"));
+    let scratch;
+    let cities = if let Some(path) = std::env::var_os("CITIES") {
+        PathBuf::from(path)
+    } else if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
+        scratch = tempfile::tempdir().unwrap();
+        let cities = scratch.path().join("cities");
+        let executable = std::env::current_exe().unwrap();
+        let bins = executable.parent().unwrap().parent().unwrap();
+        let script =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/maps18_ci.py");
+        assert!(
+            std::process::Command::new("python3")
+                .arg(script)
+                .arg(&cities)
+                .arg(bins)
+                .status()
+                .expect("start MAPS-18 fixture preparation")
+                .success(),
+            "could not reproduce the pinned MAPS-18 regional inputs"
+        );
+        cities
+    } else {
+        panic!("set CITIES to the MAPS-18 directory containing uz-tashkent and sa-riyadh-ruh");
+    };
     let anchors: Value =
         serde_json::from_str(include_str!("../../regions/maps18/route-anchors.json")).unwrap();
     let approaches: Value =
         serde_json::from_str(include_str!("../../regions/maps18/airport-approaches.json")).unwrap();
-    for (id, keys, approach) in [
+    for (id, expected_graph, keys, approach) in [
         (
             "uz-tashkent",
+            "70978b574c66fba295e2d2534b69e75627d67199b0e70ca040497f9423702e80",
             [
                 "oybek",
                 "chorsu",
@@ -159,6 +183,7 @@ fn compare_nearest_and_causal_matching() {
         ),
         (
             "sa-riyadh-ruh",
+            "e148581274859491ed9ca6551e1ecaf5532656a6e75eb8b1a4df27aa644e6acf",
             [
                 "olaya",
                 "riyadh-gallery",
@@ -179,6 +204,11 @@ fn compare_nearest_and_causal_matching() {
         let graph = storage::load(&directory.join("objects/graph.zst")).unwrap();
         let r = Router::new(&graph).unwrap();
         assert_eq!(id, graph.artifact().source.region);
+        assert_eq!(
+            expected_graph,
+            r.graph_sha256(),
+            "{id}: wrong MAPS-18 graph"
+        );
         assert_eq!(manifest["pin"]["graph_sha256"], r.graph_sha256());
         let point = |key: &str| {
             let x = &anchors[id][key];
