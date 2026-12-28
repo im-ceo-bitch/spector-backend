@@ -8,6 +8,13 @@ pub const SCHEMA: u32 = 1;
 pub const PROFILE: &str = "saudi-geocoding-pickup-v1";
 pub const REGIONAL_PROFILE: &str = "regional-geocoding-pickup-v2";
 pub const MAX_PLACES: usize = 150_000;
+pub(crate) fn place_limit(region: &RegionContext) -> usize {
+    if region.is_legacy() {
+        MAX_PLACES
+    } else {
+        300_000
+    }
+}
 pub const MAX_TEXT_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(
@@ -358,6 +365,9 @@ pub struct SearchResponse {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReverseRequest {
+    /// Optional V2 object identity from a visible feature or search result.
+    #[serde(default)]
+    pub selected_place_id: Option<String>,
     pub coordinate: Coordinate,
     #[serde(default = "reverse_radius")]
     pub radius_m: f64,
@@ -392,6 +402,9 @@ pub struct RoadMatch {
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct ReverseResponse {
+    /// Absent unless explicitly requested. A nearby object never substitutes for a missing selection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::card::Selection>,
     pub overlay_sha256: Option<String>,
     pub schema_version: u32,
     pub source: Provenance,

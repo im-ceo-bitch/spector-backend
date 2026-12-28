@@ -6,6 +6,7 @@ use geo::{algorithm::Validation, Contains, Intersects, LineString, MultiPolygon,
 use serde::{Deserialize, Serialize};
 use std::{fs::File, io::Read, path::Path};
 
+pub const REGIONAL_SOURCE_NODES: usize = 3_000_000;
 pub const INTERNATIONAL_SCHEMA: u32 = 2;
 pub const MOTORCAR_PROFILE: &str = "regional-motorcar-mapped-v2";
 pub const INTERNATIONAL_PROFILE: &str = "regional-taxi-mapped-v2";
@@ -192,6 +193,22 @@ impl RegionContext {
             _ => anyhow::bail!("unsupported graph / region policy combination"),
         }
     }
+    /// Convert a trusted UTC observation using the graph's pinned IANA zone.
+    /// Returns (YYYYMMDD, hour). A repeated DST hour is one local time bin,
+    /// while event ordering always uses UTC. Legacy graphs carry no zone.
+    pub fn local_day_and_hour(&self, utc_ms: i64) -> Option<(i32, u8)> {
+        if utc_ms <= 0 {
+            return None;
+        }
+        let t = jiff::Timestamp::from_millisecond(utc_ms)
+            .ok()?
+            .in_tz(&self.policy()?.timezone)
+            .ok()?;
+        Some((
+            i32::from(t.year()) * 10000 + i32::from(t.month()) * 100 + i32::from(t.day()),
+            t.hour() as u8,
+        ))
+    }
     pub fn motorcar(&self) -> bool {
         self.policy
             .as_ref()
@@ -211,6 +228,22 @@ impl RegionContext {
     }
     pub fn is_legacy(&self) -> bool {
         self.policy.is_none()
+    }
+    /// Limits are for the offline compiler. A city extract includes completed
+    /// ways beyond the service boundary. Runtime query budgets are independent.
+    pub fn source_node_limit(&self) -> usize {
+        if self.is_legacy() {
+            2_000_000
+        } else {
+            REGIONAL_SOURCE_NODES
+        }
+    }
+    pub fn source_way_limit(&self) -> usize {
+        if self.is_legacy() {
+            300_000
+        } else {
+            600_000
+        }
     }
     pub fn graph_contains(&self, p: Coordinate) -> bool {
         in_bounds(

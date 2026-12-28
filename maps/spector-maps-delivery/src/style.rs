@@ -1,5 +1,6 @@
 //! Original Spector map style, using MapLibre v8 style expressions only.
 use serde_json::{json, Value};
+pub(crate) mod premium;
 
 pub const FONT: &str = "Spector Sans Regular";
 pub const STYLE_REVISION: &str = "spector-cartography-17.1";
@@ -176,8 +177,9 @@ pub(crate) fn order_roads(style: &mut Value, levels: &std::collections::BTreeSet
                 ));
             }
             pass["filter"] = json!(["all", ["==", level, z], line["filter"]]);
+            let alpha = pass["paint"]["line-opacity"].as_f64().unwrap_or(1.0);
             pass["paint"]["line-opacity"] =
-                json!(["case", ["==", ["get", "tunnel"], true], 0.55, 1.0]);
+                json!(["case", ["==", ["get", "tunnel"], true], 0.55 * alpha, alpha]);
             stack.push(pass);
         }
     }
@@ -185,6 +187,57 @@ pub(crate) fn order_roads(style: &mut Value, levels: &std::collections::BTreeSet
 }
 fn road_line(v: &Value) -> bool {
     v["type"] == "line" && v["source-layer"] == "roads"
+}
+
+/// Keep contact information and advertising copy off the basemap. This filter
+/// is scoped to display strings. Source records and search are left untouched.
+pub(crate) fn clean_poi_labels(
+    names: &mut [Option<String>; 3],
+    locales: &mut std::collections::BTreeMap<String, String>,
+) {
+    fn visible(label: &str) -> bool {
+        let text = label.trim().to_lowercase();
+        if text.is_empty() || text.chars().count() > 58 || text.split_whitespace().count() > 8 {
+            return false;
+        }
+        let mut digits = 0;
+        for c in text.chars() {
+            if c.is_numeric() {
+                digits += 1;
+                if digits >= 7 {
+                    return false;
+                }
+            } else if !c.is_whitespace() && !"+./-()".contains(c) {
+                digits = 0;
+            }
+        }
+        ![
+            "http://",
+            "https://",
+            "www.",
+            "t.me/",
+            "@",
+            "купить ",
+            "заказать ",
+            "бесплатная доставка",
+            "тел.",
+            "тел:",
+            "call now",
+            "order now",
+            "free delivery",
+            "اتصل بنا",
+            "للتواصل",
+            "واتساب",
+        ]
+        .iter()
+        .any(|term| text.contains(term))
+    }
+    for name in names {
+        if name.as_ref().is_some_and(|s| !visible(s)) {
+            *name = None;
+        }
+    }
+    locales.retain(|_, value| visible(value));
 }
 
 #[cfg(test)]

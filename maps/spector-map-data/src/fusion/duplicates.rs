@@ -144,7 +144,11 @@ impl Index {
             self.stats.structured_osm_address_records_indexed
                 + self.provisional.len()
                 + self.stats.closed_osm_building_ways_indexed
-                <= MAX_INDEX_ENTRIES,
+                <= if rules.is_some() {
+                    650_000
+                } else {
+                    MAX_INDEX_ENTRIES
+                },
             "duplicate index entry budget exceeded; partition source catalog"
         );
         Ok(())

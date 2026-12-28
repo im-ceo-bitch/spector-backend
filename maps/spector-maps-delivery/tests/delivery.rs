@@ -69,6 +69,8 @@ fn roundtrip_layers_labels_holes_and_deterministic_pack() -> Result<()> {
     let path = d.path().join("map.pmtiles");
     let (m, sha) = pack::build(&s, &g, &a, &path, Options::default())?;
     assert!(m.stats.skipped_invalid_geometry >= 1);
+    assert!(!m.has_house_numbers());
+    assert!(!m.vector_layers().iter().any(|l| l["id"] == "addresses"));
     let p = Pack::open(&path, &sha)?;
     let (m2, sha2) = pack::build(
         &s,
@@ -406,17 +408,15 @@ fn explicit_coverage_is_pinned_separately_from_source_extent() -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn regional_pack_localized_labels_motorcar_styles_and_policy_pins() -> Result<()> {
+fn regional_policy(region_id: String) -> spector_road_graph::region::RegionPolicy {
     use spector_road_graph::{
         model::Coordinate,
         region::{DrivingSide, RegionPolicy},
     };
-    let (d, s, legacy, legacy_gaz) = fixture()?;
     let c = |lon, lat| Coordinate { lon, lat };
-    let policy = RegionPolicy {
+    RegionPolicy {
         schema_version: 1,
-        region_id: s.meta.manifest.region.clone(),
+        region_id,
         country_iso: "SA".into(),
         revision: "test-only-v1".into(),
         timezone: "Asia/Riyadh".into(),
@@ -435,7 +435,72 @@ async fn regional_pack_localized_labels_motorcar_styles_and_policy_pins() -> Res
         ]]],
         speed_priors_kmh: [90, 70, 55, 45, 35, 30, 25, 10, 15, 30],
         policy_sources: vec!["test-only multilingual synthetic fixture".into()],
-    };
+    }
+}
+
+#[test]
+fn building_numbers_keep_way_id_and_do_not_leak_to_buildings_or_low_zooms() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let catalog = Catalog::new(d.path().join("catalog"));
+    let manifest =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../examples/endpoints/manifest.json");
+    catalog.sync(&manifest, true)?;
+    let s = catalog.open("saudi-endpoints-synthetic", Some("v1"))?;
+    let graph = RoadGraph::new(spector_road_graph::build_regional(
+        &s,
+        "osm",
+        BuildLimits::default(),
+        regional_policy(s.meta.manifest.region.clone()),
+    )?)?;
+    let gaz = spector_geocoding::build(&s, "osm", &graph)?;
+    for z in [15, 16] {
+        let path = d.path().join(format!("buildings-{z}.pmtiles"));
+        let options = Options {
+            max_zoom: z,
+            ..Options::default()
+        };
+        let (m, sha) = pack::build(&s, &graph, &gaz, &path, options)?;
+        let pack = Pack::open(&path, &sha)?;
+        let audit = spector_maps_delivery::audit::run(&pack)?;
+        assert_eq!(m.has_house_numbers(), z == 16);
+        assert_eq!(
+            m.vector_layers().iter().any(|l| l["id"] == "addresses"),
+            z == 16
+        );
+        assert_eq!(
+            audit["distinct_source_ids_at_max_zoom"]["addresses"].as_u64(),
+            (z == 16).then_some(2)
+        );
+        for (id, number, lon, lat) in [
+            ("way:600", "١٢٣٤", 46.67108, 24.70014),
+            ("way:601", "5678", 46.67093, 24.69975),
+        ] {
+            let raw = pack.tile(coord(lon, lat, z), false)?.unwrap();
+            let decoded = Tile::decode(raw.as_slice())?;
+            let buildings = decoded
+                .layers
+                .iter()
+                .find(|l| l.name == "buildings")
+                .unwrap();
+            assert!(!buildings.keys.iter().any(|k| k == "number"));
+            let addresses = decoded.layers.iter().find(|l| l.name == "addresses");
+            assert_eq!(addresses.is_some(), z == 16);
+            if let Some(layer) = addresses {
+                assert!(layer.features.iter().any(|f| {
+                    let values = props(layer, f);
+                    values["osm_id"].string_value.as_deref() == Some(id)
+                        && values["number"].string_value.as_deref() == Some(number)
+                }));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn regional_pack_localized_labels_motorcar_styles_and_policy_pins() -> Result<()> {
+    let (d, s, legacy, legacy_gaz) = fixture()?;
+    let policy = regional_policy(s.meta.manifest.region.clone());
     let graph = RoadGraph::new(spector_road_graph::build_regional(
         &s,
         "osm",
@@ -461,6 +526,33 @@ async fn regional_pack_localized_labels_motorcar_styles_and_policy_pins() -> Res
     assert_eq!(pack.manifest.region_policy.as_ref(), Some(&policy));
     let audit = spector_maps_delivery::audit::run(&pack)?;
     assert!(audit["name_tag_instances"]["name_ru"].as_u64().unwrap() > 0);
+    assert!(pack.manifest.has_house_numbers());
+    assert_eq!(audit["distinct_source_ids_at_max_zoom"]["addresses"], 2);
+    let labels = spector_maps_delivery::audit::scan(&pack, true)?;
+    for locale in &policy.locales {
+        assert!(labels["display_label_codepoints"][locale]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!('٧' as u32)));
+    }
+    for z in [15, 16, 17] {
+        let bytes = pack.tile(coord(center.lon, center.lat, z), false)?.unwrap();
+        let decoded = Tile::decode(bytes.as_slice())?;
+        let layer = decoded.layers.iter().find(|l| l.name == "addresses");
+        if z < 16 {
+            assert!(layer.is_none());
+            continue;
+        }
+        let layer = layer.unwrap();
+        assert!(layer.features.iter().any(|f| {
+            let values = props(layer, f);
+            assert_eq!(values.len(), 3);
+            assert!(matches!(f.to_geo().unwrap(), Geometry::Point(_)));
+            values["osm_id"].string_value.as_deref() == Some("node:10")
+                && values["number"].string_value.as_deref() == Some("١٢٣٤")
+                && values["class"].string_value.as_deref() == Some("house_number")
+        }));
+    }
     let tile = pack
         .tile(coord(center.lon, center.lat, 17), false)?
         .unwrap();
@@ -494,6 +586,17 @@ async fn regional_pack_localized_labels_motorcar_styles_and_policy_pins() -> Res
         .await?;
     let tilejson: serde_json::Value =
         serde_json::from_slice(&to_bytes(tilejson.into_body(), 1_000_000).await?)?;
+    let number_layer = tilejson["vector_layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["id"] == "addresses")
+        .unwrap();
+    assert_eq!(number_layer["minzoom"], 16);
+    assert_eq!(
+        number_layer["fields"],
+        serde_json::json!({"osm_id":"String","class":"String","number":"String"})
+    );
     let fields = &tilejson["vector_layers"][0]["fields"];
     assert_eq!(fields["name_uz-Latn"], "String");
     assert_eq!(fields["motorcar_graph_member"], "Boolean");

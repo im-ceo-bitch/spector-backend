@@ -125,6 +125,14 @@ pub fn content_router_with_assets(
                 glyphs.as_deref(),
                 sprite_base.as_deref(),
             );
+            if let Some(policy) = &pack.manifest.region_policy {
+                crate::style::premium::apply(
+                    &mut style,
+                    &policy.country_iso,
+                    dark,
+                    pack.manifest.has_house_numbers(),
+                );
+            }
             crate::style::order_roads(&mut style, &pack.manifest.stats.road_levels);
             // Preserve the pre-MAPS04 external glyph stack contract.
             if assets.is_none() && glyphs.is_some() {
@@ -218,7 +226,7 @@ async fn current(State(s): State<App>) -> Response {
                 "tilejson": format!("{base}/tilejson.json"),
                 "styles": styles,
                 "pinned_styles":pinned,
-                "style_revision": crate::style::STYLE_REVISION,
+                "style_revision": crate::style::premium::REVISION,
                 "assets_sha256": s.assets.as_ref().map(|a| &a.sha256),
                 "labels_available": s.labels_available
             }))

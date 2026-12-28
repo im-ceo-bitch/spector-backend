@@ -112,7 +112,7 @@ impl Manifest {
         }
     }
     pub fn vector_layers(&self) -> Vec<serde_json::Value> {
-        vector_layers_for_locales(
+        let mut layers = vector_layers_for_locales(
             self.min_zoom,
             self.max_zoom,
             self.region_policy
@@ -120,7 +120,24 @@ impl Manifest {
                 .map_or(&[], |p| p.locales.as_slice()),
             self.graph_field(),
             !self.stats.road_levels.is_empty(),
-        )
+        );
+        if self.has_house_numbers() {
+            layers.push(serde_json::json!({
+                "id":"addresses", "minzoom":self.min_zoom.max(NUMBER_ZOOM),
+                "maxzoom":self.max_zoom,
+                "fields":{"osm_id":"String","class":"String","number":"String"}
+            }));
+        }
+        layers
+    }
+    pub fn has_house_numbers(&self) -> bool {
+        self.region_policy.is_some()
+            && self.max_zoom >= NUMBER_ZOOM
+            && self
+                .stats
+                .source_layers
+                .get("addresses")
+                .is_some_and(|n| *n > 0)
     }
     pub fn validate(&self) -> Result<()> {
         let region = match (
@@ -193,6 +210,7 @@ impl Manifest {
         Ok(())
     }
 }
+pub const NUMBER_ZOOM: u8 = 16;
 pub const LAYERS: &[(&str, u8)] = &[
     ("roads", 8),
     ("water", 10),

@@ -62,15 +62,23 @@ function read(port, resource, authorized) {
   });
 }
 
-function verifyHeaders(headers) {
+const mapHostCsp=[
+  "default-src 'none'", "sandbox allow-scripts", "frame-src blob:",
+  "script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:", "style-src 'unsafe-inline'",
+  "img-src data: blob:", "font-src data:", "worker-src blob: data:", "connect-src blob: data:",
+  "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'"
+];
+function verifyHeaders(headers,resource) {
+  const host=resource==='/maps-host.html';
   check(headers['cache-control'] === 'private, no-store');
   check(headers['referrer-policy'] === 'no-referrer');
-  check(headers['x-frame-options'] === 'DENY');
+  check(headers['x-frame-options'] === (host?'SAMEORIGIN':'DENY'));
   check(headers['x-content-type-options'] === 'nosniff');
   check(!['set-cookie','location','access-control-allow-origin','access-control-allow-credentials']
     .some(key => Object.hasOwn(headers,key)));
   const csp = (headers['content-security-policy'] ?? '').split(';').map(s => s.trim()).filter(Boolean);
-  check(csp.length === expectedCsp.length && expectedCsp.every(d => csp.includes(d)));
+  const policy=host?mapHostCsp:resource==='/'?[...expectedCsp,"frame-src 'self'"]:expectedCsp;
+  check(csp.length===policy.length && policy.every(d=>csp.includes(d)));
   const permissions = (headers['permissions-policy'] ?? '').split(',').map(s => s.trim());
   check(['camera=()','microphone=()','geolocation=()'].every(d => permissions.includes(d)));
 }
@@ -84,7 +92,7 @@ async function verify(port, resource, contentType, status = 200, authorized = fa
   step = resource + ' content type';
   check(response.headers['content-type']?.split(';')[0].trim() === contentType);
   step = resource + ' response headers';
-  verifyHeaders(response.headers);
+  verifyHeaders(response.headers,resource);
   step = resource + ' reflected credential check';
   for (const secret of [token,env.SPECTOR_LAB_DATABASE_URL].filter(Boolean)) {
     check(!body.includes(secret) && !response.rawHeaders.join('\n').includes(secret));
@@ -129,7 +137,7 @@ async function verifyStatic(port) {
   check(/<input\b(?=[^>]*type="password")(?=[^>]*id="token")(?=[^>]*autocomplete="off")[^>]*>/.test(markup));
   check(/<div id="workspace"[^>]* hidden>/.test(markup) && markup.includes('id="gate"'));
   check(markup.includes('src="/assets/app.js"') && markup.includes('href="/assets/styles.css"'));
-  for (const name of ['overview','studio','twin','experiment','performance','history']) {
+  for (const name of ['overview','studio','twin','experiment','performance','history','maps']) {
     check(markup.includes('data-view="'+name+'"'));
   }
   check(/data-view="(?:report|evidence)"/.test(markup));
@@ -137,9 +145,11 @@ async function verifyStatic(port) {
   check(markup.includes('aria-label="SPECTOR Labs"') && markup.includes('href="/assets/evidence.css"'));
   const logos = ['spector-symbol-light.png','spector-symbol-dark.png','spector-word-light.png','spector-word-dark.png'];
   for (const name of logos) check(markup.includes('src="/assets/'+name+'"'));
+  const host=await verify(port,'/maps-host.html','text/html');
+  check(host.equals(localFile('maps-host.html')) && host.includes('sandbox="allow-scripts"'));
   step = 'local asset inventory';
   const assets = localAssets();
-  for (const required of ['app.js','locales.js','styles.css','evidence.js','evidence-data.js','evidence-bundle.js',
+  for (const required of ['app.js','locales.js','maps.js','maps.css','styles.css','evidence.js','evidence-data.js','evidence-bundle.js',
     'evidence.css',...logos,'inter-cyrillic-regular.woff','inter-cyrillic-bold.woff','inter.woff2','noto-sans-arabic.woff2','CupertinoIcons.ttf']) {
     step = 'required local asset ' + required;
     check(assets.has(required));

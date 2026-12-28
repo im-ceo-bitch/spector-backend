@@ -1,0 +1,64 @@
+<div id="navLaunch" class="flex" hidden>
+  <button class="card" id="navBuild" hidden><i data-i="route"></i>Маршрут</button>
+  <button class="card" id="navOpen"><i data-i="route"></i><span>Тестовые поездки</span></button>
+</div>
+<div id="navAssign" class="flex" hidden>
+  <button id="navFrom">Отсюда</button><button id="navTo">Сюда</button>
+</div>
+<section class="card" id="navTray" hidden aria-label="Маршруты Spector">
+  <div class="flex between">
+    <span id="navKind"></span>
+    <button id="navClose" class="close" title="Закрыть и очистить маршрут"><i data-i="x"></i></button>
+  </div>
+  <form id="navForm" hidden>
+    <div class="flex">
+      <div class="navFields">
+        <button type="button" id="navA"><span>А</span><b>Откуда</b></button>
+        <button type="button" id="navB"><span>Б</span><b>Куда</b></button>
+      </div>
+      <button type="button" id="navSwap" title="Поменять местами">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg>
+      </button>
+    </div>
+    <p id="navHint" role="status"></p>
+    <div class="flex navActions">
+      <button id="navCalc" disabled>Построить</button>
+      <button id="navSamples" type="button">Примеры</button>
+    </div>
+  </form>
+  <div id="navRide" hidden>
+    <div class="flex navChoice">
+      <select id="navScenario" aria-label="Выбрать маршрут"></select>
+      <button id="navEdit" hidden>Изменить</button>
+    </div>
+    <div class="flex navStats">
+      <strong id="navDuration"></strong><span id="navDistance"></span><span>без трафика</span>
+    </div>
+    <div id="navGuide" class="flex">
+      <div id="navArrow" aria-hidden="true"></div>
+      <div><strong id="navTurn"></strong><span id="navStreet" dir="auto"></span></div>
+    </div>
+    <div id="navPlayer">
+      <div class="flex between navQuality"><span id="navStatus"></span><span id="navTime"></span></div>
+      <input id="navSeek" class="navRange" type="range" min="0" step="1" value="0" aria-label="Перемотать поездку">
+      <div class="navTransport flex between">
+        <button id="navPrev" title="Назад на один кадр"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5v14L8 12Z"/></svg></button>
+        <button id="navPlay" title="Воспроизвести поездку"></button>
+        <button id="navNext" title="Вперёд на один кадр"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5v14l10-7Z"/></svg></button>
+        <select id="navSpeed" aria-label="Скорость повтора">
+          <option value="1">1×</option><option value="5">5×</option><option value="15" selected>15×</option><option value="60">60×</option>
+        </select>
+        <button id="navFollow" title="Следовать за точкой" aria-pressed="false"><i data-i="home"></i></button>
+        <button id="navFit" title="Весь маршрут"><i data-i="route"></i></button>
+      </div>
+      <div class="navLegend flex"><span>Сигнал</span><span>На дороге</span><button id="navJump" hidden>Перестроение</button></div>
+    </div>
+    <details id="navDetails">
+      <summary>Манёвры и подъезд</summary>
+      <p id="navOffset"></p>
+      <p id="navAlt" hidden></p>
+      <ol id="navSteps"></ol>
+    </details>
+    <p id="navCaution">Остановка и проход к точкам не проверены.</p>
+  </div>
+</section>

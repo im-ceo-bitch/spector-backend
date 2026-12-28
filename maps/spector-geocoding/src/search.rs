@@ -7,6 +7,7 @@ use crate::{
 };
 use anyhow::{ensure, Context, Result};
 use rstar::{RTree, RTreeObject, AABB};
+use spector_map_data::address::AddressRules;
 use spector_road_graph::{model::Coordinate, RoadGraph, Snap};
 use std::{
     collections::{BTreeMap, HashSet},
@@ -22,6 +23,8 @@ use tantivy::{
     },
     Index, IndexReader, Term,
 };
+
+mod uzbek;
 
 const SHORTLIST: usize = 256;
 const MAX_SPATIAL: usize = 50_000;
@@ -79,6 +82,7 @@ pub struct Engine<'g> {
     category: Field,
     categories: BTreeMap<Category, String>,
     arabic_search: bool,
+    uzbek: Option<uzbek::Keys>,
     pub(crate) excluded: HashSet<i64>,
     pub(crate) matrix:
         OnceLock<Result<spector_route_matrix::MatrixEngine<'g>, spector_route_matrix::MatrixError>>,
@@ -142,15 +146,6 @@ impl<'g> Engine<'g> {
         };
         let id = schema.add_u64_field("place_id", INDEXED | STORED | FAST);
         let category = schema.add_u64_field("category", INDEXED);
-        let index = Index::create_in_ram(schema.build());
-        let mut writer = index.writer_with_num_threads(1, 32_000_000)?;
-        let extra = overlay
-            .as_ref()
-            .into_iter()
-            .flat_map(|o| o.data.entries.iter().map(|e| &e.place));
-        let mut entries = Vec::with_capacity(
-            artifact.places.len() + overlay.as_ref().map_or(0, |o| o.data.entries.len()),
-        );
         let has_language = |lang: &str| {
             graph.region().policy().map_or_else(
                 || matches!(lang, "ar" | "en"),
@@ -162,9 +157,22 @@ impl<'g> Engine<'g> {
             )
         };
         let arabic_search = has_language("ar");
+        let uzbek = has_language("uz").then(|| uzbek::Keys::new(&mut schema));
+        let index = Index::create_in_ram(schema.build());
+        let mut writer = index.writer_with_num_threads(1, 32_000_000)?;
+        let extra = overlay
+            .as_ref()
+            .into_iter()
+            .flat_map(|o| o.data.entries.iter().map(|e| &e.place));
+        let mut entries = Vec::with_capacity(
+            artifact.places.len() + overlay.as_ref().map_or(0, |o| o.data.entries.len()),
+        );
         let mut categories = BTreeMap::new();
         for (i, p) in artifact.places.iter().chain(extra).enumerate() {
             let mut d = doc!(id=>i as u64,category=>p.category as u64);
+            if let Some(keys) = uzbek {
+                keys.index(p, &mut d);
+            }
             let names = name_values(p);
             let aliases = unique(p.aliases.iter().map(String::as_str));
             let addresses = unique(p.address.values());
@@ -294,6 +302,7 @@ impl<'g> Engine<'g> {
             category,
             categories,
             arabic_search,
+            uzbek,
             excluded,
             matrix: OnceLock::new(),
             gazetteer_sha256,
@@ -371,7 +380,28 @@ impl<'g> Engine<'g> {
     pub fn artifact(&self) -> &Artifact {
         &self.artifact
     }
-    fn place(&self, i: usize) -> &Place {
+    /// Internal IDs are scoped to this verified release. A hidden halo entry
+    /// must not be reachable by manually supplying its source identifier.
+    pub(crate) fn index_of(&self, id: &str) -> Option<usize> {
+        let base = &self.artifact.places;
+        let i = base
+            .binary_search_by(|p| p.id.as_str().cmp(id))
+            .ok()
+            .or_else(|| {
+                self.overlay
+                    .as_ref()?
+                    .data
+                    .entries
+                    .binary_search_by(|e| e.place.id.as_str().cmp(id))
+                    .ok()
+                    .map(|offset| base.len() + offset)
+            })?;
+        self.service
+            .as_ref()
+            .is_none_or(|s| s.visible[i])
+            .then_some(i)
+    }
+    pub(crate) fn place(&self, i: usize) -> &Place {
         if i < self.artifact.places.len() {
             &self.artifact.places[i]
         } else {
@@ -380,7 +410,7 @@ impl<'g> Engine<'g> {
             .place
         }
     }
-    fn source(&self, i: usize) -> PlaceSource {
+    pub(crate) fn source(&self, i: usize) -> PlaceSource {
         if i < self.artifact.places.len() {
             let s = &self.artifact.source;
             PlaceSource {
@@ -409,7 +439,7 @@ impl<'g> Engine<'g> {
     pub(crate) fn nearby(&self, query: Coordinate, radius: f64) -> Result<Vec<(usize, f64)>> {
         self.nearby_impl(query, radius, false)
     }
-    fn nearby_impl(
+    pub(crate) fn nearby_impl(
         &self,
         query: Coordinate,
         radius: f64,
@@ -447,7 +477,7 @@ impl<'g> Engine<'g> {
         hits.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
         Ok(hits)
     }
-    fn check_language(&self, language: &mut Language) -> Result<()> {
+    pub(crate) fn check_language(&self, language: &mut Language) -> Result<()> {
         if matches!(language, Language::Auto) {
             *language = self
                 .graph
@@ -662,16 +692,17 @@ impl<'g> Engine<'g> {
                     ));
                 }
             }
-            if let Some(address) = &request.structured_address {
-                let mut count = 0;
-                use spector_map_data::address::AddressRules;
-                let rules = self
-                    .graph
+            let address_rules = || {
+                self.graph
                     .region()
                     .policy()
                     .map_or_else(AddressRules::legacy, |p| {
                         AddressRules::for_country(&p.country_iso)
-                    });
+                    })
+            };
+            if let Some(address) = &request.structured_address {
+                let mut count = 0;
+                let rules = address_rules();
                 for (i, (f, v)) in self
                     .fields
                     .structured
@@ -737,6 +768,7 @@ impl<'g> Engine<'g> {
                     ));
                 }
             }
+            let filters_at = clauses.len();
             if let Some(category) = request.category {
                 clauses.push((
                     Occur::Must,
@@ -755,18 +787,58 @@ impl<'g> Engine<'g> {
             }
             let searcher = self.reader.searcher();
             let query = BooleanQuery::new(clauses);
-            let collector = TopDocs::with_limit(SHORTLIST + 1).order_by_score();
-            let top = if let Some(service) = &self.service {
-                let visible = service.visible.clone();
-                let filtered = FilterCollector::new(
-                    "place_id".into(),
-                    move |id: u64| visible.get(id as usize).copied().unwrap_or(false),
-                    collector,
-                );
-                searcher.search(&query, &filtered)?
-            } else {
-                searcher.search(&query, &collector)?
+            let retrieve = |query: &BooleanQuery| {
+                let collector = TopDocs::with_limit(SHORTLIST + 1).order_by_score();
+                if let Some(service) = &self.service {
+                    let visible = service.visible.clone();
+                    let filtered = FilterCollector::new(
+                        "place_id".into(),
+                        move |id: u64| visible.get(id as usize).copied().unwrap_or(false),
+                        collector,
+                    );
+                    searcher.search(query, &filtered)
+                } else {
+                    searcher.search(query, &collector)
+                }
             };
+            let mut top = retrieve(&query)?;
+            // A number in the street name (e.g. "8 March Street 12A") is
+            // not another building number. Keep the ordinary numeric search
+            // strict. Recover only an exact mapped street + building pair
+            // and apply the same category, radius and visibility filters.
+            let mut numbered_street = false;
+            if top.is_empty() && request.structured_address.is_none() {
+                if let Some((street, number)) =
+                    numbered_street_parts(&request.query, address_rules())
+                {
+                    let mut clauses = vec![
+                        (Occur::Must, exact(self.fields.structured[1], &street, 1.)),
+                        (Occur::Must, exact(self.fields.structured[0], &number, 1.)),
+                    ];
+                    clauses.extend(
+                        query.clauses()[filters_at..]
+                            .iter()
+                            .map(|(occur, q)| (*occur, q.box_clone())),
+                    );
+                    top = retrieve(&BooleanQuery::new(clauses))?;
+                    numbered_street = !top.is_empty();
+                }
+            }
+            let mut recovered = false;
+            // Preserve the normal ranking and all service, radius and category
+            // limits. Secondary keys only recover an otherwise empty shortlist.
+            if top.is_empty() {
+                if let Some(fallback) = self.uzbek.and_then(|keys| {
+                    keys.fallback(
+                        &request,
+                        self.fields.structured[0],
+                        &query.clauses()[filters_at..],
+                    )
+                }) {
+                    top = retrieve(&fallback)?;
+                    recovered = true;
+                }
+            }
             truncated = top.len() > SHORTLIST;
             for (score, address) in top.into_iter().take(SHORTLIST) {
                 let d: TantivyDocument = searcher.doc(address)?;
@@ -775,10 +847,13 @@ impl<'g> Engine<'g> {
                     .and_then(|v| v.as_u64())
                     .context("missing place ID")? as usize;
                 let p = self.place(i);
-                let kind = if request
-                    .structured_address
-                    .as_ref()
-                    .is_some_and(|a| a.building_number.is_some())
+                let kind = if recovered {
+                    MatchKind::Approximate
+                } else if numbered_street
+                    || request
+                        .structured_address
+                        .as_ref()
+                        .is_some_and(|a| a.building_number.is_some())
                 {
                     MatchKind::MappedAddress
                 } else if words.is_empty() {
@@ -897,7 +972,9 @@ impl<'g> Engine<'g> {
             .find(|s| self.in_service(s.coordinate))
             .map(|s| self.road(s))
             .transpose()?;
+        let selection = self.card_selection(&request)?;
         Ok(ReverseResponse {
+            selection,
             overlay_sha256: self.overlay_sha256().map(str::to_owned),
             schema_version: self.artifact.schema_version,
             source: self.artifact.source.clone(),
@@ -969,6 +1046,21 @@ fn category_synonyms(c: Category, russian: bool) -> &'static str {
         uz
     }
 }
+fn numbered_street_parts(raw: &str, rules: AddressRules) -> Option<(String, String)> {
+    let (street, number) = raw.trim().rsplit_once(char::is_whitespace)?;
+    if !number.chars().all(char::is_alphanumeric) || street.trim_end().ends_with(['/', '-']) {
+        return None;
+    }
+    let number = normalize(number);
+    let street = normalize(street);
+    (rules.building(&number)
+        && street.chars().any(char::is_alphabetic)
+        && street
+            .split_whitespace()
+            .any(|word| word.bytes().all(|c| c.is_ascii_digit())))
+    .then_some((street, number))
+}
+
 fn category_text(c: Category) -> &'static str {
     match c {
         Category::Address => "address عنوان",

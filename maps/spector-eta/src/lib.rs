@@ -15,8 +15,10 @@ use thiserror::Error;
 use uuid::Uuid;
 
 pub mod accuracy;
+pub mod calibration;
 pub mod fleet;
 pub mod live;
+pub mod matching;
 pub mod service;
 pub mod tracking;
 

@@ -417,3 +417,6 @@ fn regional_tracking_preserves_uz_positions_and_rejects_foreign_fixes() -> Resul
     ));
     Ok(())
 }
+
+#[path = "maps09/calibration.rs"]
+mod calibration;

@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "schema_version": 1,
+    "region_id": "sa-riyadh-ruh",
+    "country_iso": "SA",
+    "timezone": "Asia/Riyadh",
+    "locales": [
+      "ar",
+      "en"
+    ],
+    "driving_side": "right",
+    "revision": "maps18-r1",
+    "access_model": "osm-taxi-conservative-v1",
+    "graph_bounds": [
+      38.2687684,
+      23.8784537,
+      49.408422,
+      26.413287
+    ],
+    "coverage": [
+      [
+        [
+          {
+            "lon": 46.45,
+            "lat": 24.45
+          },
+          {
+            "lon": 47.05,
+            "lat": 24.45
+          },
+          {
+            "lon": 47.05,
+            "lat": 25.05
+          },
+          {
+            "lon": 46.45,
+            "lat": 25.05
+          },
+          {
+            "lon": 46.45,
+            "lat": 24.45
+          }
+        ]
+      ]
+    ],
+    "speed_priors_kmh": [
+      90,
+      75,
+      55,
+      45,
+      35,
+      30,
+      25,
+      10,
+      15,
+      30
+    ],
+    "policy_sources": [
+      "https://download.geofabrik.de/asia/gcc-states/gcc-states-261227.osm.pbf",
+      "Spector Maps 18 experimental static speed priors, uncalibrated. Bounds define a pilot area."
+    ]
+  },
+  "bounds": [
+    46.45,
+    24.45,
+    47.05,
+    25.05
+  ],
+  "zone_step": 0.05,
+  "osm": {
+    "source_url": "https://download.geofabrik.de/asia/gcc-states/gcc-states-261227.osm.pbf",
+    "source_sha256": "f28738885ce1fdeacbd4ae6e0a8a660cff4359389d2aee35927400ac36d1354f",
+    "source_date": "2026-12-27",
+    "extraction_bbox": [
+      46.425,
+      24.425,
+      47.075,
+      25.075
+    ],
+    "unresolved_turn_members": [],
+    "missing_way_nodes": 0,
+    "source_timestamp": "2026-12-27T21:21:36Z",
+    "output_sha256": "a6da77ec90ae645bf52b0c7a49029d62f4a657a2ab763367823c741dfb03fe46",
+    "selection": "smart:restriction,multipolygon"
+  },
+  "overture": {
+    "release": "2026-12-16.0",
+    "stac_sha256": "bc581bf6ecbc330119682503409fbb8fa4b80430a3e2e0acc180dc20e0025644",
+    "records": 39671,
+    "poi_sha256": "e1389d10947f402362c748f18cac3dc294cb2aadac90b9b4dd63ed10891075eb"
+  },
+  "min_zoom": 8,
+  "max_zoom": 16,
+  "normalized_records_sha256": "f38f5c96e7e63932c846dcaf5b60f561daa4d38fb1b21cd3306da22d92ac6612"
+}

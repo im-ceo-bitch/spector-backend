@@ -76,6 +76,14 @@ pub struct DatasetInventory {
     pub missing_osm_restriction_members: u64,
     pub osm_entrance_nodes: u64,
     pub osm_address_features: u64,
+    pub osm_house_numbers: u64,
+    pub osm_street_and_number: u64,
+    pub osm_buildings: u64,
+    pub osm_buildings_with_number: u64,
+    pub osm_buildings_with_height: u64,
+    pub osm_named_highway_ways: u64,
+    pub osm_explicit_uzbek_names: u64,
+    pub osm_explicit_russian_names: u64,
     pub osm_explicit_arabic_names: u64,
     pub osm_explicit_english_names: u64,
 }
@@ -182,6 +190,29 @@ fn inventory(r: &Record, d: &mut DatasetInventory, bounds: Bounds, is_osm: bool)
         {
             d.osm_address_features += 1;
         }
+        let number = tag("addr:housenumber");
+        let uz = tag("name:uz") || tag("name:uz-Latn") || tag("name:uz-Cyrl");
+        d.osm_house_numbers += u64::from(number);
+        d.osm_street_and_number += u64::from(number && tag("addr:street"));
+        d.osm_explicit_uzbek_names += u64::from(uz);
+        d.osm_explicit_russian_names += u64::from(tag("name:ru"));
+        if r.kind == "way"
+            && tag("highway")
+            && (tag("name") || uz || tag("name:ru") || tag("name:ar") || tag("name:en"))
+        {
+            d.osm_named_highway_ways += 1;
+        }
+        if matches!(r.kind.as_str(), "way" | "relation")
+            && tag("building")
+            && !matches!(
+                r.properties["building"].as_str(),
+                Some("no" | "construction" | "demolished")
+            )
+        {
+            d.osm_buildings += 1;
+            d.osm_buildings_with_number += u64::from(number);
+            d.osm_buildings_with_height += u64::from(tag("height"));
+        }
         if tag("name:ar") {
             d.osm_explicit_arabic_names += 1;
         }
@@ -266,6 +297,34 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn audit_distinguishes_an_outline_from_a_complete_address() {
+        let mut counts = DatasetInventory::default();
+        let bounds = "0,0,1,1".parse().unwrap();
+        for props in [
+            json!({"building":"apartments", "addr:housenumber":"9","name:ru":"Дом"}),
+            json!({"building":"no","highway":"residential","name:uz":"Test","name:uz-Latn":"Test"}),
+            json!({"building":"yes","addr:housenumber":"7B","addr:street":"Street","height":"9"}),
+        ] {
+            let record = serde_json::from_value(json!({"dataset":"osm","kind":"way","id":"1",
+                "properties":props,"references":[]}))
+            .unwrap();
+            inventory(&record, &mut counts, bounds, true);
+        }
+        assert_eq!((counts.osm_buildings, counts.osm_street_and_number), (2, 1));
+        assert_eq!(
+            (counts.osm_house_numbers, counts.osm_buildings_with_height),
+            (2, 1)
+        );
+        assert_eq!(
+            (
+                counts.osm_explicit_uzbek_names,
+                counts.osm_explicit_russian_names
+            ),
+            (1, 1)
+        );
+        assert_eq!(counts.osm_named_highway_ways, 1);
+    }
     #[test]
     fn bounds_and_nested_geometry_envelopes() {
         let area: Bounds = "46.45,24.45,47.05,25.05".parse().unwrap();

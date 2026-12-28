@@ -493,3 +493,52 @@ fn first_pass_at_a_is_mandatory_even_when_rounding_favors_a_late_pickup() -> Res
     assert_eq!(ids(&result.trip), [2, 3]);
     Ok(())
 }
+
+#[test]
+fn cul_de_sac_filter_honours_permitted_reversals_on_either_leg() -> Result<()> {
+    let points = [c(46.670, 24.700), c(46.671, 24.700)];
+    let mut reverse = e(1, 0, 200, 20., false);
+    reverse.direction = Direction::Reverse;
+    let roads = [e(0, 1, 200, 20., false), reverse];
+    for banned in [false, true] {
+        let g = graph(&points, &roads, if banned { &[(0, 1)] } else { &[] })?;
+        let router = Router::new(&g)?;
+        for approach in [false, true] {
+            let origin = pin(0, 46.67050);
+            let q = JourneyRequest {
+                graph_sha256: g.fingerprint(),
+                driver: approach.then_some(origin),
+                pickup: if approach { pin(1, 46.67075) } else { origin },
+                dropoff: pin(1, 46.67025),
+                preceding_edges: &[],
+            };
+            // A full A* cannot even leave Start under this budget. The
+            // no-reversal path is disproved before expansion on either leg.
+            let tiny = SearchLimits {
+                max_expanded: 1,
+                ..Default::default()
+            };
+            assert!(matches!(
+                router.directed_journey(q, Default::default(), tiny, None),
+                Err(RouteError::NoRoute)
+            ));
+            let allowed = JourneyPolicy {
+                permitted_reversals: &[(0, 1)],
+                ..Default::default()
+            };
+            let result = router.directed_journey(q, allowed, SearchLimits::default(), None);
+            if banned {
+                assert!(matches!(result, Err(RouteError::NoRoute)));
+            } else {
+                let result = result?;
+                if approach {
+                    assert_eq!(ids(&result.approach.unwrap()), [0, 1]);
+                    assert_eq!(ids(&result.trip), [1]);
+                } else {
+                    assert_eq!(ids(&result.trip), [0, 1]);
+                }
+            }
+        }
+    }
+    Ok(())
+}

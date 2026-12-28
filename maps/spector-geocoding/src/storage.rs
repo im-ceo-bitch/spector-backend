@@ -47,7 +47,7 @@ pub fn validate(a: &Artifact) -> Result<()> {
         "invalid graph checksum"
     );
     ensure!(
-        a.places.len() <= MAX_PLACES && a.stats.indexed_places == a.places.len(),
+        a.places.len() <= place_limit(&region) && a.stats.indexed_places == a.places.len(),
         "invalid place count"
     );
     ensure!(

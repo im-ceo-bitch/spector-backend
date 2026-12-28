@@ -1,0 +1,10 @@
+{
+  "uz-tashkent": [
+    {"way":1150789128, "lon":69.2653451, "lat":41.2639802, "area":"TAS terminal square"},
+    {"way":923809258, "lon":69.2658485, "lat":41.2642196, "area":"TAS access road"}
+  ],
+  "sa-riyadh-ruh": [
+    {"way":484480167, "lon":46.7005984, "lat":24.9628409, "area":"RUH terminal 1 approach"},
+    {"way":484874387, "lon":46.7031626, "lat":24.9587755, "area":"RUH departures"}
+  ]
+}

@@ -1,0 +1,48 @@
+[
+  {
+    "name": "maplibre-gl",
+    "version": "6.23.1",
+    "license": "BSD-3-Clause",
+    "url": "https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.23.1.tgz",
+    "integrity": "sha512-9vAWeyIugeEHxp64//YDmnQmM7jEBzpxrw6iZVqwYrDo8BSz1/9H5Dy3OzlaizwDVaZEXP5pf3BvNHZOlkMm9Q==",
+    "members": {
+      "package/dist/maplibre-gl.css": {
+        "filename": "maplibre-gl.css",
+        "sha256": "f93fe18e5d97ae0253cd2466781e5fb0f44504f89506b8d7a6eb5913c10a5f08"
+      },
+      "package/dist/maplibre-gl.mjs": {
+        "filename": "maplibre-gl.mjs",
+        "sha256": "f99eb3be858d8282bb7d02c7b5523e733b5a1dbd2ed9fcd80ca0439d9ee2b2f5"
+      },
+      "package/dist/maplibre-gl-worker.mjs": {
+        "filename": "maplibre-gl-worker.mjs",
+        "sha256": "e3fcb6ebf12f6192267019387b9d430c84303a78102e8270340f5366099dbd57"
+      },
+      "package/LICENSE.txt": {
+        "filename": "maplibre-gl.LICENSE.txt",
+        "sha256": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2"
+      }
+    }
+  },
+  {
+    "name": "@mapbox/mapbox-gl-rtl-text",
+    "version": "1.0.0",
+    "license": "BSD-2-Clause",
+    "url": "https://registry.npmjs.org/@mapbox/mapbox-gl-rtl-text/-/mapbox-gl-rtl-text-1.0.0.tgz",
+    "integrity": "sha512-x2Ktc+H/QdHB2sG9DY+8Y0NTVxO4qOfQQvXdBQFAjN8dzTTQnZq3qalBtkgWx2e1f80vhFlxV5Of2jczcu0QUQ==",
+    "members": {
+      "package/src/rtl.js": {
+        "filename": "rtl.js",
+        "sha256": "06eb4eb96f4b2def20084cdffc8abbe438176bb18a0cf11638cb390a9f9ddedb"
+      },
+      "package/dist/mapbox-gl-rtl-text.wasm": {
+        "filename": "mapbox-gl-rtl-text.wasm",
+        "sha256": "42d708cd3f6b41060e7ce8636bcfb208b1fa7006cfed06b56796e827dce9111b"
+      },
+      "package/LICENSE.md": {
+        "filename": "mapbox-gl-rtl-text.LICENSE.md",
+        "sha256": "543d99f76df1214cbccc1668c6525c9c5631c46dc09cf195d6c380f550bd2982"
+      }
+    }
+  }
+]

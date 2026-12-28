@@ -1,3 +1,4 @@
+import {createMapReview} from './maps.js';
 import {ru, validLanguage, initialLanguage, rememberLanguage, numberLocale, dateLocale, displayLabel, displayZone, apiMessage} from './locales.js';
 import {createEvidence,evidenceEN,evidenceAR} from './evidence.js';
 import {createPerformance,perfEN,perfAR} from './performance.js';
@@ -78,7 +79,7 @@ function translate(){
   document.documentElement.lang=s.lang;document.documentElement.dir=s.lang==='ar'?'rtl':'ltr';
   document.querySelectorAll('[data-i]').forEach(e=>e.textContent=tr(e.dataset.i));
   $('language').value=s.lang;
-  localizeShell();
+  localizeShell();mapReview.render();
   status($('connection').dataset.key||'disconnected');renderGeneratorOptions();render();
 }
 class ApiError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
@@ -99,7 +100,7 @@ async function request(path,opts={}){
 }
 function onError(e){if(e?.name!=='AbortError')feedback(e?.message||tr('errorUnknown'),true);}
 function disconnect(notify=true){
-  center.reset();monitor.reset();experiments.reset();player.reset();studio.reset();reviewed=null;s.day=false;s.custom=false;s.presetKey='riyadh-airport';
+  mapReview.reset();center.reset();monitor.reset();experiments.reset();player.reset();studio.reset();reviewed=null;s.day=false;s.custom=false;s.presetKey='riyadh-airport';
   $('metric-dialog').close();
   for(const id of ['metric-rows','metric-context','metric-result','metric-interval'])$(id).replaceChildren();
   s.epoch++;s.abort?.abort();clearTimeout(s.poll);formLoad=false;
@@ -149,9 +150,10 @@ function setView(view){
   if(s.view==='report'&&view!=='report')center.leave();
   if(s.view==='performance'&&view!=='performance')monitor.leave();
   if(s.view==='twin'&&view!=='twin')player.leave();
-  s.view=view;for(const v of ['overview','studio','twin','experiment','performance','history','report'])$(v+'-view').hidden=v!==view;
+  s.view=view;for(const v of ['overview','studio','twin','experiment','performance','history','report','maps'])$(v+'-view').hidden=v!==view;
   document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===view;b.classList.toggle('active',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   if(view==='report')renderReport();
+  if(view==='maps')mapReview.render();
   if(view==='studio')studio.mapMode();
   if(view==='twin')player.render();
   if(view==='experiment')experiments.render();
@@ -1173,5 +1175,6 @@ const center=createEvidence({s,$,tr,el,text,fmt,request,
     if(!s.runs.some(r=>r.run_id===id&&r.status==='completed'))return;
     s.selected=id;s.detail=null;detailFailure=null;render();void loadDetail(id);
   },failed:()=>detailFailure});
+const mapReview=createMapReview({$,language:()=>s.lang,active:()=>Boolean(s.token)});
 setupShell();
 translate();

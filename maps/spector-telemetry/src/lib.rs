@@ -2,7 +2,7 @@
 //! A reported fix is not verified identity, route, availability or proof of movement.
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use spector_core::{DomainError, TenantId};
+pub use spector_core::{DomainError, TenantId};
 pub use spector_road_graph::model::Coordinate;
 use spector_road_graph::{region::RegionContext, storage, RoadGraph, Snap};
 use time::OffsetDateTime;

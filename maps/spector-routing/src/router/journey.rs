@@ -50,7 +50,14 @@ impl Stops {
     ) -> Result<Search<'r, 'g>, RouteError> {
         let router = trip.router;
         let pickup = self.pickup();
-        if self.impossible || !router.same_component(&start, pickup) {
+        if self.impossible
+            || !router.same_component(&start, pickup)
+            || router.excludes_leg(
+                &start,
+                pickup,
+                !self.permits.is_empty() || self.request.options.allow_immediate_u_turns,
+            )
+        {
             return Err(RouteError::NoRoute);
         }
         // Never turn sub-millimetre reprojection noise into a block detour.
@@ -115,6 +122,11 @@ impl Router<'_> {
         let pickup = self.directed_snap(a, options, "pickup")?;
         let dropoff = self.directed_snap(b, options, "dropoff")?;
         let impossible = !self.same_component(&pickup, &dropoff)
+            || self.excludes_leg(
+                &pickup,
+                &dropoff,
+                !permits.is_empty() || options.allow_immediate_u_turns,
+            )
             || (pickup.edge_id == dropoff.edge_id
                 && pickup.coordinate.distance_m(dropoff.coordinate) < MIN_APPROACH_M);
         // If no restriction prefix of length >= 2 can end on this edge,

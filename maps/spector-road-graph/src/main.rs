@@ -82,7 +82,10 @@ fn main() -> Result<()> {
                 Some(path) => build_regional(
                     &snapshot,
                     &dataset,
-                    BuildLimits::default(),
+                    BuildLimits {
+                        max_source_nodes: spector_road_graph::region::REGIONAL_SOURCE_NODES,
+                        ..BuildLimits::default()
+                    },
                     RegionPolicy::read(&path)?,
                 )?,
                 None => build(&snapshot, &dataset, BuildLimits::default())?,

@@ -80,6 +80,7 @@ fn main() -> Result<()> {
                 .with_context(|| format!("{city}: expected source object for {query}"))?;
             let p = hit.place.coordinate;
             let reverse = engine.reverse(ReverseRequest {
+                selected_place_id: None,
                 coordinate: p,
                 radius_m: 200.,
                 limit: 20,

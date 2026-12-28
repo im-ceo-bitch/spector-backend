@@ -25,6 +25,9 @@ V1_ADAPTERS = {
     "storage/demand.rs": 1, "trip/lib.rs": 1,
     # Existing scoped KSA Core fare/positioning and Lab Riyadh-only fixtures.
     # These are not Maps V2 geography; keep precise occurrence budgets, not global exclusions.
+    # CORE-07.2 dynamic_pricing_shadow_v1: ZoneBounds::contains checks two corners
+    # and one point for the closed Saudi-only Market enum. No V2 request paths.
+    "pricing/marketplace/mod.rs": 3,
     "pricing/intelligence.rs": 2, "simulation/spatial.rs": 1,
     "storage/demand/positioning.rs": 4,
 }
@@ -44,6 +47,12 @@ REVIEWED = {
     "geocoding/access.rs": ["saudi-pickup-access-v1"],
     "geocoding/search.rs": ['"SA"'],
     "geocoding/fusion.rs": ["RegionContext::legacy"],
+    # MAPS-04.2: one palette selection by declared country code. The other
+    # five pairs are pixel widths or zoom/opacity and zoom/icon-size stops.
+    # Keep exact occurrence budgets. No routing or service-area coordinates.
+    "maps-delivery/style/premium.rs": [
+        '2.2,1.0', '4.1,2.0', '7.8,4.0', '"SA"', '16.8,0.94', '14.5,0.64',
+    ],
     "maps-delivery/model.rs": ["saudi-vector-basemap-v1", "RegionContext::legacy"],
     "telemetry/lib.rs": ["RegionContext::legacy"] * 4 + ["Saudi"] * 2,
     "traffic/lib.rs": ["saudi-fleet-same-edge-v1"],

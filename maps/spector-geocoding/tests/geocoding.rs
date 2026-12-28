@@ -138,6 +138,7 @@ fn reverse_preserves_distance_and_no_false_address() -> Result<()> {
     let (g, a) = fixture()?;
     let engine = Engine::new(a, &g)?;
     let response = engine.reverse(ReverseRequest {
+        selected_place_id: None,
         coordinate: c(46.671, 24.70005),
         radius_m: 100.,
         limit: 10,
@@ -152,6 +153,7 @@ fn reverse_preserves_distance_and_no_false_address() -> Result<()> {
     assert!(response.nearby_road.is_some());
     assert!(!response.address_verified);
     let response = engine.reverse(ReverseRequest {
+        selected_place_id: None,
         coordinate: c(47., 25.),
         radius_m: 10.,
         limit: 10,
@@ -415,6 +417,7 @@ fn maps05_overlay_is_pinned_and_never_pickup_evidence() -> Result<()> {
         .hits
         .is_empty());
     let reverse = bounded.reverse(ReverseRequest {
+        selected_place_id: None,
         coordinate: c(46.671, 24.70005),
         radius_m: 100.,
         limit: 20,
@@ -683,6 +686,7 @@ fn translated_regional_search_reverse_pickup_and_language_isolation() -> Result<
         q.near = Some(point);
         q.radius_m = Some(50.);
         let reverse = engine.reverse(ReverseRequest {
+            selected_place_id: None,
             coordinate: point,
             radius_m: 50.,
             limit: 10,
@@ -714,6 +718,7 @@ fn translated_regional_search_reverse_pickup_and_language_isolation() -> Result<
     assert!(engine.search(outside).is_err());
     assert!(engine
         .reverse(ReverseRequest {
+            selected_place_id: None,
             coordinate: foreign,
             radius_m: 50.,
             limit: 10,
@@ -798,6 +803,7 @@ fn service_bounds_filter_roads_evidence_and_request_origins() -> Result<()> {
     }
     let engine = Engine::from_shared(gaz, graph)?;
     let reverse = |coordinate| ReverseRequest {
+        selected_place_id: None,
         coordinate,
         radius_m: 100.,
         limit: 20,
@@ -958,5 +964,74 @@ fn approach_never_confuses_feasible_arrival_with_the_preferred_side() -> Result<
             opposite
         );
     }
+    Ok(())
+}
+
+#[test]
+fn card_is_opt_in_exact_localized_and_scoped_to_region() -> Result<()> {
+    use spector_geocoding::card::Selection;
+    let dir = tempfile::tempdir()?;
+    let catalog = Catalog::new(dir.path());
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../maps/examples/geocoding/manifest.json");
+    catalog.sync(&manifest, true)?;
+    let snapshot = catalog.open("saudi-geocoding-synthetic", Some("v1"))?;
+    let bounds = [46.65, 24.68, 46.69, 24.72];
+    let graph = RoadGraph::new(spector_road_graph::build_regional(
+        &snapshot,
+        "osm",
+        BuildLimits::default(),
+        test_policy(&snapshot.meta.manifest.region, bounds),
+    )?)?;
+    let mut gaz = build(&snapshot, "osm", &graph)?;
+    let hotel = gaz.places.iter_mut().find(|p| p.id == "node:10").unwrap();
+    hotel
+        .names_by_locale
+        .insert("ru".into(), "Тестовая гостиница".into());
+    let point = hotel.coordinate;
+    let engine = Engine::new(gaz, &graph)?;
+    let mut req: ReverseRequest = serde_json::from_value(serde_json::json!({
+        "coordinate":point,"radius_m":100,"limit":1,"language":"ru"
+    }))?;
+    let old = serde_json::to_value(engine.reverse(req.clone())?)?;
+    assert!(old.get("selection").is_none());
+    req.selected_place_id = Some("node:10".into());
+    let answer = engine.reverse(req.clone())?;
+    let Some(Selection::Found(found)) = answer.selection else {
+        panic!("selected hotel missing")
+    };
+    assert_eq!(found.label, "Тестовая гостиница");
+    assert_eq!(found.id, "node:10");
+    assert_eq!(found.source.dataset, "osm");
+    assert!(found.anchor_distance_m < 0.001);
+    assert!(!found.stopping_permission_verified && !found.pedestrian_access_verified);
+    assert!(!found.address_verified && found.address.unit.is_none());
+    assert!(found.mapped_entrances.is_empty());
+    for missing in ["way:9999999", "overture:absent"] {
+        req.selected_place_id = Some(missing.into());
+        let response = engine.reverse(req.clone())?;
+        assert!(matches!(response.selection, Some(Selection::NotFound)));
+        assert_eq!(response.places[0].place.id, "node:10");
+    }
+    req.selected_place_id = Some("node:10\n".into());
+    assert!(engine.reverse(req.clone()).is_err());
+    req.selected_place_id = Some("node:10".into());
+    req.coordinate = c(point.lon + 0.0005, point.lat);
+    req.radius_m = 2.;
+    assert!(matches!(
+        engine.reverse(req.clone())?.selection,
+        Some(Selection::NotFound)
+    ));
+    req.radius_m = 100.;
+    let restricted = engine.with_service_bounds([point.lon + 0.0001, 24.69, 46.68, 24.71])?;
+    assert!(matches!(
+        restricted.reverse(req.clone())?.selection,
+        Some(Selection::NotFound)
+    ));
+    let (legacy_graph, legacy_gaz) = fixture()?;
+    req.language = Language::En;
+    assert!(Engine::new(legacy_gaz, &legacy_graph)?
+        .reverse(req)
+        .is_err());
     Ok(())
 }

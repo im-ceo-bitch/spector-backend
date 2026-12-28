@@ -910,3 +910,6 @@ mod fleet;
 
 #[path = "routing/trace.rs"]
 mod trace;
+
+#[path = "routing/navigation.rs"]
+mod navigation;

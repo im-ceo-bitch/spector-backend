@@ -80,12 +80,16 @@ pub fn scan(pack: &Pack, display_labels: bool) -> Result<Value> {
         let tile = Tile::decode(&raw[..])?;
         ensure!(!tile.layers.is_empty(), "empty stored tile");
         for layer in tile.layers {
+            let address_layer = layer.name == "addresses";
+            let allowed_layer = if address_layer {
+                pack.manifest.has_house_numbers() && coord.z() >= crate::model::NUMBER_ZOOM
+            } else {
+                LAYERS
+                    .iter()
+                    .any(|(l, z)| *l == layer.name && *z <= coord.z())
+            };
             ensure!(
-                layer.version == 2
-                    && layer.extent == Some(4096)
-                    && LAYERS
-                        .iter()
-                        .any(|(l, z)| *l == layer.name && *z <= coord.z()),
+                layer.version == 2 && layer.extent == Some(4096) && allowed_layer,
                 "invalid MVT layer"
             );
             *layer_counts.entry(layer.name.clone()).or_default() += layer.features.len();
@@ -96,6 +100,16 @@ pub fn scan(pack: &Pack, display_labels: bool) -> Result<Value> {
                     "empty geometry or malformed tag pairs"
                 );
                 let mut id = None;
+                let mut number_seen = false;
+                let mut class_seen = false;
+                if address_layer {
+                    ensure!(
+                        f.r#type == Some(geozero::mvt::tile::GeomType::Point as i32)
+                            && matches!(&f.geometry[..], [9,x,y] if x%2==0 && y%2==0 && *x <= 8192 && *y <= 8192)
+                            && f.tags.len() == 6,
+                        "invalid house number point or tag count"
+                    );
+                }
                 let mut structure = crate::source::RoadStructure::default();
                 let mut labels = BTreeMap::new();
                 let mut settlement = false;
@@ -108,6 +122,40 @@ pub fn scan(pack: &Pack, display_labels: bool) -> Result<Value> {
                         .values
                         .get(pair[1] as usize)
                         .ok_or_else(|| anyhow::anyhow!("bad tag value"))?;
+                    if address_layer {
+                        let text = v
+                            .string_value
+                            .as_deref()
+                            .ok_or_else(|| anyhow::anyhow!("invalid address value"))?;
+                        match key.as_str() {
+                            "osm_id" => {
+                                ensure!(
+                                    text.split_once(':').is_some_and(|(kind, value)| matches!(
+                                        kind,
+                                        "node" | "way" | "relation"
+                                    ) && value
+                                        .parse::<u64>()
+                                        .is_ok_and(|n| n > 0)),
+                                    "invalid address source"
+                                );
+                                id = Some(text.to_owned());
+                            }
+                            "class" => {
+                                ensure!(text == "house_number", "invalid address class");
+                                class_seen = true;
+                            }
+                            "number" => {
+                                ensure!(crate::source::valid_number(text), "invalid house number");
+                                number_seen = true;
+                                codepoints.extend(text.chars().map(u32::from));
+                                for cps in display.values_mut() {
+                                    cps.extend(text.chars().map(u32::from));
+                                }
+                            }
+                            _ => anyhow::bail!("unexpected address property {key}"),
+                        }
+                        continue;
+                    }
                     let localized = key.strip_prefix("name_").is_some_and(|lang| {
                         pack.manifest
                             .region_policy
@@ -191,6 +239,10 @@ pub fn scan(pack: &Pack, display_labels: bool) -> Result<Value> {
                         height_count += 1;
                     }
                 }
+                ensure!(
+                    !address_layer || (number_seen && class_seen && id.is_some()),
+                    "incomplete house number"
+                );
                 if layer.name == "roads" && !pack.manifest.stats.road_levels.is_empty() {
                     let level = structure.draw_level();
                     ensure!(

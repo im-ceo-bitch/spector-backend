@@ -14,6 +14,8 @@ use thiserror::Error;
 pub mod fleet;
 mod journey;
 mod matrix;
+pub mod navigation;
+mod reachability;
 pub mod trace;
 pub use matrix::{PreparedTargets, TargetCell, TargetMetrics, TargetRow};
 
@@ -174,6 +176,7 @@ pub struct Router<'a> {
     // The restriction machine cannot retain a multi-edge prefix ending on
     // an edge outside this set. Membership only disables an optimization.
     history_sensitive: Arc<BTreeSet<u32>>,
+    reachability: reachability::Reachability,
 }
 impl<'a> Router<'a> {
     /// Build once per pinned graph; reuse concurrently through immutable references.
@@ -207,6 +210,7 @@ impl<'a> Router<'a> {
                 .collect(),
         );
         Ok(Self {
+            reachability: reachability::Reachability::new(&graph),
             graph,
             history_sensitive,
             full,
@@ -599,9 +603,7 @@ impl<'a> Router<'a> {
         }
     }
     fn is_reversal(&self, incoming: u32, outgoing: u32) -> bool {
-        let i = self.edge(incoming);
-        let out = self.edge(outgoing);
-        i.osm_way == out.osm_way && i.segment == out.segment && i.from == out.to && i.to == out.from
+        is_reversal(self.edge(incoming), self.edge(outgoing))
     }
     fn allowed(&self, incoming: Option<u32>, outgoing: u32, options: RouteOptions) -> bool {
         let out = self.edge(outgoing);
@@ -621,6 +623,10 @@ impl<'a> Router<'a> {
         true
     }
 }
+fn is_reversal(i: &Edge, out: &Edge) -> bool {
+    i.osm_way == out.osm_way && i.segment == out.segment && i.from == out.to && i.to == out.from
+}
+
 impl Router<'static> {
     pub fn from_shared(graph: Arc<RoadGraph>) -> Result<Self, RouteError> {
         Self::from_graph(GraphRef::Shared(graph))

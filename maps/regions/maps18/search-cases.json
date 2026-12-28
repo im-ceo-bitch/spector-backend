@@ -1,0 +1,980 @@
+{
+  "uz-tashkent": [
+    {
+      "query": "Amir Temur xiyoboni",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Amir Temur xiyoboni",
+        "Amir Temur Square",
+        "Сквер Амира Темура",
+        "Амир Темур хиёбони"
+      ]
+    },
+    {
+      "query": "Chorsu bozori",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Chorsu bozor",
+        "Bozor Chorsu",
+        "Chorsu Baza",
+        "базар Чорсу",
+        "Чорсу бозори"
+      ]
+    },
+    {
+      "query": "Mustaqillik maydoni",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Mustaqillik maydoni",
+        "Independence Square",
+        "площадь Независимости",
+        "Мустақиллик майдони"
+      ]
+    },
+    {
+      "query": "Toshkent teleminorasi",
+      "language": "uz-Latn",
+      "expected_any": [
+        "teleminora",
+        "телеминора",
+        "телебашн",
+        "TV Tower"
+      ]
+    },
+    {
+      "query": "Bunyodkor shoh ko'chasi",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Bunyodkor shoh",
+        "Bunyodkor ko",
+        "проспект Бунёдкор",
+        "Bunyodkor Avenue",
+        "Бунёдкор шоҳ"
+      ]
+    },
+    {
+      "query": "Toshkent xalqaro aeroporti",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Toshkent xalqaro aeroporti",
+        "Tashkent International Airport",
+        "аэропорт Ташкент",
+        "Тошкент халқаро аэропорти"
+      ]
+    },
+    {
+      "query": "Yunusobod tumani",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Yunusobod tumani",
+        "Юнусобод тумани",
+        "Юнусабадский район",
+        "Yunusabad District"
+      ]
+    },
+    {
+      "query": "Hazrati Imom majmuasi",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Hazrati Imom",
+        "Хазрати Имам",
+        "Hast Imam",
+        "Khast Imam",
+        "Ҳазрати Имом"
+      ]
+    },
+    {
+      "query": "O'zbekiston milliy universiteti",
+      "language": "uz-Latn",
+      "expected_any": [
+        "milliy universiteti",
+        "Национальный университет Узбекистана",
+        "National University of Uzbekistan",
+        "миллий университети"
+      ]
+    },
+    {
+      "query": "Gʻafur Gʻulom metro bekati",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Gʻafur Gʻulom",
+        "G‘afur G‘ulom",
+        "G'afur G'ulom",
+        "Гафур Гулям",
+        "Ғафур Ғулом"
+      ]
+    },
+    {
+      "query": "Paxtakor stadioni",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Paxtakor stadion",
+        "стадион Пахтакор",
+        "Пахтакор стадион",
+        "Pakhtakor Stadium"
+      ]
+    },
+    {
+      "query": "Buyuk Ipak Yo'li",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Buyuk Ipak",
+        "Буюк Ипак",
+        "Great Silk Road"
+      ]
+    },
+    {
+      "query": "Toshkent botanika bogʻi",
+      "language": "uz-Latn",
+      "expected_any": [
+        "botanika bog",
+        "ботаника боғ",
+        "ботанический сад",
+        "Botanical Garden"
+      ]
+    },
+    {
+      "query": "Ming O‘rik",
+      "language": "uz-Latn",
+      "expected_any": [
+        "Ming O‘rik",
+        "Ming Oʻrik",
+        "Ming O'rik",
+        "Минг Ўрик",
+        "Минг Урик"
+      ]
+    },
+    {
+      "query": "Чилонзор тумани",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Чилонзор тумани",
+        "Chilonzor tumani",
+        "Чиланзарский район",
+        "Chilanzar District"
+      ]
+    },
+    {
+      "query": "Алишер Навоий кўчаси",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Навоий кўчаси",
+        "Навои улица",
+        "улица Алишера Навои",
+        "Navoiy ko",
+        "Navoi Street"
+      ]
+    },
+    {
+      "query": "Тошкент ҳайвонот боғи",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "ҳайвонот боғ",
+        "hayvonot bog",
+        "Ташкентский зоопарк",
+        "Tashkent Zoo"
+      ]
+    },
+    {
+      "query": "Қўйлиқ бозори",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Қўйлиқ бозор",
+        "Qo'yliq bozor",
+        "Qo‘yliq bozor",
+        "базар Куйлюк",
+        "Kuylyuk Bazaar"
+      ]
+    },
+    {
+      "query": "Шаҳристон метро бекати",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Шаҳристон",
+        "Шахристан",
+        "Shahriston",
+        "Shakhristan"
+      ]
+    },
+    {
+      "query": "Миллий боғ",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Миллий боғ",
+        "Milliy bog",
+        "Национальный парк",
+        "National Park"
+      ]
+    },
+    {
+      "query": "Ўзбекистон меҳмонхонаси",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Ўзбекистон меҳмонхонаси",
+        "гостиница Узбекистан",
+        "Hotel Uzbekistan",
+        "Oʻzbekiston mehmonxonasi",
+        "O‘zbekiston mehmonxonasi"
+      ]
+    },
+    {
+      "query": "Бодомзор",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Бодомзор",
+        "Бадамзар",
+        "Bodomzor"
+      ]
+    },
+    {
+      "query": "Эски Жўва",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Эски Жўва",
+        "Эски Жува",
+        "Eski Joʻva",
+        "Eski Jo‘va",
+        "Eski Juva"
+      ]
+    },
+    {
+      "query": "Мирзо Улуғбек тумани",
+      "language": "uz-Cyrl",
+      "expected_any": [
+        "Мирзо Улуғбек тумани",
+        "Мирзо-Улугбекский район",
+        "Mirzo Ulug‘bek tumani",
+        "Mirzo Ulugʻbek tumani",
+        "Mirzo Ulugbek District"
+      ]
+    },
+    {
+      "query": "Ташкент Южный вокзал",
+      "language": "ru",
+      "expected_any": [
+        "Южный вокзал",
+        "Ташкент-Южный",
+        "Janubiy vokzal",
+        "Tashkent South",
+        "Жанубий вокзал"
+      ]
+    },
+    {
+      "query": "Северный вокзал",
+      "language": "ru",
+      "expected_any": [
+        "Северный вокзал",
+        "Центральный вокзал",
+        "Toshkent Markaziy",
+        "Tashkent Central",
+        "Тошкент Марказий"
+      ]
+    },
+    {
+      "query": "Мечеть Минор",
+      "language": "ru",
+      "expected_any": [
+        "мечеть Минор",
+        "Минор масжиди",
+        "Minor masjidi",
+        "Minor Mosque"
+      ]
+    },
+    {
+      "query": "Станция метро Космонавтов",
+      "language": "ru",
+      "expected_any": [
+        "Космонавт",
+        "Kosmonavt",
+        "Cosmonaut"
+      ]
+    },
+    {
+      "query": "Госпитальный базар",
+      "language": "ru",
+      "expected_any": [
+        "Госпитальный базар",
+        "Мирабадский рынок",
+        "Mirobod bozori",
+        "Миробод бозори",
+        "Mirobod Market"
+      ]
+    },
+    {
+      "query": "Музей истории Тимуридов",
+      "language": "ru",
+      "expected_any": [
+        "истории Темуридов",
+        "истории Тимуридов",
+        "Temuriylar tarixi",
+        "Timurid",
+        "Темурийлар тарихи"
+      ]
+    },
+    {
+      "query": "Улица Шота Руставели",
+      "language": "ru",
+      "expected_any": [
+        "Шота Руставели",
+        "Shota Rustaveli"
+      ]
+    },
+    {
+      "query": "Хумо Арена",
+      "language": "ru",
+      "expected_any": [
+        "Хумо Арена",
+        "Humo Arena",
+        "Ҳумо Арена"
+      ]
+    },
+    {
+      "query": "Площадь Дружбы народов",
+      "language": "ru",
+      "expected_any": [
+        "площадь Дружбы народов",
+        "Xalqlar do‘stligi maydoni",
+        "Xalqlar doʻstligi maydoni",
+        "Халқлар дўстлиги майдони",
+        "Friendship of Peoples Square"
+      ]
+    },
+    {
+      "query": "Кукельдаш",
+      "language": "ru",
+      "expected_any": [
+        "Кукельдаш",
+        "Кўкалдош",
+        "Ko‘kaldosh",
+        "Koʻkaldosh",
+        "Kukeldash"
+      ]
+    },
+    {
+      "query": "Сергели район",
+      "language": "ru",
+      "expected_any": [
+        "Сергелийский район",
+        "Сергели тумани",
+        "Sergeli tumani",
+        "Sergeli District"
+      ]
+    },
+    {
+      "query": "Ташкентский цирк",
+      "language": "ru",
+      "expected_any": [
+        "Ташкентский цирк",
+        "Toshkent sirki",
+        "Тошкент цирки",
+        "Tashkent Circus",
+        "Узбекгосцирк"
+      ]
+    },
+    {
+      "query": "Театр имени Алишера Навои",
+      "language": "ru",
+      "expected_any": [
+        "театр оперы и балета",
+        "театр имени Алишера Навои",
+        "Navoiy nomidagi",
+        "Navoi Theatre",
+        "Navoi Theater",
+        "Навоий номидаги"
+      ]
+    },
+    {
+      "query": "Улица Афросиаб",
+      "language": "ru",
+      "expected_any": [
+        "Афросиаб",
+        "Afrosiyob",
+        "Афросиёб"
+      ]
+    },
+    {
+      "query": "Magic City",
+      "language": "en",
+      "expected_any": [
+        "Magic City",
+        "Мэджик Сити"
+      ]
+    },
+    {
+      "query": "Tashkent City Mall",
+      "language": "en",
+      "expected_any": [
+        "Tashkent City Mall",
+        "Ташкент Сити Молл"
+      ]
+    },
+    {
+      "query": "Tashkent City Park",
+      "language": "en",
+      "expected_any": [
+        "Tashkent City Park",
+        "Tashkent City bog",
+        "парк Ташкент Сити"
+      ]
+    },
+    {
+      "query": "State Museum of History of Uzbekistan",
+      "language": "en",
+      "expected_any": [
+        "History of Uzbekistan",
+        "истории Узбекистана",
+        "O‘zbekiston tarixi",
+        "Oʻzbekiston tarixi",
+        "Ўзбекистон тарихи"
+      ]
+    },
+    {
+      "query": "Central Asian Plov Center",
+      "language": "en",
+      "expected_any": [
+        "Plov Center",
+        "Plov Centre",
+        "Besh Qozon",
+        "Beshqozon",
+        "Беш Қозон",
+        "центр плова"
+      ]
+    },
+    {
+      "query": "Tashkent Polytechnic Museum",
+      "language": "en",
+      "expected_any": [
+        "Polytechnic Museum",
+        "политехнический музей",
+        "politexnika muzeyi",
+        "политехника музейи"
+      ]
+    },
+    {
+      "query": "Uzexpocentre",
+      "language": "en",
+      "expected_any": [
+        "Uzexpocentre",
+        "Uzexpocenter",
+        "O‘zekspomarkaz",
+        "Oʻzekspomarkaz",
+        "Узэкспоцентр"
+      ]
+    },
+    {
+      "query": "Hilton Tashkent City",
+      "language": "en",
+      "expected_any": [
+        "Hilton Tashkent",
+        "Хилтон Ташкент"
+      ]
+    },
+    {
+      "query": "Oybek metro station",
+      "language": "en",
+      "expected_any": [
+        "Oybek",
+        "Ойбек"
+      ]
+    },
+    {
+      "query": "Yakkasaray District",
+      "language": "en",
+      "expected_any": [
+        "Yakkasaray",
+        "Yakkasaroy",
+        "Яккасарай",
+        "Яккасарой"
+      ]
+    },
+    {
+      "query": "Tashkent Museum of Applied Arts",
+      "language": "en",
+      "expected_any": [
+        "Applied Arts",
+        "прикладного искусства",
+        "amaliy san’at",
+        "amaliy sanʼat",
+        "амалий санъат"
+      ]
+    },
+    {
+      "query": "Tashkent International School",
+      "language": "en",
+      "expected_any": [
+        "Tashkent International School",
+        "Ташкентская международная школа",
+        "Toshkent xalqaro maktabi"
+      ]
+    }
+  ],
+  "sa-riyadh-ruh": [
+    {
+      "query": "قصر المصمك",
+      "language": "ar",
+      "expected_any": [
+        "المصمك",
+        "المسمك",
+        "Masmak"
+      ]
+    },
+    {
+      "query": "المتحف الوطني السعودي",
+      "language": "ar",
+      "expected_any": [
+        "المتحف الوطني",
+        "National Museum"
+      ]
+    },
+    {
+      "query": "برج المملكة",
+      "language": "ar",
+      "expected_any": [
+        "برج المملكة",
+        "مركز المملكة",
+        "Kingdom Centre",
+        "Kingdom Center",
+        "Kingdom Tower"
+      ]
+    },
+    {
+      "query": "برج الفيصلية",
+      "language": "ar",
+      "expected_any": [
+        "الفيصلية",
+        "Faisaliah",
+        "Faisaliyah"
+      ]
+    },
+    {
+      "query": "مركز الملك عبدالعزيز التاريخي",
+      "language": "ar",
+      "expected_any": [
+        "مركز الملك عبد العزيز التاريخي",
+        "مركز الملك عبدالعزيز التاريخي",
+        "King Abdulaziz Historical"
+      ]
+    },
+    {
+      "query": "جامع الإمام تركي بن عبدالله",
+      "language": "ar",
+      "expected_any": [
+        "الإمام تركي بن عبدالله",
+        "الإمام تركي بن عبد الله",
+        "Imam Turki bin Abdullah",
+        "Grand Mosque of Riyadh"
+      ]
+    },
+    {
+      "query": "مطار الملك خالد الدولي",
+      "language": "ar",
+      "expected_any": [
+        "مطار الملك خالد",
+        "King Khalid International Airport"
+      ]
+    },
+    {
+      "query": "جامعة الملك سعود",
+      "language": "ar",
+      "expected_any": [
+        "جامعة الملك سعود",
+        "King Saud University"
+      ]
+    },
+    {
+      "query": "جامعة الأميرة نورة",
+      "language": "ar",
+      "expected_any": [
+        "جامعة الأميرة نورة",
+        "Princess Nourah",
+        "Princess Noura"
+      ]
+    },
+    {
+      "query": "مستشفى الملك فيصل التخصصي",
+      "language": "ar",
+      "expected_any": [
+        "مستشفى الملك فيصل التخصصي",
+        "King Faisal Specialist"
+      ]
+    },
+    {
+      "query": "محطة قطار الرياض",
+      "language": "ar",
+      "expected_any": [
+        "محطة قطار الرياض",
+        "محطة الرياض",
+        "Riyadh Railway Station",
+        "Riyadh Train Station"
+      ]
+    },
+    {
+      "query": "منتزه الملك عبدالله",
+      "language": "ar",
+      "expected_any": [
+        "منتزه الملك عبدالله",
+        "حديقة الملك عبدالله",
+        "منتزه الملك عبد الله",
+        "حديقة الملك عبد الله",
+        "King Abdullah Park"
+      ]
+    },
+    {
+      "query": "سوق الزل",
+      "language": "ar",
+      "expected_any": [
+        "سوق الزل",
+        "Souq Al Zal",
+        "Souk Al Zal",
+        "Al Zal Market"
+      ]
+    },
+    {
+      "query": "طريق الملك فهد",
+      "language": "ar",
+      "expected_any": [
+        "طريق الملك فهد",
+        "King Fahd Road",
+        "King Fahad Road"
+      ]
+    },
+    {
+      "query": "شارع التحلية",
+      "language": "ar",
+      "expected_any": [
+        "التحلية",
+        "شارع الأمير محمد بن عبد العزيز",
+        "شارع الأمير محمد بن عبدالعزيز",
+        "Tahlia",
+        "Tahliyah"
+      ]
+    },
+    {
+      "query": "حي الملز",
+      "language": "ar",
+      "expected_any": [
+        "الملز",
+        "Al Malaz",
+        "Al-Malaz"
+      ]
+    },
+    {
+      "query": "حي النرجس",
+      "language": "ar",
+      "expected_any": [
+        "النرجس",
+        "Al Narjis",
+        "An Narjis",
+        "Al-Narjis"
+      ]
+    },
+    {
+      "query": "حي السفارات",
+      "language": "ar",
+      "expected_any": [
+        "السفارات",
+        "Diplomatic Quarter",
+        "As Safarat"
+      ]
+    },
+    {
+      "query": "حي الياسمين",
+      "language": "ar",
+      "expected_any": [
+        "الياسمين",
+        "Al Yasmin",
+        "Al-Yasmin",
+        "Al Yasmeen"
+      ]
+    },
+    {
+      "query": "حي العليا",
+      "language": "ar",
+      "expected_any": [
+        "العليا",
+        "Al Olaya",
+        "Al-Olaya",
+        "Al Ulaya"
+      ]
+    },
+    {
+      "query": "الدرعية",
+      "language": "ar",
+      "expected_any": [
+        "الدرعية",
+        "Diriyah",
+        "Dir'iyah"
+      ]
+    },
+    {
+      "query": "وادي حنيفة",
+      "language": "ar",
+      "expected_any": [
+        "وادي حنيفة",
+        "Wadi Hanifa",
+        "Wadi Hanifah"
+      ]
+    },
+    {
+      "query": "حديقة الحيوان بالرياض",
+      "language": "ar",
+      "expected_any": [
+        "حديقة الحيوان",
+        "Riyadh Zoo"
+      ]
+    },
+    {
+      "query": "غرناطة مول",
+      "language": "ar",
+      "expected_any": [
+        "غرناطة مول",
+        "مركز غرناطة",
+        "Granada Mall",
+        "Granada Center"
+      ]
+    },
+    {
+      "query": "مكتبة الملك فهد الوطنية",
+      "language": "ar",
+      "expected_any": [
+        "مكتبة الملك فهد",
+        "King Fahad National Library",
+        "King Fahd National Library"
+      ]
+    },
+    {
+      "query": "الرياض بارك",
+      "language": "ar",
+      "expected_any": [
+        "الرياض بارك",
+        "Riyadh Park"
+      ]
+    },
+    {
+      "query": "مركز الملك عبدالله المالي",
+      "language": "ar",
+      "expected_any": [
+        "مركز الملك عبدالله المالي",
+        "مركز الملك عبد الله المالي",
+        "King Abdullah Financial District",
+        "KAFD"
+      ]
+    },
+    {
+      "query": "الرياض جاليري",
+      "language": "ar",
+      "expected_any": [
+        "الرياض جاليري",
+        "الرياض غاليري",
+        "Riyadh Gallery"
+      ]
+    },
+    {
+      "query": "Al Murabba Palace",
+      "language": "en",
+      "expected_any": [
+        "Murabba Palace",
+        "Murabba Historical Palace",
+        "قصر المربع"
+      ]
+    },
+    {
+      "query": "Riyadh Front",
+      "language": "en",
+      "expected_any": [
+        "Riyadh Front",
+        "واجهة الرياض",
+        "ROSHN Front",
+        "واجهة روشن"
+      ]
+    },
+    {
+      "query": "Boulevard Riyadh City",
+      "language": "en",
+      "expected_any": [
+        "Boulevard City",
+        "Boulevard Riyadh",
+        "بوليفارد الرياض",
+        "بوليفارد سيتي"
+      ]
+    },
+    {
+      "query": "Boulevard World",
+      "language": "en",
+      "expected_any": [
+        "Boulevard World",
+        "بوليفارد وورلد",
+        "بوليفارد ورلد"
+      ]
+    },
+    {
+      "query": "King Salman Park",
+      "language": "en",
+      "expected_any": [
+        "King Salman Park",
+        "حديقة الملك سلمان"
+      ]
+    },
+    {
+      "query": "King Saud Medical City",
+      "language": "en",
+      "expected_any": [
+        "King Saud Medical City",
+        "مدينة الملك سعود الطبية"
+      ]
+    },
+    {
+      "query": "King Fahad Medical City",
+      "language": "en",
+      "expected_any": [
+        "King Fahad Medical City",
+        "King Fahd Medical City",
+        "مدينة الملك فهد الطبية"
+      ]
+    },
+    {
+      "query": "King Abdulaziz Road",
+      "language": "en",
+      "expected_any": [
+        "King Abdulaziz Road",
+        "King Abdul Aziz Road",
+        "طريق الملك عبدالعزيز",
+        "طريق الملك عبد العزيز"
+      ]
+    },
+    {
+      "query": "Northern Ring Road",
+      "language": "en",
+      "expected_any": [
+        "Northern Ring",
+        "North Ring",
+        "الدائري الشمالي"
+      ]
+    },
+    {
+      "query": "Eastern Ring Road",
+      "language": "en",
+      "expected_any": [
+        "Eastern Ring",
+        "East Ring",
+        "الدائري الشرقي"
+      ]
+    },
+    {
+      "query": "Al Batha",
+      "language": "en",
+      "expected_any": [
+        "Al Batha",
+        "Al-Batha",
+        "البطحاء"
+      ]
+    },
+    {
+      "query": "Al Nakheel Mall",
+      "language": "en",
+      "expected_any": [
+        "Nakheel Mall",
+        "Nakhil Mall",
+        "النخيل مول"
+      ]
+    },
+    {
+      "query": "Al Rajhi Grand Mosque",
+      "language": "en",
+      "expected_any": [
+        "Al Rajhi Mosque",
+        "Al Rajhi Grand Mosque",
+        "Al-Rajhi Grand Mosque",
+        "جامع الراجحي",
+        "جامع سليمان الراجحي"
+      ]
+    },
+    {
+      "query": "Riyadh International Convention and Exhibition Center",
+      "language": "en",
+      "expected_any": [
+        "Riyadh International Convention",
+        "Riyadh International Exhibition",
+        "مركز الرياض الدولي للمؤتمرات"
+      ]
+    },
+    {
+      "query": "Qasr Al Hokm station",
+      "language": "en",
+      "expected_any": [
+        "Qasr Al Hokm",
+        "Qasr Al-Hukm",
+        "Qasr Al Hokom",
+        "قصر الحكم"
+      ]
+    },
+    {
+      "query": "Olaya Street",
+      "language": "en",
+      "expected_any": [
+        "Olaya Street",
+        "Ulaya Street",
+        "شارع العليا"
+      ]
+    },
+    {
+      "query": "King Fahd Sports City",
+      "language": "en",
+      "expected_any": [
+        "King Fahd Sports City",
+        "King Fahd International Stadium",
+        "King Fahad International Stadium",
+        "استاد الملك فهد",
+        "مدينة الملك فهد الرياضية"
+      ]
+    },
+    {
+      "query": "Al Awwal Park",
+      "language": "en",
+      "expected_any": [
+        "Al Awwal Park",
+        "Al-Awwal Park",
+        "الأول بارك",
+        "الاول بارك"
+      ]
+    },
+    {
+      "query": "King Abdulaziz Public Library",
+      "language": "en",
+      "expected_any": [
+        "King Abdulaziz Public Library",
+        "King Abdul Aziz Public Library",
+        "مكتبة الملك عبدالعزيز العامة",
+        "مكتبة الملك عبد العزيز العامة"
+      ]
+    },
+    {
+      "query": "Wadi Namar",
+      "language": "en",
+      "expected_any": [
+        "Wadi Namar",
+        "Wadi Namer",
+        "وادي نمار"
+      ]
+    },
+    {
+      "query": "At Turaif District",
+      "language": "en",
+      "expected_any": [
+        "At Turaif",
+        "At-Turaif",
+        "Al Turaif",
+        "الطريف"
+      ]
+    },
+    {
+      "query": "King Khalid Grand Mosque",
+      "language": "en",
+      "expected_any": [
+        "King Khalid Grand Mosque",
+        "King Khaled Grand Mosque",
+        "جامع الملك خالد"
+      ]
+    }
+  ]
+}

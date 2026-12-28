@@ -28,7 +28,6 @@ const MAX_FILE: u64 = 128 * 1024 * 1024;
 const MAX_NODES: usize = 500_000;
 const MAX_EDGES: usize = 1_500_000;
 const MAX_SITE_LINKS: usize = 40_000;
-const MAX_SOURCE_COORDS: usize = 2_000_000;
 const MAX_LOCAL: usize = 4096;
 const WALK_RADIUS: f64 = 850.;
 const MAX_WALK_CM: u32 = 80_000;
@@ -353,7 +352,10 @@ pub fn build(
         match r.kind.as_str() {
             "node" => {
                 if let Some(c) = point(&r).filter(|c| g.contains(*c) && in_bounds(bounds, *c)) {
-                    ensure!(coords.len() < MAX_SOURCE_COORDS, "partition access source");
+                    ensure!(
+                        coords.len() < g.region().source_node_limit(),
+                        "partition access source"
+                    );
                     coords.insert(
                         id,
                         SourceNode {

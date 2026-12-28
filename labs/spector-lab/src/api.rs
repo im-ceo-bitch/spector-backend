@@ -64,6 +64,9 @@ pub fn router_with_spatial(store: Store, auth: Auth, network: SharedNetwork) -> 
         .with_state(store);
     Router::new()
         .route("/", get(index))
+        .route("/maps-host.html", get(maps_host))
+        .route("/assets/maps.js", get(maps_js))
+        .route("/assets/maps.css", get(maps_css))
         .route("/assets/app.js", get(app_js))
         .route("/assets/locales.js", get(locales_js))
         .route("/assets/contracts.js", get(contracts_js))
@@ -120,17 +123,29 @@ async fn require_auth(State(auth): State<Auth>, req: Request, next: Next) -> Res
     next.run(req).await
 }
 async fn security_headers(req: Request, next: Next) -> Response {
+    let path = req.uri().path();
+    let host = path == "/maps-host.html";
+    let shell = path == "/";
     let mut r = next.run(req).await;
     let headers = r.headers_mut();
     for (name, value) in [
         ("cache-control", "private, no-store"),
         (
             "content-security-policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            if host {
+                // Only an opaque, script-only sandbox can start the pinned local
+                // renderer. The map runtime uses inline modules, workers and RTL
+                // WebAssembly. No HTTP, socket, local Lab or navigation privileges.
+                "default-src 'none'; sandbox allow-scripts; frame-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src blob: data:; connect-src blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+            } else if shell {
+                "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+            } else {
+                "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+            },
         ),
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
-        ("x-frame-options", "DENY"),
+        ("x-frame-options", if host { "SAMEORIGIN" } else { "DENY" }),
         (
             "permissions-policy",
             "camera=(), microphone=(), geolocation=()",
@@ -150,6 +165,24 @@ async fn index() -> Response {
     asset(
         "text/html; charset=utf-8",
         include_str!("../../../labs/spector-mobility-lab/index.html"),
+    )
+}
+async fn maps_host() -> Response {
+    asset(
+        "text/html; charset=utf-8",
+        include_str!("../../spector-mobility-lab/maps-host.html"),
+    )
+}
+async fn maps_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../spector-mobility-lab/src/maps.js"),
+    )
+}
+async fn maps_css() -> Response {
+    asset(
+        "text/css; charset=utf-8",
+        include_str!("../../spector-mobility-lab/src/maps.css"),
     )
 }
 async fn app_js() -> Response {
@@ -578,6 +611,8 @@ mod tests {
             ("replay.js", "text/javascript"),
             ("twin.css", "text/css"),
             ("overview.js", "text/javascript"),
+            ("maps.js", "text/javascript"),
+            ("maps.css", "text/css"),
             ("CupertinoIcons.ttf", "font/ttf"),
             ("inter.woff2", "font/woff2"),
             ("noto-sans-arabic.woff2", "font/woff2"),
@@ -619,6 +654,39 @@ mod tests {
             );
         }
     }
+    #[tokio::test]
+    async fn only_the_map_host_accepts_an_offline_renderer() {
+        let pool = PgPoolOptions::new()
+            .connect_lazy("postgres://lab@localhost/lab")
+            .unwrap();
+        let app = router(Store(pool), Auth::new(TOKEN).unwrap());
+        for path in ["/", "/maps-host.html", "/assets/maps.js", "/v1/lab/config"] {
+            let response = app
+                .clone()
+                .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            let headers = response.headers();
+            let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+            assert_eq!(headers[header::CACHE_CONTROL], "private, no-store");
+            if path == "/maps-host.html" {
+                assert_eq!(response.status(), StatusCode::OK);
+                assert_eq!(headers[header::X_FRAME_OPTIONS], "SAMEORIGIN");
+                assert!(csp.contains("sandbox allow-scripts;"));
+                assert!(csp.contains("frame-src blob:;"));
+                assert!(csp.contains("connect-src blob: data:;"));
+                assert!(csp.contains("frame-ancestors 'self'"));
+                assert!(!csp.contains("allow-same-origin"));
+                assert!(!csp.contains("https:"));
+            } else {
+                assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY");
+                assert_eq!(csp.contains("frame-src 'self'"), path == "/");
+                assert!(csp.contains("frame-ancestors 'none'"));
+                assert!(!csp.contains("blob:") && !csp.contains("unsafe"));
+            }
+        }
+    }
+
     #[tokio::test]
     async fn token_boundary_and_static_shell() {
         let pool = PgPoolOptions::new()

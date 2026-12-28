@@ -13,8 +13,6 @@ use spector_map_data::{
 use spector_road_graph::{model::Coordinate, storage, RoadGraph};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-const MAX_NODES: usize = 2_000_000;
-const MAX_WAYS: usize = 300_000;
 const MAX_REFS: usize = 6_000_000;
 const MAX_RELATIONS: usize = 100_000;
 const MAX_GEOMETRY_REFS: usize = 4096;
@@ -452,7 +450,7 @@ fn push(
         return Ok(());
     }
     ensure!(
-        places.len() < MAX_PLACES,
+        places.len() < place_limit(graph.region()),
         "gazetteer place budget exceeded; split the region"
     );
     *total_text = total_text
@@ -530,7 +528,7 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
             "node" => {
                 stats.source_nodes += 1;
                 ensure!(
-                    stats.source_nodes <= MAX_NODES,
+                    stats.source_nodes <= graph.region().source_node_limit(),
                     "source node budget exceeded"
                 );
                 let position = coordinate(&r);
@@ -553,7 +551,10 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
             }
             "way" => {
                 stats.source_ways += 1;
-                ensure!(stats.source_ways <= MAX_WAYS, "source way budget exceeded");
+                ensure!(
+                    stats.source_ways <= graph.region().source_way_limit(),
+                    "source way budget exceeded"
+                );
                 let id = r.id.parse::<i64>()?;
                 refs_count = refs_count
                     .checked_add(r.references.len())
@@ -587,7 +588,7 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
                     } else if area_like(&r.properties) {
                         ensure!(
                             pending_ways.len() + pending_relations.len() + places.len()
-                                < MAX_PLACES,
+                                < place_limit(graph.region()),
                             "gazetteer candidate budget exceeded"
                         );
                         pending_text = pending_text
@@ -615,7 +616,7 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
                     if let Some(p) = draft(&r, false, locales) {
                         ensure!(
                             pending_ways.len() + pending_relations.len() + places.len()
-                                < MAX_PLACES,
+                                < place_limit(graph.region()),
                             "gazetteer candidate budget exceeded"
                         );
                         if r.references.len() <= MAX_GEOMETRY_REFS {
@@ -632,7 +633,8 @@ pub fn build(snapshot: &Snapshot, dataset: &str, graph: &RoadGraph) -> Result<Ar
             _ => {}
         }
         ensure!(
-            places.len() + pending_ways.len() + pending_relations.len() <= MAX_PLACES,
+            places.len() + pending_ways.len() + pending_relations.len()
+                <= place_limit(graph.region()),
             "gazetteer candidate budget exceeded"
         );
         ensure!(

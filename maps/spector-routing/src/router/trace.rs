@@ -20,6 +20,11 @@ pub struct Candidate {
 }
 
 impl Candidate {
+    /// Offset from the start of this directed segment, in [0, 1].
+    pub fn fraction(&self) -> f64 {
+        self.snap.fraction
+    }
+
     /// Same canonical fractions as directed stops. A junction is not a
     /// verified directed origin for reuse by the ETA engine.
     pub fn is_interior(&self) -> bool {
@@ -34,6 +39,8 @@ pub struct Path {
     pub edges: Vec<u32>,
     pub geometry: Vec<Coordinate>,
     pub distance_m: f64,
+    /// Static speed model on the actual traversed portions, without GPS offsets.
+    pub baseline_duration_s: f64,
 }
 
 /// One budget across all pairs of candidates in a tracking update.
@@ -46,6 +53,11 @@ pub struct TraceBudget {
 }
 
 impl Router<'_> {
+    /// Distinguishes endings of one edge with different legal continuations.
+    pub(crate) fn trace_state(&self, before: &[u32], edge: u32) -> Result<u32, RouteError> {
+        self.entered_history(before, edge)
+    }
+
     fn edge_bearing(&self, id: u32) -> f64 {
         let edge = self.edge(id);
         self.node(edge.from).bearing_deg(self.node(edge.to))
@@ -178,11 +190,20 @@ impl Walks<'_, '_> {
             geometry.push(self.router.node(self.router.edge(id).to));
         }
         geometry.push(self.target.to);
+        let baseline_duration_s = self
+            .edges
+            .iter()
+            .zip(geometry.windows(2))
+            .map(|(&edge, ends)| {
+                Metrics::new(ends[0], ends[1], self.router.edge(edge).baseline_speed_kmh).time_s
+            })
+            .sum();
         geometry.dedup();
         self.paths.push(Path {
             edges: self.edges.clone(),
             geometry,
             distance_m,
+            baseline_duration_s,
         });
         Ok(())
     }

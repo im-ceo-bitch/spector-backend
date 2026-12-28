@@ -234,11 +234,19 @@ impl TrafficGraph {
     /// breaks continuity. The caller must provide an untruncated window from a
     /// single authorized tenant, data mode and region. Graph-bound validation
     /// supplements upstream scope isolation, which coordinates alone cannot prove.
-    pub fn build(
+    pub fn build(&self, tenant: TenantId, as_of_ms: i64, records: Vec<Record>) -> Result<Snapshot> {
+        self.build_supported(tenant, as_of_ms, records, |_, _, _| true)
+    }
+
+    /// Additional opt-in evidence filter. It may veto an otherwise valid
+    /// measured pair, never add a speed, change its identity or relax the
+    /// distinct-vehicle threshold. Keep the complete window for continuity.
+    pub fn build_supported(
         &self,
         tenant: TenantId,
         as_of_ms: i64,
         mut records: Vec<Record>,
+        supports: impl Fn(&Record, &Record, u32) -> bool,
     ) -> Result<Snapshot> {
         let start = as_of_ms
             .checked_sub(WINDOW_MS)
@@ -279,7 +287,10 @@ impl TrafficGraph {
             }
             let candidates = self.candidates(r)?;
             if let Some((p, snaps)) = previous.take() {
-                if let Some((edge_id, speed)) = self.pair(p, &snaps, r, &candidates) {
+                if let Some((edge_id, speed)) = self
+                    .pair(p, &snaps, r, &candidates)
+                    .filter(|(id, _)| supports(p, r, *id))
+                {
                     probes
                         .entry(edge_id)
                         .or_default()

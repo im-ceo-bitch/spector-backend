@@ -160,3 +160,7 @@ impl Engine<'_> {
         })
     }
 }
+
+/// Selection consumers can reuse the exact route and navigation types that
+/// validate geocoded stops. A preview carries no authority to board a passenger.
+pub use spector_routing::{navigation, RouteError, Router};

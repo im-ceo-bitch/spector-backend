@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Spector Maps</title>
+<style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block;overflow:hidden}</style>
+<iframe id="mapsViewer" title="Spector Maps" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+<script>
+'use strict';
+// This document has an opaque origin. It cannot read the Lab or set cookies.
+// The selected bytes are checked in this process before creating a document.
+const channel='spector.maps.qa.v1';
+const pinned='4cf9a741d43f71fb5b60b7aca308d7758b1bf53c7249484e26db1841d5783d1a';
+const navigationPin='4f205d2d12c8aeb27f012f0d06a6be7ae913cda908d3aeb941953271af244b8d';
+const frame=document.getElementById('mapsViewer');
+let url='',busy=false;
+const packaged=location.protocol==='blob:'&&location.origin==='null';
+const tell=payload=>parent.postMessage({channel,...payload},packaged?'*':location.origin);
+async function openSnapshot(file){
+  if(busy||!(file instanceof Blob))return;
+  busy=true;
+  try{
+    if(!file.size||file.size>256*1024**2)throw Error();
+    const bytes=await file.arrayBuffer();
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+    if(hex!==pinned&&hex!==navigationPin)throw Error();
+    url=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
+    tell({type:'verified',hash:hex});
+    frame.src=url;
+  }catch{
+    tell({type:'rejected'});
+  }
+}
+addEventListener('message',event=>{
+  const m=event.data;
+  if(m?.channel!==channel)return;
+  if(parent!==window&&event.source===parent&&event.origin===location.origin){
+    if(m.type==='open')void openSnapshot(m.file);
+    if(url&&m.type==='set')frame.contentWindow.postMessage({channel,type:'set',region:m.region,dark:m.dark,focus:m.focus},'*');
+  }else if(url&&event.source===frame.contentWindow&&event.origin==='null'){
+    if(m.type==='ready')tell({type:'ready'});
+    if(m.type==='state'){
+      const {region,dark,zoom,selection}=m;
+      tell({type:'state',region,dark,zoom,selection});
+    }
+  }
+});
+addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url)});
+if(parent!==window)tell({type:'host'});
+</script>
+</html>

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/assets/experiment.css">
   <link rel="stylesheet" href="/assets/performance.css">
   <link rel="stylesheet" href="/assets/evidence.css">
+  <link rel="stylesheet" href="/assets/maps.css">
   <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
@@ -52,6 +53,7 @@
           <button type="button" data-view="performance" class="nav"><i class="ci" aria-hidden="true">&#xf89a;</i><span class="nav-full" data-i="pfTitle">Performance Center</span><span class="nav-compact" data-i="pfShort">Load</span></button>
           <button type="button" data-view="history" class="nav"><i class="ci" aria-hidden="true">&#xf4be;</i><span class="nav-full" data-i="history">Run registry</span><span class="nav-compact" data-i="shorthistory">Runs</span><span id="nav-count" class="nav-count">0</span></button>
           <button type="button" data-view="report" class="nav"><i class="ci" aria-hidden="true">&#xf638;</i><span class="nav-full" data-i="evTitle">Evidence Center</span><span class="nav-compact" data-i="pfProof">Proof</span></button>
+          <button type="button" data-view="maps" class="nav"><i class="ci" aria-hidden="true">&#xf456;</i><span class="nav-full" data-mq="title">Map review</span><span class="nav-compact" data-mq="short">Maps</span></button>
         </nav>
         <div class="sidebar-bottom">
           <div class="engine-title"><i class="ci" aria-hidden="true">&#xf89a;</i><strong data-i="engineTitle">Lab engine</strong></div>
@@ -644,6 +646,71 @@
             <p id="pf-problem" role="alert"></p>
             <button type="button" id="pf-confirm" class="primary" data-i="pfStart" disabled></button>
           </dialog>
+        </section>
+        <section id="maps-view" class="view" hidden>
+          <div class="page-heading">
+            <div><h1 data-mq="title">Map review</h1><p class="muted" data-mq="subtitle"></p></div>
+            <button type="button" id="mapsClose" class="secondary" data-mq="close" hidden></button>
+          </div>
+          <div id="mapsTools" class="maps-row" hidden>
+            <label for="mapsRegion" class="sr" data-mq="region"></label>
+            <select id="mapsRegion">
+              <option value="uz-tashkent" data-mq="tashkent"></option>
+              <option value="sa-riyadh-ruh" data-mq="riyadh"></option>
+              <option value="sa-national" data-mq="national"></option>
+            </select>
+            <label for="mapsTheme" class="sr" data-mq="theme"></label>
+            <select id="mapsTheme"><option value="light" data-mq="light"></option><option value="dark" data-mq="dark"></option></select>
+            <bdi id="mapsZoom" class="muted"></bdi>
+            <button id="mapsExpand" type="button" class="secondary"></button>
+          </div>
+          <div id="mapsReview">
+            <div id="mapsViewport">
+              <div id="mapsLoader">
+                <svg width="60" height="60" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true">
+                  <path d="M5 14 16 9l15 5 12-5v26l-12 5-15-5-11 5zM16 9v26M31 14v26" opacity=".45"/>
+                  <path d="M24 30s9-8 9-15a9 9 0 1 0-18 0c0 7 9 15 9 15Z" fill="var(--surface)"/><circle cx="24" cy="15" r="3"/>
+                </svg>
+                <h2 id="mapsStatus" role="status"></h2>
+                <p id="mapsIntro" class="muted" data-mq="intro"></p>
+                <input id="mapsFile" type="file" accept=".html,text/html" hidden>
+                <button type="button" id="mapsChoose" class="primary" data-mq="choose"></button>
+              </div>
+            </div>
+            <div id="mapsPanel" class="panel" hidden>
+              <div class="maps-point" aria-live="polite">
+                <span class="muted small" data-mq="point"></span>
+                <h2 id="mapsName" dir="auto"></h2>
+                <bdi id="mapsCoords" dir="ltr"></bdi>
+              </div>
+              <label for="mapsCategory" data-mq="category"></label>
+              <select id="mapsCategory">
+                <option value="address" data-mq="address"></option>
+                <option value="geometry" data-mq="geometry"></option>
+                <option value="entrance" data-mq="entrance"></option>
+                <option value="label" data-mq="label"></option>
+                <option value="other" data-mq="other"></option>
+              </select>
+              <label for="mapsNote" data-mq="note"></label>
+              <textarea id="mapsNote" maxlength="500" rows="4" dir="auto" autocomplete="off" spellcheck="false"></textarea>
+              <button type="button" id="mapsSave" class="primary" data-mq="save" disabled></button>
+              <p id="mapsLimit" class="muted small" data-mq="cap" hidden></p>
+              <p class="muted small" data-mq="notice"></p>
+            </div>
+          </div>
+          <div id="mapsNotes" class="panel">
+            <div class="maps-row">
+              <h2><span data-mq="notes"></span> <bdi id="mapsCount"></bdi></h2>
+              <input type="file" id="mapsImportFile" accept=".json,application/json" hidden>
+              <button type="button" id="mapsImport" class="secondary" data-mq="load"></button>
+              <button type="button" id="mapsExport" class="secondary" data-mq="download" disabled></button>
+              <button type="button" id="mapsClear" class="quiet" data-mq="clear" disabled></button>
+            </div>
+            <p class="muted small" data-mq="privacy"></p>
+            <p id="mapsImportStatus" role="status"></p>
+            <p class="muted" id="mapsEmpty" data-mq="empty"></p>
+            <ol id="mapsList"></ol>
+          </div>
         </section>
         <section id="history-view" class="view" hidden>
           <div class="page-heading"><div><h1 data-i="history">Run registry</h1><p class="muted" data-i="historyDesc">Durable experiments stored in the dedicated Lab database.</p></div><span id="history-limit" class="badge neutral"></span></div>

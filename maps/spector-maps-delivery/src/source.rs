@@ -15,7 +15,13 @@ use spector_road_graph::{model::Coordinate, RoadGraph};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use tile_grid::Tms;
 
-const MAX_FEATURES: usize = 350_000;
+fn feature_limit(graph: &RoadGraph) -> usize {
+    if graph.region().is_legacy() {
+        350_000
+    } else {
+        650_000
+    }
+}
 const MAX_VERTICES: usize = 8_000_000;
 const MAX_REFS: usize = 6_000_000;
 const MAX_TEXT: usize = 128 * 1024 * 1024;
@@ -69,6 +75,7 @@ pub(crate) struct Feature {
     pub min_zoom: u8,
     pub osm_id: String,
     pub names: [Option<String>; 3],
+    pub number: Option<String>,
     pub names_by_locale: BTreeMap<String, String>,
     pub graph_member: Option<bool>,
     pub structure: RoadStructure,
@@ -88,6 +95,33 @@ fn clean(s: &str) -> Option<String> {
             .chars()
             .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')))
     .then(|| s.to_owned())
+}
+pub(crate) use spector_geocoding::card::valid_house_number as valid_number;
+
+fn explicit_number(tags: &Tags) -> Option<String> {
+    if matches!(tag(tags, "access"), Some("no" | "private"))
+        || matches!(
+            tag(tags, "building"),
+            Some("construction" | "demolished" | "abandoned")
+        )
+        || tag(tags, "disused") == Some("yes")
+        || tag(tags, "abandoned") == Some("yes")
+        || tag(tags, "construction").is_some_and(|c| c != "no")
+        || tags.contains_key("addr:interpolation")
+    {
+        return None;
+    }
+    let number = tag(tags, "addr:housenumber")?.trim();
+    valid_number(number).then(|| number.to_owned())
+}
+
+fn area_anchor(polygon: &MultiPolygon<f64>) -> Option<Coordinate> {
+    use geo::{Contains, InteriorPoint};
+    let point = polygon.interior_point()?;
+    if !polygon.contains(&point) {
+        return None;
+    }
+    Coordinate::new(point.x(), point.y()).ok()
 }
 fn names(t: &Tags) -> [Option<String>; 3] {
     ["name", "name:ar", "name:en"].map(|key| tag(t, key).and_then(clean))
@@ -163,6 +197,7 @@ struct Draft {
     min_zoom: u8,
     osm_id: String,
     names: [Option<String>; 3],
+    number: Option<String>,
     names_by_locale: BTreeMap<String, String>,
     graph_member: Option<bool>,
     structure: RoadStructure,
@@ -183,6 +218,11 @@ impl Draft {
             class,
             min_zoom,
             osm_id: id,
+            number: if kind == "buildings" && !locales.is_empty() {
+                explicit_number(tags)
+            } else {
+                None
+            },
             names_by_locale: if kind == "buildings" {
                 BTreeMap::new()
             } else {
@@ -225,10 +265,42 @@ struct Collector<'a> {
     text: usize,
 }
 impl Collector<'_> {
-    fn push(&mut self, d: Draft, geometry: Geometry<f64>) -> Result<()> {
+    fn push_number(&mut self, id: String, number: String, coordinate: Coordinate) -> Result<()> {
+        if self.graph.region().is_legacy() || !self.graph.region().contains(coordinate) {
+            return Ok(());
+        }
+        self.push(
+            Draft {
+                layer: "addresses",
+                class: "house_number".into(),
+                min_zoom: crate::model::NUMBER_ZOOM,
+                osm_id: id,
+                number: Some(number),
+                names: [None, None, None],
+                names_by_locale: BTreeMap::new(),
+                graph_member: None,
+                structure: RoadStructure::default(),
+                height_m: None,
+                source_attribution: None,
+            },
+            Geometry::Point(coordinate.point()),
+        )
+    }
+    fn push_area(&mut self, mut d: Draft, polygon: MultiPolygon<f64>) -> Result<()> {
+        if let Some(number) = d.number.take() {
+            if let Some(anchor) = area_anchor(&polygon) {
+                self.push_number(d.osm_id.clone(), number, anchor)?;
+            }
+        }
+        self.push(d, Geometry::MultiPolygon(polygon))
+    }
+    fn push(&mut self, mut d: Draft, geometry: Geometry<f64>) -> Result<()> {
         use geo::{CoordsIter, MapCoords};
+        if !self.graph.region().is_legacy() && matches!(d.layer, "places" | "overture_places") {
+            crate::style::clean_poi_labels(&mut d.names, &mut d.names_by_locale);
+        }
         ensure!(
-            self.features.len() < MAX_FEATURES,
+            self.features.len() < feature_limit(self.graph),
             "visual feature budget exceeded; split region"
         );
         self.vertices += geometry.coords_count();
@@ -238,6 +310,7 @@ impl Collector<'_> {
         );
         self.text += d.osm_id.len()
             + d.class.len()
+            + d.number.as_ref().map_or(0, String::len)
             + d.names.iter().flatten().map(String::len).sum::<usize>()
             + d.names_by_locale
                 .iter()
@@ -279,6 +352,7 @@ impl Collector<'_> {
             min_zoom: d.min_zoom,
             osm_id: d.osm_id,
             names: d.names,
+            number: d.number,
             names_by_locale: d.names_by_locale,
             graph_member: d.graph_member,
             structure: d.structure,
@@ -336,6 +410,7 @@ pub(crate) fn collect(
     let mut pending_text = 0usize;
     let mut nodes: HashMap<i64, Coordinate> = HashMap::new();
     let mut ways: HashMap<i64, Vec<i64>> = HashMap::new();
+    let mut node_numbers = Vec::new();
     let mut lines = Vec::<(i64, Draft)>::new();
     let mut areas = Vec::<(i64, Draft)>::new();
     let mut relations = Vec::<(Vec<Reference>, Draft)>::new();
@@ -350,7 +425,10 @@ pub(crate) fn collect(
         match r.kind.as_str() {
             "node" => {
                 stats.source_nodes += 1;
-                ensure!(stats.source_nodes <= 2_000_000, "node budget exceeded");
+                ensure!(
+                    stats.source_nodes <= graph.region().source_node_limit(),
+                    "node budget exceeded"
+                );
                 if let Some(c) = r
                     .geometry
                     .as_ref()
@@ -360,11 +438,20 @@ pub(crate) fn collect(
                     .filter(|p| graph.region().graph_contains(*p))
                 {
                     ensure!(nodes.insert(id, c).is_none(), "duplicate node");
+                    if !graph.region().is_legacy() {
+                        if let Some(number) = explicit_number(&r.properties) {
+                            pending_text += object.len() + number.len();
+                            node_numbers.push((object, number, c));
+                        }
+                    }
                 }
             }
             "way" => {
                 stats.source_ways += 1;
-                ensure!(stats.source_ways <= 300_000, "way budget exceeded");
+                ensure!(
+                    stats.source_ways <= graph.region().source_way_limit(),
+                    "way budget exceeded"
+                );
                 let points = r
                     .references
                     .iter()
@@ -470,6 +557,7 @@ pub(crate) fn collect(
         {
             pending_text += d.osm_id.len()
                 + d.class.len()
+                + d.number.as_ref().map_or(0, String::len)
                 + d.names.iter().flatten().map(String::len).sum::<usize>()
                 + d.names_by_locale
                     .iter()
@@ -477,7 +565,9 @@ pub(crate) fn collect(
                     .sum::<usize>();
         }
         ensure!(
-            pending_text <= MAX_TEXT && lines.len() + areas.len() + relations.len() <= MAX_FEATURES,
+            pending_text <= MAX_TEXT
+                && lines.len() + areas.len() + relations.len() + node_numbers.len()
+                    <= feature_limit(graph),
             "visual candidate budget exceeded"
         );
         Ok(())
@@ -490,6 +580,9 @@ pub(crate) fn collect(
         vertices: 0,
         text: 0,
     };
+    for (id, number, coordinate) in node_numbers {
+        collector.push_number(id, number, coordinate)?;
+    }
     // Valid multipolygon outer ways must not be painted twice in the same layer.
     let mut covered = HashSet::new();
     for (refs, d) in relations {
@@ -499,7 +592,7 @@ pub(crate) fn collect(
                     covered.insert((d.layer, r.id.parse::<i64>()?));
                 }
             }
-            collector.push(d, Geometry::MultiPolygon(p))?;
+            collector.push_area(d, p)?;
         } else {
             stats.skipped_invalid_geometry += 1;
         }
@@ -509,7 +602,7 @@ pub(crate) fn collect(
             continue;
         }
         if let Some(p) = way_polygon(&ways[&id], &nodes) {
-            collector.push(d, Geometry::MultiPolygon(MultiPolygon(vec![p])))?;
+            collector.push_area(d, MultiPolygon(vec![p]))?;
         } else {
             stats.skipped_invalid_geometry += 1;
         }
@@ -553,6 +646,7 @@ pub(crate) fn collect(
         collector.push(
             Draft {
                 layer: "places",
+                number: None,
                 class: class.into(),
                 min_zoom,
                 osm_id: p.id.clone(),
@@ -575,6 +669,7 @@ pub(crate) fn collect(
                 collector.push(
                     Draft {
                         layer: "overture_places",
+                        number: None,
                         class,
                         min_zoom: 14,
                         osm_id: r.id.clone(),
@@ -614,6 +709,51 @@ pub(crate) fn collect(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn house_number_filters_sensitive_malformed_and_ambiguous_tags() {
+        for ok in ["12", "17А", "2/1", "٧٣٢٤", "۱۲۳", "5-б", "026A"] {
+            assert_eq!(
+                explicit_number(json!({"addr:housenumber":ok}).as_object().unwrap()).as_deref(),
+                Some(ok)
+            );
+        }
+        for bad in [
+            "",
+            "Riyadh",
+            "+998 90 123 45 67",
+            "123456789",
+            "12 Main St",
+            "3;5",
+            "1\n2",
+            "1\u{202e}2",
+            "12-",
+        ] {
+            assert!(!valid_number(bad), "{bad:?}");
+        }
+        for tags in [
+            json!({"addr:unit":"3"}),
+            json!({"addr:housenumber":"10","access":"private"}),
+            json!({"addr:housenumber":"10","addr:interpolation":"all"}),
+            json!({"addr:housenumber":"10","building":"demolished"}),
+        ] {
+            assert!(explicit_number(tags.as_object().unwrap()).is_none());
+        }
+    }
+
+    #[test]
+    fn house_number_anchor_avoids_courtyard() {
+        use geo::{Contains, Polygon};
+        let outer = Rect::new((1., 1.), (4., 4.)).to_polygon();
+        let hole = Rect::new((2., 2.), (3., 3.)).to_polygon();
+        let area = MultiPolygon(vec![Polygon::new(
+            outer.exterior().clone(),
+            vec![hole.exterior().clone()],
+        )]);
+        let p = area_anchor(&area).unwrap().point();
+        assert!(area.contains(&p) && !hole.contains(&p));
+        assert!(area_anchor(&MultiPolygon(vec![])).is_none());
+    }
 
     #[test]
     fn road_levels_keep_explicit_zero_and_unknown_separate() {

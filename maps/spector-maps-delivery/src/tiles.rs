@@ -192,6 +192,9 @@ impl<'a> Renderer<'a> {
                 add("height_m", TileValue::Double(h));
             }
             add("class", TileValue::Str(f.class.clone()));
+            if let Some(number) = &f.number {
+                add("number", TileValue::Str(number.clone()));
+            }
             for (key, name) in ["name", "name_ar", "name_en"].into_iter().zip(&f.names) {
                 if let Some(n) = name {
                     add(key, TileValue::Str(n.clone()));
@@ -262,6 +265,7 @@ mod tests {
             min_zoom: 10,
             osm_id: "way:1".into(),
             names: [None, None, None],
+            number: None,
             names_by_locale: Default::default(),
             graph_member: Some(true),
             structure: crate::source::RoadStructure {
