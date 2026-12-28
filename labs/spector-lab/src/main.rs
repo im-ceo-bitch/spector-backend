@@ -11,6 +11,7 @@ async fn main() -> Result<()> {
         matches!(env::var("SPECTOR_LAB_MODE").as_deref(), Ok("sandbox")),
         "SPECTOR_LAB_MODE must be sandbox"
     );
+    worker::validate_performance_config()?;
     tracing_subscriber::fmt()
         .with_target(false)
         .with_max_level(tracing::Level::INFO)

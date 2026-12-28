@@ -3,31 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>Spector Mobility Lab</title>
+  <meta name="color-scheme" content="light dark">
+  <title>SPECTOR Labs · Mobility Lab</title>
   <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/twin.css">
+  <link rel="stylesheet" href="/assets/experiment.css">
+  <link rel="stylesheet" href="/assets/performance.css">
+  <link rel="stylesheet" href="/assets/evidence.css">
   <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i="skip">Skip to content</a>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>SPECTOR <small>MOBILITY LAB</small></span></div>
+    <div class="brand" dir="ltr" role="img" aria-label="SPECTOR Labs"><span class="sl-symbol"><img class="sl-light" src="/assets/spector-symbol-light.png" alt=""><img class="sl-dark" src="/assets/spector-symbol-dark.png" alt=""></span><span class="sl-word"><img class="sl-light" src="/assets/spector-word-light.png" alt=""><img class="sl-dark" src="/assets/spector-word-dark.png" alt=""></span><span class="sl-labs">Labs</span></div>
     <div class="top-actions">
-      <span class="status-pill"><span id="connection-dot" class="dot"></span><span id="connection">Disconnected</span></span>
-      <button id="language" class="quiet" type="button" aria-label="Change language">العربية</button>
-      <button id="lock" class="quiet" type="button" hidden data-i="lock">Lock</button>
+      <span class="status-pill" role="status"><span id="connection-dot" class="dot"></span><span id="connection">Disconnected</span></span>
+      <button id="language" class="secondary" type="button" lang="ar">العربية</button>
+      <button id="theme" class="circle secondary" type="button" aria-label="Dark mode" aria-pressed="false"><i class="ci" aria-hidden="true">&#xf716;</i></button>
+      <button id="lock" class="circle secondary" type="button" hidden aria-label="Lock"><i class="ci" aria-hidden="true">&#xf4c8;</i></button>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <section id="gate" class="gate">
-      <div class="gate-copy">
-        <span class="eyebrow" data-i="private">PRIVATE SANDBOX</span>
-        <h1 data-i="gateTitle">Test mobility.<br>Measure what matters.</h1>
-        <p data-i="gateDesc">Run controlled experiments with the Spector Rust engine. Compare two dispatch policies under the same synthetic Saudi workload.</p>
+      <div class="gate-art">
+        <div class="gate-copy">
+          <h1 data-i="welcome">Mobility Lab</h1>
+          <p data-i="gateIntro">Compare dispatch strategies under the same synthetic demand.</p>
+        </div>
+        <div class="city-label"><i class="ci" aria-hidden="true">&#xf6f1;</i><span data-i="cityLabel">Riyadh</span></div>
+        <a class="credit" href="https://www.openstreetmap.org/copyright" dir="ltr" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
       </div>
-      <form id="connect-form" class="panel gate-form">
+      <form id="connect-form" class="gate-form">
+        <span class="round-symbol"><i class="ci" aria-hidden="true">&#xf4c9;</i></span>
         <h2 data-i="access">Access the workspace</h2>
-        <p class="muted" data-i="tokenDesc">Enter the operator token from your local Lab service. It is held in memory only.</p>
+        <p class="muted" data-i="tokenDesc"></p>
         <label for="token" data-i="token">Lab access token</label>
         <input type="password" id="token" autocomplete="off" spellcheck="false" maxlength="64" minlength="64" required dir="ltr">
         <button type="submit" class="primary" id="connect" data-i="connect">Connect to Lab</button>
@@ -35,57 +44,162 @@
     </section>
     <div id="workspace" class="workspace" hidden>
       <aside class="sidebar">
-        <span class="nav-label" data-i="workspace">WORKSPACE</span>
-        <nav aria-label="Workspace">
-          <button type="button" data-view="studio" class="nav active" aria-current="page"><span aria-hidden="true">◈</span><span data-i="studio">Simulation studio</span></button>
-          <button type="button" data-view="history" class="nav"><span aria-hidden="true">≡</span><span data-i="history">Run registry</span><span id="nav-count" class="nav-count">0</span></button>
-          <button type="button" data-view="report" class="nav"><span aria-hidden="true">▤</span><span data-i="report">Evidence</span></button>
+        <nav id="navigation" aria-label="Workspace">
+          <button type="button" data-view="overview" class="nav active" aria-current="page"><i class="ci" aria-hidden="true">&#xf805;</i><span class="nav-full" data-i="cc">Command Center</span><span class="nav-compact" data-i="shortcc">Overview</span></button>
+          <button type="button" data-view="studio" class="nav"><i class="ci" aria-hidden="true">&#xf7dc;</i><span class="nav-full" data-i="studio">Scenario Studio</span><span class="nav-compact" data-i="shortstudio">Studio</span></button>
+          <button type="button" data-view="twin" class="nav"><i class="ci" aria-hidden="true">&#xf61b;</i><span class="nav-full" data-i="dtTitle">Digital Twin</span><span class="nav-compact" data-i="dtShort">Twin</span></button>
+          <button type="button" data-view="experiment" class="nav"><i class="ci" aria-hidden="true">&#xf5c6;</i><span class="nav-full" data-i="xpTitle">Experiment Lab</span><span class="nav-compact" data-i="xpShort">Tests</span></button>
+          <button type="button" data-view="performance" class="nav"><i class="ci" aria-hidden="true">&#xf89a;</i><span class="nav-full" data-i="pfTitle">Performance Center</span><span class="nav-compact" data-i="pfShort">Load</span></button>
+          <button type="button" data-view="history" class="nav"><i class="ci" aria-hidden="true">&#xf4be;</i><span class="nav-full" data-i="history">Run registry</span><span class="nav-compact" data-i="shorthistory">Runs</span><span id="nav-count" class="nav-count">0</span></button>
+          <button type="button" data-view="report" class="nav"><i class="ci" aria-hidden="true">&#xf638;</i><span class="nav-full" data-i="evTitle">Evidence Center</span><span class="nav-compact" data-i="pfProof">Proof</span></button>
         </nav>
         <div class="sidebar-bottom">
-          <span class="nav-label" data-i="environment">ENVIRONMENT</span>
-          <p><span class="dot synthetic"></span> <span data-i="synthetic">Sandbox · Synthetic data</span></p>
-          <p class="muted" data-i="singleWorker">One computation at a time</p>
+          <div class="engine-title"><i class="ci" aria-hidden="true">&#xf89a;</i><strong data-i="engineTitle">Lab engine</strong></div>
+          <p class="muted" data-i="singleWorker"></p>
           <p id="build-label" class="muted code"></p>
-          <button type="button" id="refresh" class="quiet" data-i="refresh">Refresh</button>
+          <button type="button" id="refresh" class="secondary"><i class="ci" aria-hidden="true">&#xf49a;</i><span data-i="refresh">Refresh</span></button>
         </div>
       </aside>
       <div class="content">
-        <section id="studio-view" class="view">
-          <div class="page-heading">
-            <div><p class="eyebrow" data-i="experiment">CONTROLLED EXPERIMENT</p><h1 data-i="studio">Simulation studio</h1><p class="muted" data-i="studioDesc">Configure a Saudi synthetic workload and compare real engine outputs.</p></div>
-            <span id="route-mode-badge" class="badge" data-i="assumed">Assumed route matrix</span>
+        <section id="overview-view" class="view">
+          <div class="page-heading cc-heading">
+            <div><h1 data-i="cc">Command Center</h1><p class="muted cc-caption"><span class="dot synthetic"></span><span data-i="synthetic"></span><span id="cc-stale" hidden></span></p></div>
+            <button class="primary" type="button" id="cc-new"><i class="ci" aria-hidden="true">&#xf489;</i><span data-i="newRun">New experiment</span></button>
           </div>
+          <div id="cc-pick" class="run-picker" hidden>
+            <label for="cc-run" class="sr" data-i="activeRun">Selected run</label>
+            <div class="select-wrap"><select id="cc-run" dir="auto"></select><i class="ci" aria-hidden="true">&#xf5d5;</i></div>
+            <span id="cc-status" class="badge"></span>
+          </div>
+          <div id="cc-state" class="panel" role="status">
+            <span class="round-symbol"><i class="ci" id="state-icon" aria-hidden="true">&#xf61a;</i></span>
+            <h2 id="cc-message"></h2>
+            <progress id="cc-progress" hidden></progress>
+            <p class="muted" id="cc-explain"></p>
+            <button id="cc-retry" type="button" class="secondary" data-i="refresh" hidden>Refresh</button>
+          </div>
+          <div id="cc-ready" hidden>
+            <div id="cc-metrics"></div>
+            <p class="muted cc-method" id="cc-method"></p>
+            <div class="cc-market">
+              <section class="panel allocation">
+                <div class="panel-head">
+                  <h2 data-i="allocation">Initial fleet</h2>
+                  <div id="map-tabs" class="segmented">
+                    <button id="show-map" type="button" aria-pressed="true" data-i="mapTab">Map</button>
+                    <button id="show-list" type="button" aria-pressed="false" data-i="listTab">List</button>
+                  </div>
+                </div>
+                <div class="map-box" id="cc-map" hidden>
+                  <canvas id="cc-canvas" aria-hidden="true"></canvas>
+                  <a class="credit" href="https://www.openstreetmap.org/copyright" dir="ltr" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+                </div>
+                <div class="zone-list" id="cc-zones"></div>
+              </section>
+              <section class="panel details-panel">
+                <h2 data-i="runDetails">Run details</h2>
+                <dl id="cc-facts"></dl>
+                <button type="button" id="cc-experiment" class="primary" hidden><i class="ci" aria-hidden="true">&#xf5c6;</i><span data-i="xpOpen"></span></button>
+                <button type="button" id="cc-twin" class="primary" hidden><i class="ci" aria-hidden="true">&#xf488;</i><span data-i="dtOpen">View replay</span></button>
+                <button class="secondary" id="cc-proof" type="button"><span data-i="viewEvidence"></span><i class="ci directional" aria-hidden="true">&#xf50a;</i></button>
+              </section>
+            </div>
+          </div>
+          <section class="panel recents" id="cc-recent" hidden>
+            <div class="panel-head"><h2 data-i="recent">Recent experiments</h2><button class="quiet" type="button" id="cc-all"><span data-i="seeAll">View all</span><i class="ci directional" aria-hidden="true">&#xf3d3;</i></button></div>
+            <div id="cc-rows"></div>
+          </section>
+        </section>
+        <section id="studio-view" class="view" hidden>
+          <div class="page-heading">
+            <div><h1 data-i="studio">Scenario Studio</h1><p class="muted" data-i="studioDesc"></p></div>
+            <div class="studio-actions">
+              <input id="setup-file" type="file" accept="application/json,.json" hidden>
+              <button class="secondary" type="button" id="open-setup" data-i="openSetup">Open</button>
+              <button class="secondary" type="button" id="save-setup" data-i="saveSetup">Save</button>
+              <button class="primary" type="submit" form="scenario-form" id="launch" disabled data-i="reviewRun">Review &amp; run</button>
+            </div>
+          </div>
+          <section id="studio-current" class="panel" hidden>
+            <div class="panel-head"><h2 data-i="activeRun">Selected run</h2><span id="current-state" class="badge neutral">—</span></div>
+                <p class="muted small code" id="current-id">—</p>
+                <progress id="progress" max="1" value="0" aria-label="Processed logical requests"></progress>
+                <p id="progress-label" class="muted" aria-live="polite">—</p>
+                <div class="inline-actions"><button type="button" id="studio-perf" class="secondary" data-i="pfTitle"></button><button type="button" id="cancel" class="secondary" disabled data-i="cancel">Cancel run</button><button type="button" id="open-report" class="quiet" disabled data-i="viewEvidence">View evidence</button></div>
+          </section>
+          <div id="studio-warning" role="status" hidden></div>
           <div class="studio-grid">
-            <form id="scenario-form" class="panel">
-              <div class="panel-head"><h2 data-i="configuration">Configuration</h2><span class="muted" data-i="v1">Schema v1</span></div>
-              <label for="preset" data-i="preset">Scenario preset</label>
+            <form id="scenario-form" autocomplete="off" novalidate>
+              <div id="studio-tabs" class="segmented">
+                <button type="button" id="tab-scenario" aria-controls="pane-scenario" aria-pressed="true" data-i="scenarioTab">Scenario</button>
+                <button type="button" id="tab-allocation" aria-controls="pane-allocation" aria-pressed="false" data-i="distributionTab">Distribution</button>
+                <button type="button" id="tab-settings" aria-controls="pane-settings" aria-pressed="false" data-i="settingsTab">Run settings</button>
+              </div>
+              <div id="pane-scenario" class="panel">
+                <div class="panel-head">
+                  <h2 data-i="scenarioBase">Starting point</h2>
+                  <button id="reset" type="button" class="quiet" disabled><i class="ci" aria-hidden="true">&#xf49a;</i><span data-i="reset">Reset</span></button>
+                </div>
+                <div class="segmented" id="source-tabs" hidden>
+                  <button type="button" id="source-preset" aria-pressed="true" data-i="fromPreset">Preset</button>
+                  <button type="button" id="source-day" aria-pressed="false" data-i="fromDay">24-hour model</button>
+                </div>
+                <div id="preset-panel">
+                  <label for="preset" data-i="preset">Scenario preset</label>
               <select id="preset">
                 <option value="riyadh-airport" data-i="riyadh">Riyadh · airport & city</option>
                 <option value="jeddah-makkah" data-i="jeddah">Jeddah · Makkah corridor</option>
                 <option value="million-requests" data-i="million">Riyadh · million logical requests</option>
               </select>
               <p id="spatial-availability" class="muted small" hidden></p>
-              <div class="field-grid">
-                <div><label for="seed" data-i="seed">Random seed</label><input id="seed" type="number" min="0" max="9007199254740991" step="1" required></div>
-                <div><label for="requests" data-i="requests">Logical requests</label><input id="requests" type="number" min="1" max="1000000" step="1" required></div>
-                <div><label for="fleet" data-i="fleet">Fleet vehicles</label><input id="fleet" type="number" min="1" max="100000" step="1" required></div>
-                <div><label for="scenario-name" data-i="name">Run name</label><input id="scenario-name" maxlength="120" required></div>
-              </div>
-              <section id="generator-panel" class="generator-panel" hidden aria-labelledby="generator-title">
-                <div class="rule"></div>
-                <h3 id="generator-title" data-i="generatorTitle">Saudi scenario generator</h3>
-                <p class="muted small" data-i="generatorDesc">Choose modeled region and demand pattern. Use the seed, request count, fleet and name above to generate a full 24-hour scenario in Rust.</p>
-                <div class="field-grid">
+                  <p class="muted small" id="manual-origin" data-i="manualOrigin" hidden></p>
+                </div>
+                <section id="generator-panel" hidden>
+                  <div class="field-grid">
                   <div><label for="gen-region" data-i="genRegion">Region</label><select id="gen-region"></select></div>
                   <div><label for="gen-profile" data-i="genProfile">Demand profile</label><select id="gen-profile"></select></div>
-                  <div><label for="gen-traffic" data-i="genTraffic">Traffic scale (%)</label><input id="gen-traffic" type="number" min="75" max="150" step="1" value="100"></div>
+                  <div><label for="gen-traffic" data-i="genTraffic">Traffic scale (%)</label><input id="gen-traffic" required type="number" min="75" max="150" step="1" value="100"></div>
                 </div>
-                <div class="inline-actions"><button id="generate" type="button" class="secondary" data-i="generate">Generate scenario</button></div>
-                <p class="muted small" id="gen-status" aria-live="polite"></p>
-              </section>
-              <p class="muted small" data-i="scaleDesc">Changing totals preserves preset proportions using integer allocation. Other assumptions remain unchanged.</p>
-              <section id="spatial-settings" class="twin-settings" hidden>
+                </section>
                 <div class="rule"></div>
+                <h2 data-i="workloadTitle">Workload</h2>
+                <div class="field-grid">
+                  <div><label for="requests" data-i="requests">Logical requests</label><input id="requests" type="number" min="1" max="1000000" step="1" required></div>
+                  <div><label for="fleet" data-i="fleet">Fleet vehicles</label><input id="fleet" type="number" min="1" max="100000" step="1" required></div>
+                </div>
+                <div><label for="scenario-name" data-i="name">Run name</label><input id="scenario-name" dir="auto" maxlength="120" required></div>
+                <div class="studio-seed"><div><label for="seed" data-i="seed">Random seed</label><input id="seed" type="number" min="0" max="9007199254740991" step="1" required></div><p class="muted small" data-i="seedHint"></p></div>
+                <p class="muted small" id="scale-desc" data-i="scaleDesc"></p>
+                <div id="generator-actions" hidden>
+                  <button id="generate" type="button" class="secondary" data-i="generate">Generate scenario</button>
+                  <p class="muted small" id="gen-status" aria-live="polite"></p>
+                </div>
+                <details class="advanced"><summary data-i="advanced">Inspect / edit exact scenario JSON</summary>
+                <label for="scenario-json" class="sr" data-i="json">Scenario JSON</label>
+                <textarea id="scenario-json" rows="12" spellcheck="false" dir="ltr"></textarea>
+                <div class="inline-actions"><button type="button" class="secondary" id="apply-json" data-i="applyJSON">Apply JSON</button><button type="button" class="quiet" id="restore-json" data-i="restoreJSON">Restore editor</button></div>
+              </details>
+              </div>
+              <div id="pane-allocation" hidden>
+                <section class="panel">
+                  <h2 data-i="distributionTitle"></h2>
+                  <p class="muted small" data-i="distributionHint"></p>
+                  <p class="studio-note small" id="detach-warning" data-i="detachWarning" hidden></p>
+                  <div class="panel-head split-title"><h3 data-i="allocation"></h3><strong id="draft-fleet"></strong></div>
+                  <div id="zone-editor"></div>
+                  <div class="panel-head split-title"><h3 data-i="phasesTitle"></h3><strong id="draft-requests"></strong></div>
+                  <div class="phase-edit editor-head muted small"><span data-i="period"></span><span data-i="demandAxis"></span><span data-i="trafficPercent"></span></div>
+                  <div id="phase-editor"></div>
+                  <p class="muted small" data-i="trafficHint"></p>
+                  <div class="inline-actions">
+                    <button id="apply-distribution" class="primary" type="button" data-i="applyDist"></button>
+                    <button id="discard-distribution" class="secondary" type="button" data-i="discard"></button>
+                  </div>
+                </section>
+              </div>
+              <div id="pane-settings" hidden>
+                <section id="spatial-settings" class="twin-settings panel" hidden>
+
                 <h3 data-i="spatialTitle">Riyadh road network</h3>
                 <p id="spatial-source" class="muted small code"></p>
                 <p class="muted small" data-i="spatialExplain">Road distances are calculated from the pinned graph. Demand and travel-time multipliers are simulated; anchors are not approved curb locations.</p>
@@ -101,8 +215,8 @@
                   </div>
                 </fieldset>
               </section>
-              <section id="twin-settings" class="twin-settings" hidden>
-                <div class="rule"></div>
+              <section id="twin-settings" class="twin-settings panel" hidden>
+
                 <label for="simulation-mode" data-i="mode">Simulation mode</label>
                 <select id="simulation-mode"><option value="coarse" data-i="coarse">Fast comparison</option><option value="twin" data-i="twinMode">Detailed hybrid digital twin</option></select>
                 <fieldset id="twin-fields" hidden>
@@ -121,8 +235,8 @@
                   <label class="check-row"><input id="twin-airport_fifo" type="checkbox" checked><span data-i="airport_fifo">Reserve airport curb fleet (RUH/JED/MED/DMM)</span></label>
                 </fieldset>
               </section>
-              <section id="benchmark-settings" class="twin-settings" hidden>
-                <div class="rule"></div><h3 data-i="benchTitle">Algorithm Lab</h3>
+              <section id="benchmark-settings" class="twin-settings panel" hidden>
+                <h3 data-i="benchTitle">Algorithm Lab</h3>
                 <label class="check-row"><input id="bench-enabled" type="checkbox"><span data-i="benchEnable">Run a paired multi-seed benchmark</span></label>
                 <fieldset id="bench-fields" hidden>
                   <legend data-i="benchPlan">Experiment design</legend>
@@ -135,8 +249,8 @@
                   <p id="bench-estimate" class="muted small" aria-live="polite"></p>
                 </fieldset>
               </section>
-              <section id="commercial-settings" class="twin-settings" hidden>
-                <div class="rule"></div><h3 data-i="econTitle">Commercial intelligence</h3>
+              <section id="commercial-settings" class="twin-settings panel" hidden>
+                <h3 data-i="econTitle">Commercial intelligence</h3>
                 <label class="check-row"><input id="econ-enabled" type="checkbox" checked><span data-i="econEnable">Include horizon economics (SAR)</span></label>
                 <fieldset id="econ-fields" hidden disabled>
                   <legend data-i="econAssumptions">Illustrative cost assumptions</legend>
@@ -152,17 +266,12 @@
                   <p id="econ-error" class="muted small" aria-live="polite"></p>
                 </fieldset>
               </section>
-              <details class="advanced"><summary data-i="advanced">Inspect / edit exact scenario JSON</summary>
-                <label for="scenario-json" class="sr" data-i="json">Scenario JSON</label>
-                <textarea id="scenario-json" rows="12" spellcheck="false" dir="ltr"></textarea>
-                <div class="inline-actions"><button type="button" class="secondary" id="apply-json" data-i="applyJSON">Apply JSON</button><button type="button" class="quiet" id="restore-json" data-i="restoreJSON">Restore editor</button></div>
-              </details>
-              <div class="inline-actions"><button type="submit" id="launch" class="primary" disabled data-i="launch">Run experiment</button><button id="reset" type="button" class="quiet" disabled data-i="reset">Reset to preset</button></div>
-              <p class="muted small" data-i="queueHint">Runs are queued and stored locally. A repeated submission uses the same run ID until acknowledged.</p>
+                <p id="no-options" class="muted small" data-i="noOptions" hidden></p>
+              </div>
             </form>
             <div class="right-stack">
               <section class="panel summary" aria-labelledby="design-title">
-                <div class="panel-head"><h2 id="design-title" data-i="workload">Workload preview</h2></div>
+                <div class="panel-head"><h2 id="design-title" data-i="workload">Workload preview</h2><span id="route-mode-badge" class="badge"></span></div>
                 <div class="summary-grid">
                   <div><span class="muted" data-i="requests">Logical requests</span><strong id="preview-requests">—</strong></div>
                   <div><span class="muted" data-i="fleet">Fleet vehicles</span><strong id="preview-fleet">—</strong></div>
@@ -170,30 +279,371 @@
                   <div><span class="muted" data-i="horizon">Virtual hours</span><strong id="preview-duration">—</strong></div>
                 </div>
                 <div class="rule"></div>
-                <h3 data-i="zoneFleet">Initial allocation</h3>
-                <div id="zone-list" class="zone-list"></div>
-              </section>
-              <section id="demand-panel" class="panel" hidden aria-labelledby="demand-title">
-                <div class="panel-head"><h2 id="demand-title" data-i="hourlyDemand">Hourly synthetic demand</h2><span class="badge neutral" data-i="ast">AST</span></div>
-                <p class="muted small" data-i="hourlyDesc">Exact request allocation, not observed traffic or concurrency.</p>
-                <div id="hour-grid" class="hour-grid"></div>
-                <div class="rule"></div>
-                <label for="od-hour" data-i="odHour">OD sampling weights by hour</label>
+                <div class="panel-head chart-heading">
+                  <h3 data-i="byPeriod"></h3>
+                  <div class="segmented">
+                    <button id="chart-demand" type="button" data-i="demandAxis" aria-pressed="true"></button>
+                    <button id="chart-traffic" type="button" data-i="trafficAxis" aria-pressed="false"></button>
+                  </div>
+                </div>
+                <div id="chart-content">
+                  <div id="hour-grid" dir="ltr"></div>
+                  <div class="chart-range muted small" dir="ltr"><span id="chart-start"></span><span data-i="elapsed"></span><span id="chart-end"></span></div>
+                  <div id="phase-focus" aria-live="polite"></div>
+                </div>
+                <p id="preview-empty" class="muted small" hidden></p>
+                <details id="demand-panel" hidden>
+                  <summary data-i="odTitle"></summary>
+                  <label for="od-hour" data-i="odHour">OD sampling weights by hour</label>
                 <select id="od-hour"></select>
                 <p id="od-traffic" class="muted small"></p>
                 <div class="table-wrap"><table class="od-table"><thead id="od-head"></thead><tbody id="od-body"></tbody></table></div>
                 <p class="muted small" data-i="odDesc">Origin rows, destination columns. Percent of all OD sampling weight; not realized trip counts.</p>
                 <p class="muted small code" id="catalog-label"></p>
+                </details>
               </section>
-              <section class="panel">
-                <div class="panel-head"><h2 data-i="activeRun">Selected run</h2><span id="current-state" class="badge neutral">—</span></div>
-                <p class="muted small code" id="current-id">—</p>
-                <progress id="progress" max="1" value="0" aria-label="Processed logical requests"></progress>
-                <p id="progress-label" class="muted" aria-live="polite">—</p>
-                <div class="inline-actions"><button type="button" id="cancel" class="secondary" disabled data-i="cancel">Cancel run</button><button type="button" id="open-report" class="quiet" disabled data-i="viewEvidence">View evidence</button></div>
+              <section id="studio-fleet" class="panel allocation">
+                <div class="panel-head">
+                  <h2 data-i="allocation">Initial fleet</h2>
+                  <div id="studio-map-tabs" class="segmented">
+                    <button id="studio-show-map" type="button" aria-pressed="true" data-i="mapTab">Map</button>
+                    <button id="studio-show-list" type="button" aria-pressed="false" data-i="listTab">List</button></div>
+                </div>
+                <div class="map-box" id="studio-map" hidden>
+                  <canvas id="studio-canvas" aria-hidden="true"></canvas>
+                  <a class="credit" href="https://www.openstreetmap.org/copyright" dir="ltr" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+                </div>
+                <div class="zone-list" id="zone-list"></div>
               </section>
             </div>
           </div>
+          <dialog id="studio-review" aria-labelledby="review-title">
+            <div class="panel-head"><h2 id="review-title" data-i="reviewTitle"></h2><button id="close-review" type="button" class="circle secondary" autofocus><i class="ci" aria-hidden="true">&#xf404;</i></button></div>
+            <h3 dir="auto" id="review-name"></h3>
+            <dl id="review-facts"></dl>
+            <p id="review-disclosure" class="muted small" data-i="reviewHint"></p>
+            <div class="inline-actions">
+              <button id="back-review" class="secondary" type="button" data-i="backEditor"></button>
+              <button id="confirm-run" class="primary" type="button" data-i="launch"></button>
+            </div>
+          </dialog>
+        </section>
+        <section id="twin-view" class="view" hidden>
+          <div class="page-heading dt-heading">
+            <div><h1 data-i="dtTitle">Digital Twin</h1>
+              <p class="muted cc-caption"><span class="dot synthetic"></span><span data-i="dtIntro">Synthetic fleet replay</span><span id="dt-stale" hidden data-i="stale"></span></p>
+            </div>
+            <div class="dt-actions">
+              <div class="select-wrap" id="dt-picker" hidden>
+                <label for="dt-run" class="sr" data-i="dtRun">Recorded experiment</label>
+                <select id="dt-run"></select><i class="ci" aria-hidden="true">&#xf5d5;</i>
+              </div>
+              <button type="button" id="dt-new" class="primary"><i class="ci" aria-hidden="true">&#xf489;</i><span data-i="dtCreate">Set up a hybrid run</span></button>
+            </div>
+          </div>
+          <div id="dt-state" class="panel" role="status">
+            <span class="round-symbol"><i class="ci" aria-hidden="true">&#xf61b;</i></span>
+            <h2 id="dt-message"></h2>
+            <p class="muted" id="dt-hint"></p>
+            <button id="dt-open-studio" class="primary" type="button" data-i="dtCreate">Set up a hybrid run</button>
+            <button id="dt-retry" class="secondary" type="button" hidden data-i="refresh">Refresh</button>
+          </div>
+          <div id="dt-ready" hidden>
+            <div class="dt-toolbar">
+              <div class="segmented" id="dt-policies">
+                <button type="button" id="dt-spector" aria-pressed="true">Spector</button>
+                <button type="button" id="dt-baseline" aria-pressed="false" data-i="baseline">Greedy nearest ETA</button>
+              </div>
+              <div class="dt-stage"><label for="dt-phase" class="sr" data-i="dtPhase">Jump to period</label>
+                <select id="dt-phase"></select><i class="ci" aria-hidden="true">&#xf5d5;</i>
+              </div>
+            </div>
+            <div class="dt-layout">
+              <section class="panel dt-player" aria-labelledby="dt-map-title">
+                <div id="dt-map">
+                  <canvas id="dt-base" aria-hidden="true"></canvas>
+                  <canvas id="dt-overlay" aria-hidden="true"></canvas>
+                  <div id="dt-nodes"></div>
+                  <h2 class="dt-map-title" id="dt-map-title"></h2>
+                  <button type="button" id="dt-layer" class="circle" aria-pressed="true"><i class="ci" aria-hidden="true">&#xf36f;</i></button>
+                  <div class="dt-legend" id="dt-legend">
+                    <span><i class="dt-color dt-pickup"></i><span data-i="dtPickup">To pickup</span></span>
+                    <span><i class="dt-color dt-occupied"></i><span data-i="dtOccupied">With rider</span></span>
+                  </div>
+                  <a class="credit" id="dt-credit" href="https://www.openstreetmap.org/copyright" dir="ltr" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+                </div>
+                <div id="dt-strip">
+                  <div id="dt-focus" hidden>
+                    <div><strong id="dt-focus-title"></strong><p id="dt-focus-route" class="muted small"></p></div>
+                    <button id="dt-blur" class="circle secondary" type="button"><i class="ci" aria-hidden="true">&#xf404;</i></button>
+                  </div>
+                  <p id="dt-map-note" class="muted small"></p>
+                  <div class="dt-playback" dir="ltr">
+                    <div class="dt-transport">
+                      <button type="button" id="dt-back" class="circle"><i class="ci" aria-hidden="true">&#xf5da;</i></button>
+                      <button type="button" id="dt-play" class="primary circle"><i class="ci" aria-hidden="true">&#xf488;</i></button>
+                      <button type="button" id="dt-next" class="circle"><i class="ci" aria-hidden="true">&#xf5e0;</i></button>
+                    </div>
+                    <div class="dt-time"><strong id="dt-time"></strong><span class="muted" id="dt-end"></span></div>
+                    <div class="select-wrap">
+                      <label for="dt-speed" data-i="dtSpeed" class="sr">Playback speed</label>
+                      <select id="dt-speed" dir="ltr"></select><i class="ci" aria-hidden="true">&#xf5d5;</i>
+                    </div>
+                  </div>
+                  <div class="dt-track" dir="ltr">
+                    <canvas id="dt-wave" aria-hidden="true"></canvas>
+                    <label for="dt-slider" class="sr" data-i="dtSeek">Elapsed time</label>
+                    <input id="dt-slider" type="range" min="0" max="1" step="1" value="0">
+                  </div>
+                  <div class="dt-scale muted small" dir="ltr"><span>00:00</span><span data-i="dtSupply" id="dt-plot-title">Available vehicles</span><span id="dt-limit"></span></div>
+                </div>
+              </section>
+              <aside class="dt-sidebar">
+                <section class="panel" aria-labelledby="dt-fleet-title">
+                  <div class="panel-head"><h2 id="dt-fleet-title" data-i="dtFleet">Fleet status</h2><span id="dt-fleet" class="badge"></span></div>
+                  <div id="dt-split" aria-hidden="true"></div>
+                  <dl id="dt-states"></dl>
+                  <p class="muted small" id="dt-asof"></p>
+                </section>
+                <section class="panel" aria-labelledby="dt-zone-title">
+                  <div class="panel-head"><h2 id="dt-zone-title" data-i="dtZones">Available by zone</h2>
+                    <button id="dt-clear-zone" type="button" class="quiet" data-i="dtAll" hidden>All zones</button>
+                  </div>
+                  <div id="dt-zones"></div>
+                  <p class="muted small" id="dt-zone-note"></p>
+                </section>
+              </aside>
+            </div>
+            <section id="dt-outcomes" class="panel">
+              <div class="panel-head"><h2 data-i="dtService">Service so far</h2><span id="dt-compare" class="muted small"></span></div>
+              <div id="dt-counts"></div>
+              <button class="quiet" type="button" id="dt-gap"></button>
+            </section>
+            <section class="panel" id="dt-sample">
+              <div class="panel-head">
+                <h2 data-i="dtSample">Vehicle sample</h2>
+                <div class="segmented" id="dt-leg-types">
+                  <button type="button" id="dt-any" aria-pressed="true" data-i="dtAllTypes">All</button>
+                  <button type="button" id="dt-pickup" aria-pressed="false" data-i="dtPickup">To pickup</button>
+                  <button type="button" id="dt-ride" aria-pressed="false" data-i="dtOccupied">With rider</button>
+                </div>
+              </div>
+              <p id="dt-sample-note" class="muted small"></p>
+              <div id="dt-leg-picker">
+                <label for="dt-leg" class="sr" data-i="dtTrip">Recorded leg</label>
+                <select id="dt-leg"></select>
+                <button id="dt-follow" class="secondary" type="button"><i class="ci" aria-hidden="true">&#xf488;</i><span data-i="dtInspect">Replay leg</span></button>
+                <button id="dt-release" class="secondary" type="button" data-i="dtExit" hidden>Exit focus</button>
+              </div>
+              <p id="dt-leg-info"></p>
+            </section>
+            <div class="dt-footer">
+              <p class="small muted" id="dt-footnote"></p>
+              <button type="button" class="secondary" id="dt-proof"><span data-i="viewEvidence"></span><i class="ci directional" aria-hidden="true">&#xf50a;</i></button>
+            </div>
+          </div>
+        </section>
+        <section id="experiment-view" class="view" hidden>
+          <div class="page-heading xp-heading">
+            <div>
+              <h1 data-i="xpTitle">Experiment Lab</h1>
+              <p class="muted cc-caption"><span class="dot synthetic"></span><span data-i="xpSubtitle"></span><span id="xp-stale" hidden></span></p>
+            </div>
+            <div class="xp-actions">
+              <div class="select-wrap" id="xp-picker" hidden>
+                <label for="xp-run" class="sr" data-i="xpRun"></label>
+                <select id="xp-run" dir="auto"></select><i class="ci" aria-hidden="true">&#xf5d5;</i>
+              </div>
+              <button id="xp-new" type="button" class="primary"><i class="ci" aria-hidden="true">&#xf489;</i><span data-i="xpNew"></span></button>
+            </div>
+          </div>
+          <div id="xp-state" class="panel" role="status">
+            <span class="round-symbol"><i class="ci" aria-hidden="true">&#xf5c6;</i></span>
+            <h2 id="xp-message"></h2><p id="xp-hint" class="muted"></p>
+            <button id="xp-setup" type="button" class="primary" data-i="xpNew" hidden></button>
+            <button id="xp-retry" type="button" class="secondary" data-i="refresh" hidden></button>
+          </div>
+          <div id="xp-ready" hidden>
+            <div class="xp-tools">
+              <div class="segmented" id="xp-arms" role="group"></div>
+              <div id="xp-scope" class="muted"></div>
+            </div>
+            <div class="xp-grid">
+              <section class="panel xp-plot">
+                <div class="xp-row">
+                  <div class="select-wrap">
+                    <label for="xp-metric" class="sr" data-i="xpMetric"></label>
+                    <select id="xp-metric"></select><i class="ci" aria-hidden="true">&#xf5d5;</i>
+                  </div>
+                  <span class="badge" id="xp-n"></span>
+                </div>
+                <div class="xp-stat"><bdi id="xp-value"></bdi><span id="xp-unit"></span></div>
+                <div id="xp-reference" class="muted"></div>
+                <div id="xp-plot">
+                  <div id="xp-axis" aria-hidden="true"></div>
+                  <div id="xp-bars" role="group"></div>
+                </div>
+                <div class="xp-chart-foot"><span id="xp-ci" dir="auto"></span><span id="xp-signal"></span></div>
+              </section>
+              <section class="panel xp-pairing">
+                <div class="xp-row"><h2 data-i="xpCompare"></h2><span id="xp-basis" class="muted small"></span></div>
+                <dl id="xp-means"></dl>
+                <div id="xp-breakdown"></div>
+                <div class="xp-detail">
+                  <div class="xp-row">
+                    <label for="xp-seed" data-i="xpSelected"></label>
+                    <div class="select-wrap"><select id="xp-seed"></select><i class="ci" aria-hidden="true">&#xf5d5;</i></div>
+                  </div>
+                  <dl id="xp-seed-facts"></dl>
+                </div>
+              </section>
+            </div>
+            <p class="xp-note muted" id="xp-note"></p>
+            <section class="panel xp-intervals" id="xp-intervals" hidden>
+              <div class="xp-row"><h2 data-i="xpAcross"></h2><span id="xp-across-label" class="muted"></span></div>
+              <p class="muted small" data-i="xpAcrossHint"></p>
+              <div id="xp-effect"></div>
+            </section>
+            <section class="panel xp-table">
+              <div class="xp-row"><h2 data-i="xpService"></h2><span class="muted small" data-i="xpExplore"></span></div>
+              <div id="xp-outcomes"></div>
+            </section>
+            <section class="panel xp-table xp-market" id="xp-market" hidden>
+              <div class="xp-row">
+                <h2 data-i="xpEconomics"></h2>
+                <div class="segmented" id="xp-costs" role="group"></div>
+              </div>
+              <p id="xp-cost-note" class="muted"></p>
+              <div id="xp-sensitivity"></div>
+              <details id="xp-audit">
+                <summary><span id="xp-audit-title"></span><i class="ci" aria-hidden="true">&#xf5d5;</i></summary>
+                <div id="xp-ledger"></div>
+                <p id="xp-assumptions" class="muted small"></p>
+              </details>
+            </section>
+            <section class="panel xp-method">
+              <div class="xp-row"><h2 data-i="xpDesign"></h2>
+                <button id="xp-proof" type="button" class="secondary" data-i="viewEvidence"></button>
+              </div>
+              <p id="xp-method" class="muted"></p>
+              <p id="xp-legacy" class="muted" hidden></p>
+              <details id="xp-provenance">
+                <summary><span data-i="xpIdentifiers"></span><i class="ci" aria-hidden="true">&#xf5d5;</i></summary>
+                <dl id="xp-hashes"></dl>
+              </details>
+            </section>
+            <span class="sr" id="xp-live" role="status"></span>
+          </div>
+        </section>
+        <section id="performance-view" class="view" hidden>
+          <div class="page-heading pf-head">
+            <div><h1 data-i="pfTitle">Performance Center</h1>
+              <p class="muted cc-caption"><span class="dot synthetic"></span><span data-i="pfSubtitle"></span><span id="pf-stale" hidden></span></p>
+            </div>
+            <div class="pf-actions">
+              <div class="select-wrap" id="pf-picker" hidden>
+                <label class="sr" for="pf-run" data-i="pfChoose"></label>
+                <select id="pf-run" dir="auto"></select><i class="ci" aria-hidden="true">&#xf5d5;</i>
+              </div>
+              <button class="primary" type="button" id="pf-new"><i class="ci" aria-hidden="true">&#xf489;</i><span data-i="pfNew"></span></button>
+            </div>
+          </div>
+          <p id="pf-queue-hint" class="muted" data-i="pfQueueHint" hidden></p>
+          <div class="panel pf-strip" id="pf-series" hidden>
+            <span id="pf-step" role="status"></span>
+            <div class="pf-actions">
+              <button class="secondary" type="button" id="pf-retry" data-i="pfRetry" hidden></button>
+              <button class="secondary" type="button" id="pf-stop" data-i="pfStop"></button>
+            </div>
+          </div>
+          <div class="panel" id="pf-empty" hidden>
+            <span class="round-symbol"><i class="ci" aria-hidden="true">&#xf89a;</i></span>
+            <h2 data-i="pfEmpty"></h2><p class="muted" data-i="pfEmptyText"></p>
+          </div>
+          <div id="pf-ready" hidden>
+            <div class="pf-grid">
+              <section class="panel pf-main">
+                <div class="pf-row">
+                  <h2 data-i="pfRate"></h2>
+                  <span class="badge" id="pf-status"></span>
+                </div>
+                <div class="pf-value"><bdi id="pf-speed"></bdi><span data-i="pfRps"></span></div>
+                <p id="pf-scope" class="muted"></p>
+                <div class="segmented" id="pf-tabs" role="group">
+                  <button id="pf-progress" type="button" data-i="pfProgress"></button>
+                  <button id="pf-memory" type="button" data-i="pfMemory"></button>
+                  <button id="pf-repeat" type="button" data-i="pfRepeat"></button>
+                </div>
+                <div id="pf-chart">
+                  <div id="pf-gridlines" aria-hidden="true"></div>
+                  <div id="pf-plot" dir="ltr">
+                    <svg id="pf-svg" width="100%" height="100%" viewBox="0 0 900 240" preserveAspectRatio="none" aria-hidden="true"></svg>
+                    <div id="pf-markers" aria-hidden="true"></div>
+                    <input type="range" id="pf-cursor" dir="ltr" min="0" step="1" max="1">
+                    <div id="pf-ticks"></div>
+                  </div>
+                  <p id="pf-missing" class="muted" hidden></p>
+                </div>
+                <div id="pf-reading" class="pf-row"><span id="pf-axis"></span><bdi id="pf-point"></bdi></div>
+              </section>
+              <section class="panel pf-summary">
+                <div class="pf-row"><h2 data-i="pfRun"></h2><i class="ci" aria-hidden="true">&#xf4be;</i></div>
+                <div id="pf-count"></div>
+                <progress id="pf-meter"></progress>
+                <dl id="pf-metrics"></dl>
+                <div id="pf-source" class="muted small"></div>
+                <button type="button" id="pf-cancel" class="secondary" data-i="cancel" hidden></button>
+                <button type="button" id="pf-proof" class="secondary" data-i="viewEvidence" hidden></button>
+              </section>
+            </div>
+            <p class="muted pf-note" id="pf-note"></p>
+            <section class="panel pf-panel" id="pf-comparison">
+              <div class="pf-row"><h2 data-i="pfConditions"></h2>
+                <div class="segmented" id="pf-measure" role="group">
+                  <button id="pf-duration" type="button" data-i="pfTime"></button>
+                  <button id="pf-throughput" type="button" data-i="pfRate"></button>
+                </div>
+              </div>
+              <div id="pf-groups"></div>
+              <p class="muted small" data-i="pfComparable"></p>
+            </section>
+            <section class="panel pf-panel">
+              <div class="pf-row"><h2 data-i="pfPeers"></h2><span class="muted small" id="pf-peer-label"></span></div>
+              <dl id="pf-stats"></dl>
+              <div id="pf-peers"></div>
+              <p class="muted small" data-i="pfSampleNote"></p>
+            </section>
+          </div>
+          <section id="pf-queue" class="panel pf-panel">
+            <div class="pf-row"><h2 data-i="pfQueue"></h2><span class="muted" id="pf-concurrency"></span></div>
+            <dl id="pf-load"></dl>
+            <div id="pf-jobs"></div>
+          </section>
+          <section class="panel pf-panel">
+            <div class="pf-row">
+              <h2 data-i="pfResources"></h2>
+              <div class="pf-actions">
+                <input type="file" id="pf-files" accept=".json,application/json" multiple hidden>
+                <button id="pf-import" type="button" class="secondary" data-i="pfImport"></button>
+                <button id="pf-export" type="button" class="secondary" data-i="pfExport" disabled></button>
+              </div>
+            </div>
+            <p class="muted" id="pf-help"></p>
+            <p id="pf-feedback" role="status"></p>
+            <dl id="pf-info"></dl>
+          </section>
+          <dialog id="pf-dialog" aria-labelledby="pf-title">
+            <div class="panel-head"><h2 id="pf-title" data-i="pfNew"></h2>
+              <button id="pf-close" type="button" class="circle secondary"><i class="ci" aria-hidden="true">&#xf406;</i></button>
+            </div>
+            <p class="muted" data-i="pfWorkload"></p>
+            <label for="pf-size" data-i="pfSize"></label><select id="pf-size"></select>
+            <label for="pf-rounds" data-i="pfRounds"></label><select id="pf-rounds"><option>1</option><option>3</option><option>5</option></select>
+            <dl id="pf-plan"></dl>
+            <p class="muted small" data-i="pfReview"></p>
+            <p id="pf-problem" role="alert"></p>
+            <button type="button" id="pf-confirm" class="primary" data-i="pfStart" disabled></button>
+          </dialog>
         </section>
         <section id="history-view" class="view" hidden>
           <div class="page-heading"><div><h1 data-i="history">Run registry</h1><p class="muted" data-i="historyDesc">Durable experiments stored in the dedicated Lab database.</p></div><span id="history-limit" class="badge neutral"></span></div>
@@ -203,7 +653,97 @@
           </div>
         </section>
         <section id="report-view" class="view" hidden>
-          <div class="page-heading"><div><h1 data-i="report">Evidence</h1><p id="report-caption" class="muted" data-i="reportDesc">Select a completed experiment to inspect its output.</p></div><button id="export" class="secondary" disabled data-i="export">Export JSON</button></div>
+          <div class="page-heading ev-heading">
+            <div>
+              <h1 data-i="evTitle">Evidence Center</h1>
+              <p class="cc-caption muted"><span class="dot synthetic"></span><span data-i="evSubtitle"></span></p>
+            </div>
+            <div class="ev-actions">
+              <button id="ev-pack" class="secondary" type="button"><i aria-hidden="true" class="ci">&#xf4ca;</i><span data-i="evFiles"></span></button>
+              <button id="ev-present" class="primary" type="button" aria-pressed="false"><i aria-hidden="true" class="ci">&#xf488;</i><span data-i="evPresent"></span></button>
+            </div>
+          </div>
+          <div id="ev-banner" class="ev-row" hidden>
+            <span id="ev-mode"></span>
+            <button id="ev-back" type="button" class="secondary" data-i="evBack"></button>
+          </div>
+          <div id="ev-controls" class="ev-row">
+            <div class="select-wrap">
+              <label class="sr" for="ev-run" data-i="evSelect"></label>
+              <select id="ev-run" dir="auto"></select><i class="ci" aria-hidden="true">&#xf5d5;</i>
+            </div>
+            <div id="ev-conditions" class="segmented" role="group"></div>
+          </div>
+          <p id="ev-message" role="status" hidden></p>
+          <div id="ev-brief" hidden>
+            <div id="ev-context" class="muted"></div>
+            <section class="panel ev-focus">
+              <div class="ev-headline">
+                <div class="ev-row"><h2 id="ev-label"></h2><span class="badge" id="ev-verdict"></span></div>
+                <div class="ev-value"><bdi id="ev-delta"></bdi><span class="muted" id="ev-unit"></span></div>
+                <div id="ev-ci"></div>
+                <p id="ev-explainer" class="muted"></p>
+              </div>
+              <div id="ev-graph">
+                <div class="ev-row"><h3 id="ev-graph-title"></h3><span class="muted" id="ev-pairs"></span></div>
+                <div id="ev-bars" dir="ltr"></div>
+                <div id="ev-pointer" class="ev-row"></div>
+              </div>
+            </section>
+            <div id="ev-tiles"></div>
+            <aside class="ev-insight">
+              <i class="ci" aria-hidden="true">&#xf44c;</i>
+              <div><strong data-i="evRead"></strong><p id="ev-tradeoff"></p></div>
+            </aside>
+            <section class="panel ev-section">
+              <div class="ev-row"><h2 data-i="evBreakdown"></h2><span class="muted small" data-i="evChoose"></span></div>
+              <div id="ev-comparison"></div>
+              <p id="ev-definitions" class="muted small"></p>
+            </section>
+            <section class="panel ev-section" id="ev-variants">
+              <h2 data-i="evRobust"></h2>
+              <div id="ev-cross"></div>
+              <p class="muted small" data-i="evAvoid"></p>
+            </section>
+            <div class="ev-pilot">
+              <section class="panel">
+                <h2 data-i="evCoverage"></h2>
+                <div id="ev-coverage"></div>
+              </section>
+              <section class="panel">
+                <h2 data-i="evPilot"></h2>
+                <ol id="ev-next"></ol>
+              </section>
+            </div>
+            <section class="panel ev-section">
+              <div class="ev-row"><h2 data-i="evMethod"></h2><div class="ev-actions"><button type="button" id="ev-print" class="secondary" data-i="evPrint"></button><button type="button" id="ev-print-all" class="primary" data-i="evPackPrint" hidden></button></div></div>
+              <p class="muted" id="ev-method"></p>
+              <dl id="ev-source"></dl>
+              <p id="ev-fingerprint" class="small muted"></p>
+            </section>
+          </div>
+          <dialog id="ev-dialog" aria-labelledby="ev-files-heading">
+            <div class="ev-row"><h2 id="ev-files-heading" data-i="evFiles"></h2>
+              <button class="circle secondary" type="button" id="ev-close"><i class="ci" aria-hidden="true">&#xf406;</i></button>
+            </div>
+            <p class="muted" id="ev-file-help"></p>
+            <div id="ev-picks"></div>
+            <p id="ev-counter"></p>
+            <p class="small muted" data-i="evLocal"></p>
+            <p id="ev-error" role="alert"></p>
+            <div class="ev-actions">
+              <input id="ev-file" type="file" hidden accept=".json,application/json">
+              <button id="ev-import" type="button" class="secondary" data-i="evImport"></button>
+              <button id="ev-save" type="button" class="primary" data-i="evSave"></button>
+            </div>
+          </dialog>
+          <div id="ev-technical">
+            <div class="page-heading"><div><h2 data-i="evTechnical"></h2><p id="report-caption" class="muted" data-i="reportDesc"></p></div><div class="report-actions">
+            <button type="button" id="report-experiment" class="primary" hidden><i class="ci" aria-hidden="true">&#xf5c6;</i><span data-i="xpOpen"></span></button>
+            <button type="button" id="report-twin" class="primary" hidden><i class="ci" aria-hidden="true">&#xf488;</i><span data-i="dtOpen">View replay</span></button>
+            <button type="button" id="reuse-setup" class="secondary" disabled data-i="reuseSetup">Reuse setup</button>
+            <button id="export" class="secondary" disabled data-i="export">Export JSON</button>
+          </div></div>
           <div id="report-empty" class="panel"><p data-i="reportDesc">Select a completed experiment to inspect its output.</p></div>
           <div id="report-body" hidden>
             <p id="report-disclaimer" class="callout" data-i="disclaimer">Synthetic results · assumed route matrix · modeled economics, not measured operating profit or concurrent users.</p>
@@ -265,10 +805,19 @@
             </div>
             <section class="panel"><h2 data-i="provenance">Reproducibility</h2><dl id="provenance" class="provenance"></dl></section>
           </div>
+          </div>
         </section>
       </div>
     </div>
+    <dialog id="metric-dialog" aria-labelledby="metric-title">
+      <div class="panel-head"><h2 id="metric-title"></h2><form method="dialog"><button type="submit" id="close-metric" class="secondary circle" aria-label="Close"><i class="ci" aria-hidden="true">&#xf404;</i></button></form></div>
+      <p class="muted" id="metric-context"></p>
+      <div id="metric-rows"></div>
+      <p id="metric-result"></p>
+      <p class="muted" id="metric-interval"></p>
+    </dialog>
     <div id="feedback" class="feedback" role="status" aria-live="polite" hidden><span id="feedback-message"></span><button type="button" id="dismiss" aria-label="Dismiss">×</button></div>
   </main>
+  <div id="ev-paper"></div>
 </body>
 </html>

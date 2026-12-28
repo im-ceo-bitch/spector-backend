@@ -300,20 +300,27 @@ function benchOutcome(o,n){
   return o&&numeric(o.offered_or_assigned,n)&&numeric(o.completed,o.offered_or_assigned)&&numeric(o.no_supply,n)&&o.offered_or_assigned+o.no_supply<=n&&o.completed_bps===Math.floor(o.completed*10000/n)&&numeric(o.busy_bps,10000)&&(o.p95_pickup_seconds===null||numeric(o.p95_pickup_seconds,86400));
 }
 const t95=[12.706205,4.302653,3.182446,2.776445,2.570582,2.446912,2.364624,2.306004,2.262157,2.228139,2.200985];
-function benchStatsValid(q,pairs,metric){
-  if(!q||q.metric!==metric||q.higher_is_better!==!['no_supply','p95_pickup_seconds'].includes(metric))return false;
+export function benchStatsValid(q,pairs,metric,higher=!['no_supply','p95_pickup_seconds'].includes(metric)){
+  if(!q||q.metric!==metric||q.higher_is_better!==higher)return false;
   const data=pairs.map(p=>[p.baseline[metric],p.spector[metric]]).filter(([a,b])=>a!==null&&b!==null);
   const d=data.map(([a,b])=>b-a),n=d.length;
+  if(n>12||!data.every(([a,b])=>Number.isSafeInteger(a)&&Number.isSafeInteger(b))||!d.every(Number.isSafeInteger))return false;
   const up=d.filter(v=>q.higher_is_better?v>0:v<0).length,tie=d.filter(v=>v===0).length;
   if(q.n!==n||q.improved!==up||q.tied!==tie||q.worsened!==n-up-tie)return false;
   const keys=['baseline_mean_milli','spector_mean_milli','mean_delta_milli','sample_sd_milli','ci95_low_milli','ci95_high_milli'];
   if(n===0)return keys.every(k=>q[k]===null);
-  const sum=a=>a.reduce((x,y)=>x+y,0),avg=a=>sum(a)/n;
-  const near=(key,v)=>Number.isSafeInteger(q[key])&&Math.abs(q[key]-v*1000)<=0.501;
-  const mean=avg(d);
-  if(!near(keys[0],avg(data.map(v=>v[0])))||!near(keys[1],avg(data.map(v=>v[1])))||!near(keys[2],mean))return false;
+  // Mirror Rust's signed i128 rescaling before division. Some admissible
+  // financial totals lose the final milli-unit when converted to f64 first.
+  const count=BigInt(n),sum=values=>values.reduce((x,y)=>x+BigInt(y),0n);
+  const meanValid=(key,total)=>Number.isSafeInteger(q[key])&&
+    BigInt(q[key])===(total*1000n+(total<0n?-1n:1n)*(count/2n))/count;
+  const total=sum(d);
+  if(!meanValid(keys[0],sum(data.map(v=>v[0])))||!meanValid(keys[1],sum(data.map(v=>v[1])))||!meanValid(keys[2],total))return false;
   if(n===1)return keys.slice(3).every(k=>q[k]===null);
-  const sd=Math.sqrt(sum(d.map(v=>(v-mean)**2))/(n-1)),margin=t95[n-2]*sd/Math.sqrt(n);
+  // SD and interval use the original unrounded paired mean in f64.
+  const near=(key,v)=>Number.isSafeInteger(q[key])&&q[key]===Math.sign(v)*Math.round(Math.abs(v)*1000);
+  const mean=Number(total)/n;
+  const sd=Math.sqrt(d.reduce((x,v)=>x+(v-mean)**2,0)/(n-1)),margin=t95[n-2]*sd/Math.sqrt(n);
   return near(keys[3],sd)&&near(keys[4],mean-margin)&&near(keys[5],mean+margin);
 }
 function parityValid(c){
@@ -370,7 +377,7 @@ export function commercialInput(values){
   if(!commercialPlanValid(p))throw new Error('Invalid commercial assumptions');
   return p;
 }
-const ownEqual=(a,b)=>{
+export const ownEqual=(a,b)=>{
   if(a===b)return true;
   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
   return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&ownEqual(a[k],b[k]));

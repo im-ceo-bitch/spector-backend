@@ -12,6 +12,14 @@ use sqlx::{postgres::PgConnectOptions, Connection, PgConnection};
 use std::{sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 
+mod performance;
+
+// Validate before exposing a listener. Embedders that call serve_with_spatial
+// directly are protected by the same check below.
+pub fn validate_performance_config() -> anyhow::Result<()> {
+    performance::Settings::read().map(|_| ())
+}
+
 pub async fn serve(options: PgConnectOptions, stop: CancellationToken) {
     serve_with_spatial(options, stop, None).await
 }
@@ -20,8 +28,12 @@ pub async fn serve_with_spatial(
     stop: CancellationToken,
     network: SharedNetwork,
 ) {
+    let Ok(settings) = performance::Settings::read() else {
+        tracing::error!("Invalid Lab worker resource settings");
+        return;
+    };
     while !stop.is_cancelled() {
-        if let Err(error) = session(&options, &stop, &network).await {
+        if let Err(error) = session(&options, &stop, &network, &settings).await {
             // Do not log database URLs, scenario contents, bound values, or tokens.
             tracing::warn!(
                 kind = if error.is::<sqlx::Error>() {
@@ -43,6 +55,7 @@ async fn session(
     options: &PgConnectOptions,
     stop: &CancellationToken,
     network: &SharedNetwork,
+    settings: &performance::Settings,
 ) -> anyhow::Result<()> {
     let mut conn =
         tokio::time::timeout(Duration::from_secs(5), PgConnection::connect_with(options)).await??;
@@ -62,7 +75,7 @@ async fn session(
     Store::recover_interrupted(&mut conn).await?;
     while !stop.is_cancelled() {
         if let Some(job) = Store::claim(&mut conn).await? {
-            execute(&mut conn, job, stop, network.clone()).await?;
+            execute(&mut conn, job, stop, network.clone(), settings).await?;
         } else {
             tokio::select! {
                 _ = stop.cancelled() => break,
@@ -83,6 +96,7 @@ async fn execute(
     job: Claimed,
     stop: &CancellationToken,
     network: SharedNetwork,
+    settings: &performance::Settings,
 ) -> anyhow::Result<()> {
     let id = job.run_id;
     let attempt = job.attempt;
@@ -157,7 +171,7 @@ async fn execute(
         control.cancel();
     }
     let engine_control = control.clone();
-    let mut task = tokio::task::spawn_blocking(move || {
+    let run_engine = move || {
         if let Some(b) = benchmark {
             let pinned = match spatial.as_ref() {
                 Some(p) => Some((
@@ -229,10 +243,19 @@ async fn execute(
                     CommercialPair::value(&r.baseline.horizon_ledger, &r.spector.horizon_ledger, p)
                 })
                 .transpose()?;
-            attach(
-                serde_json::to_value(r).map_err(|_| SimulationError::Internal)?,
+            let mut value = attach(
+                serde_json::to_value(&r).map_err(|_| SimulationError::Internal)?,
                 pair,
-            )
+            )?;
+            for (key, replay) in [
+                ("baseline", &r.baseline.replay),
+                ("spector", &r.spector.replay),
+            ] {
+                value[key]["replay"] =
+                    serde_json::to_value(replay).map_err(|_| SimulationError::Internal)?;
+            }
+            retain_bounded_replay(&mut value)?;
+            Ok(value)
         };
         match (twin, spatial) {
             (Some(config), Some(plan)) => detailed(spector_simulation::run_twin_spatial(
@@ -260,12 +283,15 @@ async fn execute(
             )?),
             (None, None) => coarse(spector_simulation::run(&scenario, None, &engine_control)?),
         }
-    });
+    };
+    let monitor = settings.clone();
+    let observed = control.clone();
+    let mut task = tokio::task::spawn_blocking(move || monitor.measure(&observed, run_engine));
     let mut stopping = stop.is_cancelled();
     let mut expired = false;
     // Hard admission bounds live in Scenario::validate. Additionally cap wall
     // time cooperatively: the original engine checks Control each batch/tick.
-    let deadline = tokio::time::sleep(Duration::from_secs(900));
+    let deadline = tokio::time::sleep(Duration::from_secs(settings.time_limit_s));
     tokio::pin!(deadline);
     let result = loop {
         tokio::select! {
@@ -299,13 +325,22 @@ async fn execute(
         }
     };
     let processed = control.processed() as i64;
+    let (result, observation) = match result {
+        Ok((result, observation)) => (Ok(result), observation),
+        Err(e) => (Err(e), performance::Observation::default()),
+    };
+    let budget_error = if expired || observation.elapsed_us >= settings.time_limit_s * 1_000_000 {
+        Some("time_budget_exceeded")
+    } else {
+        observation.violation
+    };
     let cancelled = stop.is_cancelled()
-        || (!expired
+        || (budget_error.is_none()
             && (control.is_cancelled() || matches!(&result, Ok(Err(SimulationError::Cancelled)))));
     let (report, error) = if cancelled {
         (None, None)
-    } else if expired {
-        (None, Some("time_budget_exceeded"))
+    } else if budget_error.is_some() {
+        (None, budget_error)
     } else {
         match result {
             Ok(Ok(report)) => (Some(report), None),
@@ -317,5 +352,69 @@ async fn execute(
         }
     };
     // SQL handles a cancellation committed between the last progress and finish.
-    Store::finish(conn, id, attempt, processed, cancelled, report, error).await
+    let save_profile = settings.profiling() && report.is_some();
+    Store::finish(conn, id, attempt, processed, cancelled, report, error).await?;
+    if save_profile {
+        // A cancellation may have committed during the final update. Check
+        // the actual persisted attempt and fail closed if it cannot be read.
+        let persisted = sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM spector_lab.runs WHERE run_id = $1 AND attempt = $2 AND status = 'completed')"
+        ).bind(id).bind(attempt).fetch_one(&mut *conn).await;
+        if matches!(persisted, Ok(true)) {
+            let sink = settings.clone();
+            let written = tokio::task::spawn_blocking(move || {
+                sink.publish(observation, id, job.scenario_sha256, job.total_requests)
+            })
+            .await;
+            if !matches!(written, Ok(Ok(()))) {
+                tracing::warn!("Lab profile archive full or unavailable, measurement skipped");
+            }
+        }
+    }
+    Ok(())
+}
+
+// Reserve room for jsonb::text spacing under the unchanged 512 KiB storage
+// constraint. Preserve the full canonical report if optional playback would
+// exceed that budget. Never return a one-sided or truncated replay.
+fn retain_bounded_replay(value: &mut serde_json::Value) -> Result<(), SimulationError> {
+    if serde_json::to_vec(&value)
+        .map_err(|_| SimulationError::Internal)?
+        .len()
+        > 400_000
+    {
+        for key in ["baseline", "spector"] {
+            value[key]
+                .as_object_mut()
+                .ok_or(SimulationError::Internal)?
+                .remove("replay");
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replay_retention_keeps_both_policies_or_drops_only_optional_observations() {
+        let rows = serde_json::json!({
+            "version":1,
+            "frames":vec![vec![1_000_000;26]; 265],
+            "legs":vec![[1_000_000;7];512],
+        });
+        let mut report = serde_json::json!({
+            "baseline":{"replay":rows,"event_count":1},
+            "spector":{"replay":rows,"event_count":2}
+        });
+        let original = report.clone();
+        retain_bounded_replay(&mut report).unwrap();
+        assert_eq!(report, original);
+        report["other"] = serde_json::Value::String("x".repeat(300_000));
+        retain_bounded_replay(&mut report).unwrap();
+        assert_eq!(report["baseline"], serde_json::json!({"event_count":1}));
+        assert_eq!(report["spector"], serde_json::json!({"event_count":2}));
+        assert_eq!(report["other"].as_str().unwrap().len(), 300_000);
+    }
 }

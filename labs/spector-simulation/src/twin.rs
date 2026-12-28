@@ -19,7 +19,9 @@ use std::{
     collections::{BTreeSet, BinaryHeap, VecDeque},
 };
 
+mod replay;
 const TRACE_LIMIT: usize = 256;
+const REGULAR_INTERVALS: u32 = 240;
 const STATES: usize = 5;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -190,6 +192,10 @@ pub struct TwinPolicy {
     pub event_count: u64,
     pub event_sha256: String,
     pub trace: Vec<Transition>,
+    /// Attached only by the single-run Lab writer. Benchmark fingerprints and
+    /// the canonical simulation report serialization must remain stable.
+    #[serde(skip)]
+    pub replay: replay::Replay,
 }
 #[derive(Debug, Serialize)]
 pub struct TwinReport {
@@ -241,6 +247,7 @@ struct Pool {
     airport_wait: u64,
     horizon: u32,
     ledger: HorizonLedger,
+    recorder: replay::Recorder,
 }
 impl Pool {
     fn new(s: &Scenario, c: &TwinConfig) -> Self {
@@ -268,6 +275,7 @@ impl Pool {
             airport_wait: 0,
             horizon: s.horizon(),
             ledger: HorizonLedger::default(),
+            recorder: replay::Recorder::new(s.horizon()),
         };
         for (zone, z) in s.zones.iter().enumerate() {
             for _ in 0..z.initial_vehicles {
@@ -283,6 +291,7 @@ impl Pool {
                     since: 0,
                     lease: None,
                 });
+                p.recorder.initial(p.vehicles[id as usize].state);
                 if offline {
                     p.schedule(c.recovery_seconds, id);
                 } else {
@@ -327,6 +336,7 @@ impl Pool {
         self.digest.update((e.reason.len() as u32).to_be_bytes());
         self.digest.update(e.reason.as_bytes());
         self.event_count += 1;
+        self.recorder.transition(&e, v.lease.as_ref())?;
         if self.trace.len() < TRACE_LIMIT {
             self.trace.push(e);
         }
@@ -595,6 +605,12 @@ impl Pool {
         if seen.iter().any(|&v| !v) || available_by_zone.iter().sum::<u32>() != fleet.idle {
             return Err(SimulationError::Internal);
         }
+        // Phase boundaries independently reconcile incremental counts against
+        // the existing full identity audit. They always get a replay frame.
+        if !self.recorder.matches(&fleet) {
+            return Err(SimulationError::Internal);
+        }
+        self.recorder.frame(second, &self.counts, &self.idle)?;
         self.snapshots.push(Snapshot {
             second,
             fleet,
@@ -654,6 +670,7 @@ impl Pool {
             event_count: self.event_count,
             event_sha256: hex(self.digest.finalize()),
             trace: self.trace,
+            replay: self.recorder.finish(),
         })
     }
 }
@@ -691,6 +708,7 @@ pub(crate) fn run_prepared(
     let mut start = 0;
     let mut id = 0u64;
     let mut batch = Vec::with_capacity(s.batch_size);
+    let replay_period = (s.horizon() / s.tick_seconds).div_ceil(REGULAR_INTERVALS) * s.tick_seconds;
     for (phase, p) in s.phases.iter().enumerate() {
         let roads = phase_roads_prepared(s, &rows, p.traffic_bps, phase, start)?;
         let weights = WeightedIndex::new(p.flows.iter().map(|f| u64::from(f.weight)))
@@ -743,6 +761,12 @@ pub(crate) fn run_prepared(
                     control.set_processed(id);
                     batch.clear();
                 }
+            }
+            // Capture only post-dispatch state, including ticks with zero new
+            // requests. Phase-end frames are captured by snapshot() below.
+            if t + 1 < ticks && at.is_multiple_of(replay_period) {
+                a.recorder.frame(at, &a.counts, &a.idle)?;
+                b.recorder.frame(at, &b.counts, &b.idle)?;
             }
         }
         start += p.duration_seconds;

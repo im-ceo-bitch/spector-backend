@@ -67,6 +67,28 @@ pub fn router_with_spatial(store: Store, auth: Auth, network: SharedNetwork) -> 
         .route("/assets/app.js", get(app_js))
         .route("/assets/contracts.js", get(contracts_js))
         .route("/assets/styles.css", get(styles))
+        .route("/assets/studio.js", get(studio))
+        .route("/assets/recipe.js", get(recipe))
+        .route("/assets/experiment.js", get(experiment_js))
+        .route("/assets/experiment-data.js", get(experiment_data_js))
+        .route(
+            "/assets/experiment-validation.js",
+            get(experiment_validation_js),
+        )
+        .route("/assets/experiment.css", get(experiment_css))
+        .route("/assets/performance.js", get(performance_js))
+        .route("/assets/performance-data.js", get(performance_data_js))
+        .route("/assets/performance-series.js", get(performance_series_js))
+        .route("/assets/performance.css", get(performance_css))
+        .route("/assets/evidence.js", get(evidence_js))
+        .route("/assets/evidence-data.js", get(evidence_data_js))
+        .route("/assets/evidence-bundle.js", get(evidence_bundle_js))
+        .route("/assets/evidence.css", get(evidence_css))
+        .route("/assets/twin.js", get(twin_js))
+        .route("/assets/replay.js", get(replay_js))
+        .route("/assets/twin.css", get(twin_css))
+        .route("/assets/overview.js", get(overview))
+        .route("/assets/{name}", get(visual_asset))
         .merge(lab)
         .layer(middleware::from_fn(security_headers))
 }
@@ -101,11 +123,17 @@ async fn security_headers(req: Request, next: Next) -> Response {
     let headers = r.headers_mut();
     for (name, value) in [
         ("cache-control", "private, no-store"),
-        ("content-security-policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
+        (
+            "content-security-policy",
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        ),
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
         ("x-frame-options", "DENY"),
-        ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
+        (
+            "permissions-policy",
+            "camera=(), microphone=(), geolocation=()",
+        ),
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }
@@ -135,6 +163,170 @@ async fn contracts_js() -> Response {
         include_str!("../../../labs/spector-mobility-lab/src/contracts.js"),
     )
 }
+async fn studio() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/studio.js"),
+    )
+}
+
+async fn recipe() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/recipe.js"),
+    )
+}
+
+async fn experiment_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/experiment.js"),
+    )
+}
+
+async fn experiment_data_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/experiment-data.js"),
+    )
+}
+
+async fn experiment_validation_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/experiment-validation.js"),
+    )
+}
+
+async fn experiment_css() -> Response {
+    asset(
+        "text/css; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/experiment.css"),
+    )
+}
+
+async fn performance_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/performance.js"),
+    )
+}
+
+async fn performance_data_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/performance-data.js"),
+    )
+}
+
+async fn performance_series_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/performance-series.js"),
+    )
+}
+
+async fn performance_css() -> Response {
+    asset(
+        "text/css; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/performance.css"),
+    )
+}
+
+async fn evidence_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/evidence.js"),
+    )
+}
+
+async fn evidence_data_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/evidence-data.js"),
+    )
+}
+
+async fn evidence_bundle_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/evidence-bundle.js"),
+    )
+}
+
+async fn evidence_css() -> Response {
+    asset(
+        "text/css; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/evidence.css"),
+    )
+}
+
+async fn twin_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/twin.js"),
+    )
+}
+
+async fn replay_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/replay.js"),
+    )
+}
+
+async fn twin_css() -> Response {
+    asset(
+        "text/css; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/twin.css"),
+    )
+}
+
+async fn overview() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/overview.js"),
+    )
+}
+
+// Compile-time allowlist only. No filesystem lookup or private run data.
+async fn visual_asset(axum::extract::Path(name): axum::extract::Path<String>) -> Response {
+    macro_rules! embedded {
+        ($file:literal) => {
+            include_bytes!(concat!("../../../labs/spector-mobility-lab/assets/", $file)).as_slice()
+        };
+    }
+    let (kind, bytes) = match name.as_str() {
+        "CupertinoIcons.ttf" => ("font/ttf", embedded!("CupertinoIcons.ttf")),
+        "inter.woff2" => ("font/woff2", embedded!("inter.woff2")),
+        "noto-sans-arabic.woff2" => ("font/woff2", embedded!("noto-sans-arabic.woff2")),
+        "spector-symbol-dark.png" => ("image/png", embedded!("spector-symbol-dark.png")),
+        "spector-symbol-light.png" => ("image/png", embedded!("spector-symbol-light.png")),
+        "spector-word-dark.png" => ("image/png", embedded!("spector-word-dark.png")),
+        "spector-word-light.png" => ("image/png", embedded!("spector-word-light.png")),
+        "riyadh-light.webp" => ("image/webp", embedded!("riyadh-light.webp")),
+        "riyadh-dark.webp" => ("image/webp", embedded!("riyadh-dark.webp")),
+        "licenses.txt" => {
+            return asset(
+                "text/plain; charset=utf-8",
+                concat!(
+                    include_str!(
+                        "../../../labs/spector-mobility-lab/assets/CupertinoIcons-LICENSE.txt"
+                    ),
+                    "\n\n",
+                    include_str!("../../../labs/spector-mobility-lab/assets/inter-LICENSE.txt"),
+                    "\n\n",
+                    include_str!(
+                        "../../../labs/spector-mobility-lab/assets/noto-sans-arabic-LICENSE.txt"
+                    ),
+                ),
+            );
+        }
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    ([(header::CONTENT_TYPE, kind)], bytes).into_response()
+}
+
 async fn styles() -> Response {
     asset(
         "text/css; charset=utf-8",
@@ -243,14 +435,14 @@ async fn generate_scenario(body: Result<Json<GenerationInput>, JsonRejection>) -
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "too_large",
                 "Generation request exceeds limit",
-            )
+            );
         }
         Err(_) => {
             return problem(
                 StatusCode::BAD_REQUEST,
                 "invalid_json",
                 "Invalid generation input",
-            )
+            );
         }
     };
     match scenarios::generate(&input) {
@@ -266,14 +458,14 @@ async fn validate_replay(body: Result<Json<AggregateReplay>, JsonRejection>) -> 
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "too_large",
                 "Replay envelope exceeds limit",
-            )
+            );
         }
         Err(_) => {
             return problem(
                 StatusCode::BAD_REQUEST,
                 "invalid_json",
                 "Invalid aggregate replay envelope",
-            )
+            );
         }
     };
     if input.data_mode == replay::DataMode::PartnerAggregated {
@@ -303,14 +495,14 @@ async fn submit(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "too_large",
                 "Scenario body exceeds limit",
-            )
+            );
         }
         Err(_) => {
             return problem(
                 StatusCode::BAD_REQUEST,
                 "invalid_json",
                 "Invalid scenario JSON",
-            )
+            );
         }
     };
     match store.submit_with_network(req, network.as_deref()).await {
@@ -345,6 +537,76 @@ mod tests {
     use sqlx::postgres::PgPoolOptions;
     use tower::ServiceExt;
     const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    #[tokio::test]
+    async fn design_assets_are_local_and_allowlisted() {
+        let pool = PgPoolOptions::new()
+            .connect_lazy("postgres://lab@localhost/lab")
+            .unwrap();
+        let app = router(Store(pool), Auth::new(TOKEN).unwrap());
+        for (path, mime) in [
+            ("studio.js", "text/javascript"),
+            ("recipe.js", "text/javascript"),
+            ("experiment.js", "text/javascript"),
+            ("experiment-data.js", "text/javascript"),
+            ("experiment-validation.js", "text/javascript"),
+            ("experiment.css", "text/css"),
+            ("performance.js", "text/javascript"),
+            ("performance-data.js", "text/javascript"),
+            ("performance-series.js", "text/javascript"),
+            ("performance.css", "text/css"),
+            ("evidence.js", "text/javascript"),
+            ("evidence-data.js", "text/javascript"),
+            ("evidence-bundle.js", "text/javascript"),
+            ("evidence.css", "text/css"),
+            ("spector-symbol-dark.png", "image/png"),
+            ("spector-symbol-light.png", "image/png"),
+            ("spector-word-dark.png", "image/png"),
+            ("spector-word-light.png", "image/png"),
+            ("twin.js", "text/javascript"),
+            ("replay.js", "text/javascript"),
+            ("twin.css", "text/css"),
+            ("overview.js", "text/javascript"),
+            ("CupertinoIcons.ttf", "font/ttf"),
+            ("inter.woff2", "font/woff2"),
+            ("noto-sans-arabic.woff2", "font/woff2"),
+            ("riyadh-light.webp", "image/webp"),
+            ("riyadh-dark.webp", "image/webp"),
+            ("licenses.txt", "text/plain"),
+            ("unknown", ""),
+        ] {
+            let r = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/assets/{path}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            if mime.is_empty() {
+                assert_eq!(r.status(), StatusCode::NOT_FOUND);
+                continue;
+            }
+            assert_eq!(r.status(), StatusCode::OK);
+            assert!(r.headers()[header::CONTENT_TYPE]
+                .to_str()
+                .unwrap()
+                .starts_with(mime));
+            let policy = r.headers()[header::CONTENT_SECURITY_POLICY]
+                .to_str()
+                .unwrap();
+            assert!(policy.contains("font-src 'self'"));
+            assert!(!policy.contains("unsafe-inline"));
+            assert!(
+                axum::body::to_bytes(r.into_body(), 1024 * 1024)
+                    .await
+                    .unwrap()
+                    .len()
+                    > 500
+            );
+        }
+    }
     #[tokio::test]
     async fn token_boundary_and_static_shell() {
         let pool = PgPoolOptions::new()

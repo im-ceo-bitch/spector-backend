@@ -219,6 +219,9 @@ pub struct Outcome {
     pub no_supply: u64,
     pub p95_pickup_seconds: Option<u32>,
     pub busy_bps: u32,
+    /// Only the hybrid engine observes this outcome across app and street.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub passenger_cancelled: Option<u64>,
 }
 impl Outcome {
     fn values(&self) -> [Option<i64>; 6] {
@@ -270,12 +273,35 @@ pub struct PairedStats {
     pub ci95_low_milli: Option<i64>,
     pub ci95_high_milli: Option<i64>,
 }
-fn stats(pairs: &[SeedPair], index: usize) -> PairedStats {
+fn stats(pairs: &[SeedPair], index: usize) -> Result<PairedStats, SimulationError> {
     let (metric, higher_is_better) = METRICS[index];
-    let data: Vec<_> = pairs
+    let data = pairs
         .iter()
-        .filter_map(|p| p.baseline.values()[index].zip(p.spector.values()[index]))
-        .collect();
+        .filter_map(|p| p.baseline.values()[index].zip(p.spector.values()[index]));
+    paired_stats(metric, higher_is_better, data)
+}
+
+// The underlying ledger values are exact JSON integers. Their thousandths,
+// and especially the endpoints of a wide interval, need a separate bound.
+const JS_INTEGER: i64 = 9_007_199_254_740_991;
+const STATS_RANGE: SimulationError =
+    SimulationError::Invalid("paired statistic exceeds exact JSON range");
+
+fn paired_stats(
+    metric: &'static str,
+    higher_is_better: bool,
+    observations: impl Iterator<Item = (i64, i64)>,
+) -> Result<PairedStats, SimulationError> {
+    let data: Vec<_> = observations.collect();
+    // At most 12 pairs of exact JSON integers. Even the sum of all signed
+    // differences fits i64. Rescale in i128 to retain exact signed means.
+    if data.len() > MAX_BENCHMARK_SEEDS
+        || data.iter().any(|&(a, b)| {
+            a.unsigned_abs() > JS_INTEGER as u64 || b.unsigned_abs() > JS_INTEGER as u64
+        })
+    {
+        return Err(STATS_RANGE);
+    }
     let n = data.len();
     let d: Vec<i64> = data.iter().map(|(a, b)| b - a).collect();
     let improved = d
@@ -298,29 +324,122 @@ fn stats(pairs: &[SeedPair], index: usize) -> PairedStats {
         ci95_high_milli: None,
     };
     if n == 0 {
-        return r;
+        return Ok(r);
     }
-    let milli = |x: f64| (x * 1000.).round() as i64;
-    let avg = |sum: i64| sum as f64 / n as f64;
-    let mean = avg(d.iter().sum());
-    r.baseline_mean_milli = Some(milli(avg(data.iter().map(|(a, _)| a).sum())));
-    r.spector_mean_milli = Some(milli(avg(data.iter().map(|(_, b)| b).sum())));
-    r.mean_delta_milli = Some(milli(mean));
+    let mean_milli = |sum: i64| {
+        let signed = i128::from(sum);
+        let count = n as i128;
+        let value = (signed * 1000 + signed.signum() * (count / 2)) / count;
+        if value.abs() > i128::from(JS_INTEGER) {
+            return Err(STATS_RANGE);
+        }
+        Ok(value as i64)
+    };
+    let sum = d.iter().sum::<i64>();
+    r.baseline_mean_milli = Some(mean_milli(data.iter().map(|(a, _)| a).sum())?);
+    r.spector_mean_milli = Some(mean_milli(data.iter().map(|(_, b)| b).sum())?);
+    r.mean_delta_milli = Some(mean_milli(sum)?);
     if n >= 2 {
         // Two-sided 95% Student t, df=n-1; bounded to at most 12 independent seed pairs.
         let t = [
             12.706205, 4.302653, 3.182446, 2.776445, 2.570582, 2.446912, 2.364624, 2.306004,
             2.262157, 2.228139, 2.200985,
         ][n - 2];
+        let mean = sum as f64 / n as f64;
         let sd =
             (d.iter().map(|&v| (v as f64 - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt();
         let margin = t * sd / (n as f64).sqrt();
-        r.sample_sd_milli = Some(milli(sd));
-        r.ci95_low_milli = Some(milli(mean - margin));
-        r.ci95_high_milli = Some(milli(mean + margin));
+        let milli = |x: f64| {
+            let value = (x * 1000.).round();
+            if !value.is_finite() || value.abs() > JS_INTEGER as f64 {
+                return Err(STATS_RANGE);
+            }
+            Ok(value as i64)
+        };
+        r.sample_sd_milli = Some(milli(sd)?);
+        r.ci95_low_milli = Some(milli(mean - margin)?);
+        r.ci95_high_milli = Some(milli(mean + margin)?);
     }
-    r
+    Ok(r)
 }
+
+/// Additional per-arm contrasts. Each compares the same seed's Spector
+/// outcome with its reference. A cost case revalues the same ledger and
+/// never contributes extra observations to the sample.
+#[derive(Debug, Serialize)]
+pub struct VariantAnalysis {
+    pub version: u32,
+    pub stats: Vec<PairedStats>,
+}
+
+fn analysis(
+    pairs: &[SeedPair],
+    hybrid: bool,
+    commercial: bool,
+) -> Result<Option<VariantAnalysis>, SimulationError> {
+    if !hybrid && !commercial {
+        return Ok(None);
+    }
+    let mut stats = Vec::with_capacity(5);
+    if hybrid {
+        let values = pairs
+            .iter()
+            .map(|p| {
+                let a = p
+                    .baseline
+                    .passenger_cancelled
+                    .ok_or(SimulationError::Internal)?;
+                let b = p
+                    .spector
+                    .passenger_cancelled
+                    .ok_or(SimulationError::Internal)?;
+                Ok((a as i64, b as i64))
+            })
+            .collect::<Result<Vec<_>, SimulationError>>()?;
+        stats.push(paired_stats(
+            "passenger_cancelled",
+            false,
+            values.into_iter(),
+        )?);
+    }
+    if commercial {
+        let costs = pairs
+            .iter()
+            .map(|p| p.commercial.as_ref().ok_or(SimulationError::Internal))
+            .collect::<Result<Vec<_>, _>>()?;
+        stats.push(paired_stats(
+            "empty_meters",
+            false,
+            costs.iter().map(|p| {
+                (
+                    p.baseline.ledger.empty_meters as i64,
+                    p.spector.ledger.empty_meters as i64,
+                )
+            }),
+        )?);
+        for (i, name) in [
+            "combined_low_halalas",
+            "combined_base_halalas",
+            "combined_high_halalas",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            stats.push(paired_stats(
+                name,
+                true,
+                costs.iter().map(|p| {
+                    (
+                        p.baseline.cases[i].combined_contribution_halalas,
+                        p.spector.cases[i].combined_contribution_halalas,
+                    )
+                }),
+            )?);
+        }
+    }
+    Ok(Some(VariantAnalysis { version: 1, stats }))
+}
+
 #[derive(Debug, Serialize)]
 pub struct VariantResult {
     pub arm: Arm,
@@ -328,6 +447,8 @@ pub struct VariantResult {
     pub route_evidence: RouteEvidence,
     pub pairs: Vec<SeedPair>,
     pub stats: Vec<PairedStats>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub analysis: Option<VariantAnalysis>,
 }
 #[derive(Debug, Serialize)]
 pub struct BenchmarkReport {
@@ -366,6 +487,7 @@ fn coarse(p: &StrategyReport, n: u64) -> Outcome {
         no_supply: m.counts.no_eligible_supply,
         p95_pickup_seconds: m.p95_pickup_seconds,
         busy_bps: m.utilization_bps,
+        passenger_cancelled: None,
     }
 }
 fn detailed(p: &crate::twin::TwinPolicy, s: &Scenario) -> Outcome {
@@ -375,6 +497,7 @@ fn detailed(p: &crate::twin::TwinPolicy, s: &Scenario) -> Outcome {
         completed_bps: fraction(p.app.completed + p.street.completed, s.total_requests()),
         no_supply: p.app.no_supply + p.street.no_supply,
         p95_pickup_seconds: p.p95_pickup_seconds,
+        passenger_cancelled: Some(p.app.passenger_cancelled + p.street.passenger_cancelled),
         busy_bps: fraction(
             p.fleet_state_seconds[1..4].iter().sum(),
             u64::from(s.fleet_size()) * u64::from(s.horizon()),
@@ -507,13 +630,17 @@ pub fn run_benchmark_commercial(
             processed += s.total_requests();
             pairs.push(pair);
         }
-        let stats = (0..METRICS.len()).map(|i| stats(&pairs, i)).collect();
+        let stats = (0..METRICS.len())
+            .map(|i| stats(&pairs, i))
+            .collect::<Result<Vec<_>, _>>()?;
+        let analysis = analysis(&pairs, twin.is_some(), commercial.is_some())?;
         results.push(VariantResult {
             arm,
             requests_per_seed: s.total_requests(),
             route_evidence: evidence.ok_or(SimulationError::Internal)?,
             pairs,
             stats,
+            analysis,
         });
     }
     control.set_offset(0);
@@ -598,6 +725,11 @@ mod tests {
         );
         assert_eq!(a.variants.len(), 2);
         for v in &a.variants {
+            let coarse_json = serde_json::to_value(v).unwrap();
+            assert!(coarse_json.get("analysis").is_none());
+            assert!(coarse_json["pairs"][0]["spector"]
+                .get("passenger_cancelled")
+                .is_none());
             assert_eq!(v.pairs.len(), 3);
             assert_eq!(v.pairs[0].seed, s.seed);
             assert_ne!(v.pairs[0].workload_sha256, v.pairs[1].workload_sha256);
@@ -617,6 +749,9 @@ mod tests {
         let twin = TwinConfig::default();
         let t = run_benchmark(&s, &p, Some(&twin), None, &Control::default()).unwrap();
         for (a, b) in a.variants.iter().zip(t.variants.iter()) {
+            let stats = &b.analysis.as_ref().unwrap().stats;
+            assert_eq!(stats.len(), 1);
+            assert_eq!(stats[0].metric, "passenger_cancelled");
             for (x, y) in a.pairs.iter().zip(&b.pairs) {
                 assert_eq!(x.od_workload_sha256, y.od_workload_sha256);
             }
@@ -639,6 +774,139 @@ mod tests {
         bad.traffic_bps = Some(11000);
         assert!(bad.variants(&bad_s).is_err());
     }
+    #[test]
+    fn hybrid_analysis_preserves_archived_core_comparison_and_hashes() {
+        let mut archive: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../labs/docs/mobility-lab/lab-06-evidence/assumed/benchmark.json"
+        ))
+        .unwrap();
+        let s = serde_json::from_value(archive["scenario"].take()).unwrap();
+        let config = serde_json::from_value(archive["twin"].take()).unwrap();
+        let report = run_benchmark_commercial(
+            &s,
+            &serde_json::from_value(archive["benchmark"].take()).unwrap(),
+            Some(&config),
+            None,
+            Some(&serde_json::from_value(archive["commercial"].take()).unwrap()),
+            &Control::default(),
+        )
+        .unwrap();
+        let source = run_twin(&s, &config, None, &Control::default()).unwrap();
+        let first = &report.variants[0].pairs[0];
+        for (observed, actual) in [
+            (&first.baseline, &source.baseline),
+            (&first.spector, &source.spector),
+        ] {
+            assert_eq!(
+                observed.passenger_cancelled,
+                Some(actual.app.passenger_cancelled + actual.street.passenger_cancelled)
+            );
+        }
+        let mut value = serde_json::to_value(report).unwrap();
+        for arm in value["variants"].as_array_mut().unwrap() {
+            let extra = arm.as_object_mut().unwrap().remove("analysis").unwrap();
+            assert_eq!(extra["version"], 1);
+            assert_eq!(extra["stats"].as_array().unwrap().len(), 5);
+            for pair in arm["pairs"].as_array_mut().unwrap() {
+                for key in ["baseline", "spector"] {
+                    assert!(pair[key]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("passenger_cancelled")
+                        .unwrap()
+                        .is_u64());
+                }
+            }
+        }
+        assert_eq!(value, archive["report"]);
+    }
+
+    #[test]
+    fn additional_stats_keep_direction_and_do_not_pool_cost_cases() {
+        let mut report = run_benchmark_commercial(
+            &sample(),
+            &plan(),
+            None,
+            None,
+            Some(&CommercialPlan::default()),
+            &Control::default(),
+        )
+        .unwrap();
+        let arm = &mut report.variants[0];
+        let coarse_stats = &arm.analysis.as_ref().unwrap().stats;
+        assert_eq!(coarse_stats.len(), 4);
+        assert_eq!(coarse_stats[0].metric, "empty_meters");
+        // The same paired ledgers are kept at each cost level. At one
+        // halala per metre the sign of the net gain depends
+        // on whether the cost scale is below, at, or above 100%.
+        let costs = CommercialPlan {
+            distance_per_km_halalas: 1000,
+            platform_per_completed_halalas: 0,
+            fleet_per_hour_halalas: 0,
+            busy_per_hour_halalas: 0,
+            ..Default::default()
+        };
+        let make_ledger = |gross, empty_meters| HorizonLedger {
+            completed: 1,
+            empty_meters,
+            fleet_seconds: 3600,
+            revenue: Revenue {
+                gross_halalas: gross,
+                net_halalas: gross,
+                supplier_halalas: gross,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        for (i, p) in arm.pairs.iter_mut().enumerate() {
+            p.commercial = Some(
+                CommercialPair::value(&make_ledger(200, 1000), &make_ledger(300, 1100), &costs)
+                    .unwrap(),
+            );
+            p.baseline.passenger_cancelled = Some(2);
+            p.spector.passenger_cancelled = Some(i as u64);
+        }
+        let extra = analysis(&arm.pairs, true, true).unwrap().unwrap();
+        for (q, (name, delta, wins, ties, losses)) in extra.stats.iter().zip([
+            ("passenger_cancelled", -1000, 2, 1, 0),
+            ("empty_meters", 100_000, 0, 0, 3),
+            ("combined_low_halalas", 20_000, 3, 0, 0),
+            ("combined_base_halalas", 0, 0, 3, 0),
+            ("combined_high_halalas", -20_000, 0, 0, 3),
+        ]) {
+            assert_eq!(q.metric, name);
+            assert_eq!(q.n, 3);
+            assert_eq!(q.mean_delta_milli, Some(delta));
+            assert_eq!((q.improved, q.tied, q.worsened), (wins, ties, losses));
+        }
+        let high = &extra.stats[4];
+        assert_eq!(high.baseline_mean_milli, Some(-1_000_000));
+        assert_eq!(high.spector_mean_milli, Some(-1_020_000));
+        assert_eq!(
+            (high.ci95_low_milli, high.ci95_high_milli),
+            (Some(-20_000), Some(-20_000))
+        );
+        arm.pairs[0].commercial = None;
+        assert!(analysis(&arm.pairs, true, true).is_err());
+    }
+
+    #[test]
+    fn signed_milli_means_round_exactly_and_unsafe_intervals_are_rejected() {
+        let k = 9_000_000_000_000;
+        let q = paired_stats("m", true, [(-k, -k), (-k - 1, -k), (-k, -k)].into_iter()).unwrap();
+        assert_eq!(q.baseline_mean_milli, Some(-9_000_000_000_000_333));
+        assert_eq!(q.mean_delta_milli, Some(333));
+        let one = paired_stats("m", false, [(5, 3)].into_iter()).unwrap();
+        assert_eq!(one.mean_delta_milli, Some(-2000));
+        assert_eq!(one.ci95_low_milli, None);
+        assert_eq!(one.ci95_high_milli, None);
+        assert_eq!(one.sample_sd_milli, None);
+        let wide = 4_000_000_000_000;
+        // All means and the SD fit, but the confidence interval does not.
+        assert!(paired_stats("m", true, [(0, wide), (0, -wide), (0, 0)].into_iter()).is_err());
+        assert!(paired_stats("m", true, [(0, JS_INTEGER / 1000 + 1)].into_iter()).is_err());
+    }
+
     #[test]
     fn actual_pinned_network_benchmark_evidence() {
         // This is the exact matrix snapshot produced by LAB-04 native graph
@@ -733,6 +1001,7 @@ mod tests {
                 no_supply: 0,
                 p95_pickup_seconds: p95,
                 busy_bps: 0,
+                passenger_cancelled: None,
             },
             spector: Outcome {
                 offered_or_assigned: 0,
@@ -741,6 +1010,7 @@ mod tests {
                 no_supply: 0,
                 p95_pickup_seconds: None,
                 busy_bps: 0,
+                passenger_cancelled: None,
             },
         };
         let ps = [
@@ -748,7 +1018,7 @@ mod tests {
             dummy(3, 3, None),
             dummy(3, 4, Some(1)),
         ];
-        let v = stats(&ps, 1);
+        let v = stats(&ps, 1).unwrap();
         assert_eq!((v.improved, v.tied, v.worsened), (1, 1, 1));
         assert_eq!(v.mean_delta_milli, Some(0));
         assert_eq!(v.sample_sd_milli, Some(1000));
@@ -756,7 +1026,7 @@ mod tests {
             (v.ci95_low_milli, v.ci95_high_milli),
             (Some(-2484), Some(2484))
         );
-        let u = stats(&ps, 4);
+        let u = stats(&ps, 4).unwrap();
         assert_eq!(u.n, 0);
         assert_eq!(u.mean_delta_milli, None);
     }
