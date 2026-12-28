@@ -1,6 +1,8 @@
 /* Spector Mobility Lab · Design Foundation. All type, icons and maps are served locally. */
 @font-face{font-family:Inter;src:url('/assets/inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:NotoArabic;src:url('/assets/noto-sans-arabic.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Inter;src:url('/assets/inter-cyrillic-regular.woff') format('woff');font-weight:400;font-display:swap;unicode-range:U+0400-052F}
+@font-face{font-family:Inter;src:url('/assets/inter-cyrillic-bold.woff') format('woff');font-weight:700;font-display:swap;unicode-range:U+0400-052F}
 @font-face{font-family:Cupertino;src:url('/assets/CupertinoIcons.ttf') format('truetype');font-display:block}
 :root {
   color-scheme:light;
@@ -59,7 +61,10 @@ h3{font-size:15px;letter-spacing:-.02em}
 .dot.synthetic{background:var(--blue)}
 .dot.error{background:var(--bad)}
 .circle{border-radius:50%;padding:0;width:44px;height:44px}
-#language{font-size:13px;padding-inline:16px}
+.language-wrap{position:relative;display:inline-flex;flex:none;direction:ltr}
+.language-wrap>.ci{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:12px;pointer-events:none}
+.topbar #language{appearance:none;font-size:13px;line-height:normal;padding:0 25px 0 12px;width:108px;min-width:0;height:44px;min-height:44px;border-radius:var(--control);flex:none}
+@media(max-width:390px){.topbar .top-actions #language{width:82px;padding:0 19px 0 6px;font-size:12px}.language-wrap>.ci{right:6px;font-size:10px}}
 .gate{display:grid;grid-template-columns:1.45fr 1fr;gap:clamp(32px,6vw,90px);align-items:center;max-width:1400px;margin:auto;padding:clamp(28px,6vw,85px) clamp(24px,5vw,76px)}
 .gate-art{position:relative;border-radius:var(--hero);isolation:isolate;overflow:hidden;background:var(--surface2) var(--map) 50% 69%/cover;min-height:clamp(510px,71vh,725px);padding:clamp(30px,4vw,64px)}
 .gate-art::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--surface2) 3%,color-mix(in srgb,var(--surface2) 94%,transparent) 21%,transparent 63%);z-index:-1}

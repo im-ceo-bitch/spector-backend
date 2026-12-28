@@ -84,12 +84,12 @@ assert.match(token,/^[a-f0-9]{64}$/);
     await capture('command-center');
     await page.locator('.wait').click();await capture('metric');await click('close-metric');
     await click('theme');await capture('dark');
-    await click('language');await capture('ar');
+    await page.locator('#language').selectOption('ar');await capture('ar');
     assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
     for(const width of [320,390,768,1024,1440]){
       await page.setViewportSize({width,height:900});
       for(const lang of ['ar','en']){
-        if(await page.locator('html').getAttribute('lang')!==lang)await click('language');
+        await page.locator('#language').selectOption(lang);
         for(const v of ['studio','history','report','overview']){
           await view(v);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width+' '+lang+' '+v);

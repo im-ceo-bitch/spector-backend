@@ -1,3 +1,4 @@
+import {numberLocale} from './locales.js';
 import {active} from './contracts.js';
 import {groupPeers,runTiming,summarize,validateProfile,parseProfiles,MAX_PROFILE_COUNT,MAX_PROFILE_TOTAL_BYTES} from './performance-data.js';
 import {scales,makeLoad,createSeries} from './performance-series.js';
@@ -72,7 +73,7 @@ export function createPerformance({s,$,tr,el,text,fmt,select,request,accepted,ca
   let tab='progress',measure='duration',focused=null,chart=[],cache='',profileRevision=0;
   let base=null,loadSeq=0,importSeq=0,problem='',notice='',loading=false;
   const observed=new Map(),node=k=>$('pf-'+k),write=(k,v)=>text('pf-'+k,v);
-  const local=n=>new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:3}).format(n);
+  const local=n=>new Intl.NumberFormat(numberLocale(s.lang),{maximumFractionDigits:3}).format(n);
   const ms=n=>!Number.isFinite(n)?dash:n>=1000?local(n/1000)+' '+tr('pfSec'):fmt(n)+' '+tr('pfMs');
   const rate=n=>Number.isFinite(n)?fmt(Math.round(n)):dash;
   const mib=k=>Number.isFinite(k)?fmt(k/1024)+' MiB':dash;
@@ -138,12 +139,12 @@ export function createPerformance({s,$,tr,el,text,fmt,select,request,accepted,ca
     const yMax=tab==='progress'?row.total_requests:Math.max(...points.map(p=>p[1]));
     const first=points[0][0],span=points.at(-1)[0]-first;
     chart=points.map(([x,y])=>({x,y,left:span?100*(x-first)/span:50,top:100*(1-y/yMax)}));
-    const compact=new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{notation:'compact',maximumFractionDigits:1});
+    const compact=new Intl.NumberFormat(numberLocale(s.lang),{notation:'compact',maximumFractionDigits:1});
     for(let i=0;i<=4;i++){
       const tick=el('div');tick.append(el('bdi',compact.format(yMax*(4-i)/4)));node('gridlines').append(tick);
     }
     const labels=repeated?Math.min(points.length,5):span?5:1;
-    const precise=new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:span<.01?5:3});
+    const precise=new Intl.NumberFormat(numberLocale(s.lang),{maximumFractionDigits:span<.01?5:3});
     for(let i=0;i<labels;i++){
       const tick=labels===1?first:first+span*i/(labels-1);
       const x=repeated?Math.round(tick):tick;

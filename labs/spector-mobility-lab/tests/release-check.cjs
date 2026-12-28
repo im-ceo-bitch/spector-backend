@@ -11,7 +11,7 @@ const build = env.SPECTOR_LAB_BUILD_ID;
 const root = path.resolve(__dirname, '..');
 const mime = {
   '.js':'text/javascript', '.css':'text/css', '.ttf':'font/ttf',
-  '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png',
+  '.woff':'font/woff', '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png',
 };
 const expectedCsp = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'",
@@ -139,8 +139,8 @@ async function verifyStatic(port) {
   for (const name of logos) check(markup.includes('src="/assets/'+name+'"'));
   step = 'local asset inventory';
   const assets = localAssets();
-  for (const required of ['app.js','styles.css','evidence.js','evidence-data.js','evidence-bundle.js',
-    'evidence.css',...logos,'inter.woff2','noto-sans-arabic.woff2','CupertinoIcons.ttf']) {
+  for (const required of ['app.js','locales.js','styles.css','evidence.js','evidence-data.js','evidence-bundle.js',
+    'evidence.css',...logos,'inter-cyrillic-regular.woff','inter-cyrillic-bold.woff','inter.woff2','noto-sans-arabic.woff2','CupertinoIcons.ttf']) {
     step = 'required local asset ' + required;
     check(assets.has(required));
   }

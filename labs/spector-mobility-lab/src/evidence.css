@@ -15,7 +15,6 @@
 @media(max-width:390px){.topbar .brand{font-size:clamp(12px,calc(10vw - 20px),18px)}}
 @media(max-width:420px){
   .topbar{padding-inline:10px}
-  .top-actions #language{padding-inline:6px}
   .top-actions .status-pill:not(:has(#connection-dot.error)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 #report-view{min-width:0;font-variant-numeric:tabular-nums}
@@ -146,7 +145,7 @@
   #ev-paper .brand{font-size:19px}
   #ev-paper .brand img.sl-dark{display:none}
   #ev-paper .brand img.sl-light{display:block}
-  #ev-paper .brand :is(.sl-symbol,.sl-word){mix-blend-mode:multiply}
+  #ev-paper .brand :is(.sl-symbol,.sl-word){mix-blend-mode:normal}
   .ev-sheet{display:block;font:10.7px/1.45 var(--font);print-color-adjust:exact;color:#111}
   .ev-sheet+.ev-sheet{break-before:page}
   .ev-sheet header{padding-bottom:13px;border-bottom:1px solid var(--line);font-size:12px;font-weight:550}

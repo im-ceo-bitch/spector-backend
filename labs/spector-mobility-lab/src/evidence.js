@@ -1,3 +1,4 @@
+import {numberLocale} from './locales.js';
 // UI-06. Recorded data and a detached local archive never share the active run,
 // server controls or a display cache. Switching modes cannot enqueue a job.
 import {sameRun} from './overview.js';
@@ -94,7 +95,7 @@ export function createEvidence({s,$,tr,el,text,fmt,request,select,failed=()=>nul
   const f=(value,m,sign=false)=>{
     if(!Number.isFinite(value))return '—';
     const cash=m.id===money;
-    return new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{signDisplay:sign?'exceptZero':'auto',
+    return new Intl.NumberFormat(numberLocale(s.lang),{signDisplay:sign?'exceptZero':'auto',
       minimumFractionDigits:cash?2:0,maximumFractionDigits:value!==0&&Math.abs(value)<.01?6:cash?2:3}).format(value);
   };
   const interval=m=>m?.lo==null||m.hi==null?'—':f(m.lo,m,true)+' … '+f(m.hi,m,true);
@@ -251,15 +252,21 @@ export function createEvidence({s,$,tr,el,text,fmt,request,select,failed=()=>nul
     sheet.append(foot);return sheet;
   }
   function preparePrint(){
-    const paper=n('paper');paper.replaceChildren();
-    if(s.view!=='report'||!model||!source||stale())return;
+    const paper=n('paper');
+    if(s.view!=='report'||!model||!source||stale()){paper.replaceChildren();return;}
     const items=printingAll&&archive?archive:[source];
+    const printKey=JSON.stringify([s.lang,digest,items.map(item=>item.run_id)]);
+    // beforeprint may fire again after assets are ready; reuse the same sheets.
+    if(paper.dataset.printKey===printKey&&paper.children.length===items.length)return;
     paper.replaceChildren(...items.map((item,i)=>page(item,i,items.length)));
+    paper.dataset.printKey=printKey;
   }
-  function print(all){
+  async function print(all){
     if(!source||stale())return;
     printingAll=all;preparePrint();
-    window.print();
+    const paper=n('paper'),first=paper.firstElementChild;
+    await Promise.allSettled(Array.from(paper.querySelectorAll('.sl-light'),img=>img.decode()));
+    if(first&&first===paper.firstElementChild&&s.view==='report'&&!stale())window.print();
   }
   window.addEventListener('beforeprint',preparePrint);
   window.addEventListener('afterprint',()=>{printingAll=false;n('paper').replaceChildren();});

@@ -67,7 +67,7 @@ assert.match(env.SPECTOR_LAB_TOKEN ?? '', /^[a-f0-9]{64}$/);
     for(const [lang,width,dark] of [['en',1440,false],['ar',390,true],['ar',320,true],['en',390,true],
       ['en',768,false],['ar',1024,false],['ar',1440,true]]){
       const html=page.locator('html');
-      if(await html.getAttribute('lang')!==lang)await click('language');
+      await page.locator('#language').selectOption(lang);
       if((await html.getAttribute('data-theme')==='dark')!==dark)await click('theme');
       await page.setViewportSize({width,height:900});
       await page.evaluate(()=>document.fonts.ready);

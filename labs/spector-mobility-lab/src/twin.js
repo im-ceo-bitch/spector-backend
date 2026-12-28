@@ -1,3 +1,4 @@
+import {displayLabel} from './locales.js';
 // UI-03. The only interpolated positions are schematic movements between zone centres.
 // Fleet and service numbers always refer to an actual, labelled Rust observation.
 import {decodeReplay,locateFrame} from './replay.js';
@@ -296,7 +297,7 @@ export function createTwin({s,$,tr,el,text,fmt,zoneName,mapImage,select,showStud
     let start=0;phaseStarts=[];
     $('dt-phase').replaceChildren(...detail.scenario.phases.map((p,i)=>{
       phaseStarts.push(start);start+=p.duration_seconds;
-      return new Option(String(i+1).padStart(2,'0')+'  ·  '+p.name,String(i));
+      return new Option(String(i+1).padStart(2,'0')+'  ·  '+displayLabel(p.name,s.lang),String(i));
     }));
     const gap=$('dt-gap');
     if(isFull()){

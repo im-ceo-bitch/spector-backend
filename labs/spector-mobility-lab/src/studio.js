@@ -1,3 +1,4 @@
+import {displayLabel} from './locales.js';
 // Scenario Studio handles inputs only. No simulation or dispatch runs in the browser.
 import {integer, benchmarkVariants, commercialRates, twinRates} from './contracts.js';
 import {validateScenario, sameScenario} from './recipe.js';
@@ -129,7 +130,7 @@ export function createStudio({s,$,tr,el,text,fmt,zoneName,mapPoint,mapImage,draw
     for(const [i,b] of [...$('hour-grid').children].entries()){
       b.setAttribute('aria-pressed',String(i===phase));b.tabIndex=i===phase?0:-1;
     }
-    const name=el('strong',p.name);name.dir='auto';
+    const name=el('strong',displayLabel(p.name,s.lang));name.dir='auto';
     const period=el('bdi',range(p),'muted');period.dir='ltr';
     const info=el('div');info.append(name);if(!repeatsTime(p))info.append(period);
     const amounts=el('div');
@@ -148,7 +149,7 @@ export function createStudio({s,$,tr,el,text,fmt,zoneName,mapPoint,mapImage,draw
     // One selectable column per period. Width is categorical, never a time scale.
     for(const [i,p] of series.entries()){
       const b=el('button',undefined,'hour-cell');b.type='button';
-      const label=value(p[chart],chart)+' '+range(p)+' · '+p.name+' · '+tr(chart==='requests'?'demandAxis':'chartFactor');
+      const label=value(p[chart],chart)+' '+range(p)+' · '+displayLabel(p.name,s.lang)+' · '+tr(chart==='requests'?'demandAxis':'chartFactor');
       b.setAttribute('aria-label',label);b.title=label;
       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
       svg.setAttribute('aria-hidden','true');svg.setAttribute('width','100%');svg.setAttribute('height','100%');
@@ -222,10 +223,10 @@ export function createStudio({s,$,tr,el,text,fmt,zoneName,mapPoint,mapImage,draw
       row.append(label,numeric(label.htmlFor,old?old.vehicles[i]:z.initial_vehicles,100000,name));return row;
     }));
     $('phase-editor').replaceChildren(...phaseSeries(source.phases).map((p,i)=>{
-      const row=el('div',undefined,'phase-edit'),caption=el('div'),title=el('bdi',p.name);
+      const row=el('div',undefined,'phase-edit'),caption=el('div'),title=el('bdi',displayLabel(p.name,s.lang));
       const interval=el('small',range(p),'muted');interval.dir='ltr';caption.append(title);if(!repeatsTime(p))caption.append(interval);
-      row.append(caption,numeric('phase-'+i,old?old.requests[i]:p.requests,1000000,p.name+' · '+tr('demandAxis')),
-        numeric('time-'+i,old?old.times[i]:p.time,300,p.name+' · '+tr('trafficPercent'),true));
+      row.append(caption,numeric('phase-'+i,old?old.requests[i]:p.requests,1000000,displayLabel(p.name,s.lang)+' · '+tr('demandAxis')),
+        numeric('time-'+i,old?old.times[i]:p.time,300,displayLabel(p.name,s.lang)+' · '+tr('trafficPercent'),true));
       return row;
     }));
   }

@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check src/contracts.js && node --check src/recipe.js && node --check src/studio.js && node --check src/replay.js && node --check src/twin.js && node --check src/experiment.js && node --check src/experiment-data.js && node --check src/experiment-validation.js && node --check src/performance.js && node --check src/performance-data.js && node --check src/performance-series.js && node --check src/evidence.js && node --check src/evidence-data.js && node --check src/evidence-bundle.js && node --check src/app.js && npm test"
+    "check": "node --check src/contracts.js && node --check src/recipe.js && node --check src/studio.js && node --check src/replay.js && node --check src/twin.js && node --check src/experiment.js && node --check src/experiment-data.js && node --check src/experiment-validation.js && node --check src/performance.js && node --check src/performance-data.js && node --check src/performance-series.js && node --check src/evidence.js && node --check src/evidence-data.js && node --check src/evidence-bundle.js && node --check src/locales.js && node --check src/app.js && npm test"
   }
 }

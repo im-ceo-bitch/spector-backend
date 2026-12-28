@@ -78,7 +78,7 @@ async function main(){
       '/v1/lab/presets/riyadh-airport',...rows.map(r=>'/v1/lab/runs/'+r.run_id)]);
     await page.route('**/*',route=>{
       const req=route.request(),url=new URL(req.url()),p=url.pathname;
-      const asset=/^\/assets\/[a-zA-Z0-9_-]+\.(css|js|webp|png|woff2|ttf|txt)$/.test(p);
+      const asset=/^\/assets\/[a-zA-Z0-9_-]+\.(css|js|webp|png|woff2?|ttf|txt)$/.test(p);
       const publicRead=asset||p==='/'||p==='/favicon.ico';
       if(url.origin!==origin||url.search||url.hash||url.username||url.password||req.method()!=='GET'||
         req.postData()||(!publicRead&&!allowed.has(p))||(publicRead&&req.headers().authorization)||
@@ -184,9 +184,9 @@ async function main(){
 
     for(const width of [1440,1024,768,390,320]){
       await page.setViewportSize({width,height:900});
-      for(const lang of ['ar','en']){
+      for(const lang of ['ar','ru','en']){
         stage='layout '+lang+' '+width;
-        if(await page.locator('html').getAttribute('lang')!==lang)await click('language');
+        await page.locator('#language').selectOption(lang);
         assert.equal(await page.locator('html').getAttribute('dir'),lang==='ar'?'rtl':'ltr');
         const theme=lang==='ar'?'dark':'light';
         if(await page.locator('html').getAttribute('data-theme')!==theme)await click('theme');
@@ -194,6 +194,7 @@ async function main(){
         assert.equal(await el('ev-run').inputValue(),limited.run_id);
         const heading=await page.locator('#report-view h1').first().textContent();
         if(lang==='ar')assert.match(heading,/[\u0600-\u06ff]/);
+        else if(lang==='ru'){assert.match(heading,/[А-Яа-яЁё]/);assert.equal(await read('ev-delta'),'+91,07');}
         else assert.equal(await read('ev-delta'),'+91.07');
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         if(width<=390){
@@ -282,7 +283,7 @@ async function main(){
     assert.deepEqual(await get('/runs'),rows);
     assert.deepEqual(errors,[]);
     console.log('PASS Evidence Center',engine.name(),rows.length,
-      'replayed runs, source metrics, 4 logos, 10 layouts, presentation, export, local rejection and import, print lifecycle, lock, GET only');
+      'replayed runs, source metrics, 4 logos, 15 layouts, presentation, export, local rejection and import, print lifecycle, lock, GET only');
   }finally{await browser.close();}
 }
 

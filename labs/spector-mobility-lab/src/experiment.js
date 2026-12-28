@@ -1,3 +1,4 @@
+import {numberLocale} from './locales.js';
 // UI-04. Values, intervals and valuations come from the recorded Rust comparison.
 import {readExperiment} from './experiment-data.js';
 
@@ -99,7 +100,7 @@ export function createExperiment({s,$,tr,el,text,fmt,select,showStudio,showRepor
     const min=cash&&!short?2:0;
     const max=short?(v!==0&&Math.abs(value)<.01?6:2):Math.abs(value)>0&&Math.abs(value)<.01?(cash?5:6):cash?2:3;
     const key=[s.lang,min,max,sign].join('-');
-    if(!formats.has(key))formats.set(key,new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{
+    if(!formats.has(key))formats.set(key,new Intl.NumberFormat(numberLocale(s.lang),{
       maximumFractionDigits:max,minimumFractionDigits:min,signDisplay:sign?'exceptZero':'auto'}));
     return formats.get(key).format(value);
   }

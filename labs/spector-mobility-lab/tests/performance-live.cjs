@@ -206,7 +206,7 @@ async function main(){
     for(const width of [1440,1024,768,390,320]){
       await page.setViewportSize({width,height:900});
       for(const lang of ['ar','en']){
-        if(await page.locator('html').getAttribute('lang')!==lang)await click('language');
+        await page.locator('#language').selectOption(lang);
         await settle();
         assert.equal(await page.locator('html').getAttribute('dir'),lang==='ar'?'rtl':'ltr');
         assert.equal(await el('pf-run').inputValue(),row.run_id);

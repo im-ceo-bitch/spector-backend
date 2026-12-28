@@ -65,6 +65,7 @@ pub fn router_with_spatial(store: Store, auth: Auth, network: SharedNetwork) -> 
     Router::new()
         .route("/", get(index))
         .route("/assets/app.js", get(app_js))
+        .route("/assets/locales.js", get(locales_js))
         .route("/assets/contracts.js", get(contracts_js))
         .route("/assets/styles.css", get(styles))
         .route("/assets/studio.js", get(studio))
@@ -155,6 +156,12 @@ async fn app_js() -> Response {
     asset(
         "text/javascript; charset=utf-8",
         include_str!("../../../labs/spector-mobility-lab/src/app.js"),
+    )
+}
+async fn locales_js() -> Response {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../../labs/spector-mobility-lab/src/locales.js"),
     )
 }
 async fn contracts_js() -> Response {
@@ -299,6 +306,8 @@ async fn visual_asset(axum::extract::Path(name): axum::extract::Path<String>) ->
     let (kind, bytes) = match name.as_str() {
         "CupertinoIcons.ttf" => ("font/ttf", embedded!("CupertinoIcons.ttf")),
         "inter.woff2" => ("font/woff2", embedded!("inter.woff2")),
+        "inter-cyrillic-regular.woff" => ("font/woff", embedded!("inter-cyrillic-regular.woff")),
+        "inter-cyrillic-bold.woff" => ("font/woff", embedded!("inter-cyrillic-bold.woff")),
         "noto-sans-arabic.woff2" => ("font/woff2", embedded!("noto-sans-arabic.woff2")),
         "spector-symbol-dark.png" => ("image/png", embedded!("spector-symbol-dark.png")),
         "spector-symbol-light.png" => ("image/png", embedded!("spector-symbol-light.png")),
@@ -545,6 +554,9 @@ mod tests {
         let app = router(Store(pool), Auth::new(TOKEN).unwrap());
         for (path, mime) in [
             ("studio.js", "text/javascript"),
+            ("locales.js", "text/javascript"),
+            ("inter-cyrillic-regular.woff", "font/woff"),
+            ("inter-cyrillic-bold.woff", "font/woff"),
             ("recipe.js", "text/javascript"),
             ("experiment.js", "text/javascript"),
             ("experiment-data.js", "text/javascript"),

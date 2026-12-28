@@ -1,3 +1,4 @@
+import {ru, validLanguage, initialLanguage, rememberLanguage, numberLocale, dateLocale, displayLabel, displayZone, apiMessage} from './locales.js';
 import {createEvidence,evidenceEN,evidenceAR} from './evidence.js';
 import {createPerformance,perfEN,perfAR} from './performance.js';
 import {createExperiment,experimentEN,experimentAR} from './experiment.js';
@@ -60,11 +61,13 @@ Object.assign(ar,{
   history:'سجل التجارب',viewEvidence:'عرض الأدلة'
 });
 Object.assign(en,labelsEN,twinEN,experimentEN,perfEN,evidenceEN);Object.assign(ar,labelsAR,twinAR,experimentAR,perfAR,evidenceAR);
-const s={day:false,presetKey:'riyadh-airport',lang:'en',token:null,epoch:0,abort:null,config:null,base:null,preset:null,scenario:null,dirty:false,formValid:false,view:'overview',selected:null,detail:null,runs:[],pending:null,busy:false,poll:null,polling:false,presetSeq:0,detailSeq:0,mutation:0,catalog:null,generation:null,genDraft:false,generating:false,genSeq:0,nameTouched:false};
+Object.assign(en,{languageLabel:'Language'});Object.assign(ar,{languageLabel:'لغة الواجهة'});
+const dictionaries={en,ar,ru};
+const s={day:false,presetKey:'riyadh-airport',lang:initialLanguage(),token:null,epoch:0,abort:null,config:null,base:null,preset:null,scenario:null,dirty:false,formValid:false,view:'overview',selected:null,detail:null,runs:[],pending:null,busy:false,poll:null,polling:false,presetSeq:0,detailSeq:0,mutation:0,catalog:null,generation:null,genDraft:false,generating:false,genSeq:0,nameTouched:false};
 let benchRenderedKey='',econRenderedKey='';
-const tr=k=>(s.lang==='ar'?ar:en)[k]||en[k]||k;
-const fmt=n=>Number.isFinite(n)?new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:2}).format(n):'—';
-const date=n=>Number.isFinite(n)?new Intl.DateTimeFormat(s.lang==='ar'?'ar-SA':'en-GB',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(n)):'—';
+const tr=k=>dictionaries[s.lang][k]||en[k]||k;
+const fmt=n=>Number.isFinite(n)?new Intl.NumberFormat(numberLocale(s.lang),{maximumFractionDigits:2}).format(n):'—';
+const date=n=>Number.isFinite(n)?new Intl.DateTimeFormat(dateLocale(s.lang),{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(n)):'—';
 const text=(id,v)=>{const node=$(id);const value=String(v??'');if(node.textContent!==value)node.textContent=value;};
 function el(tag,content,cls){
   const e=document.createElement(tag); if(content!==undefined)e.textContent=String(content);if(cls)e.className=cls;return e;
@@ -74,7 +77,7 @@ function status(key){text('connection',tr(key));$('connection-dot').className='d
 function translate(){
   document.documentElement.lang=s.lang;document.documentElement.dir=s.lang==='ar'?'rtl':'ltr';
   document.querySelectorAll('[data-i]').forEach(e=>e.textContent=tr(e.dataset.i));
-  text('language',s.lang==='ar'?'English':'العربية');
+  $('language').value=s.lang;
   localizeShell();
   status($('connection').dataset.key||'disconnected');renderGeneratorOptions();render();
 }
@@ -91,7 +94,7 @@ async function request(path,opts={}){
   if(r.status===204)return null;
   let body;try{body=await r.json();}catch{throw new ApiError(r.status,'invalid_response',tr('errorUnknown'));}
   if(epoch!==s.epoch)throw new DOMException('Session ended','AbortError');
-  if(!r.ok)throw new ApiError(r.status,body?.code||'error',body?.message||tr('errorUnknown'));
+  if(!r.ok)throw new ApiError(r.status,body?.code||'error',apiMessage(s.lang,body?.code,body?.message,tr('errorUnknown')));
   return body;
 }
 function onError(e){if(e?.name!=='AbortError')feedback(e?.message||tr('errorUnknown'),true);}
@@ -186,7 +189,7 @@ async function loadCatalog(epoch){
   if(!catalogValid(payload,s.config.generator))throw new Error(tr('genMismatch'));
   s.catalog=payload.catalog;renderGeneratorOptions();renderControls();
 }
-function localized(item){return s.lang==='ar'?item.name_ar:item.name_en;}
+function localized(item){return s.lang==='ar'?item.name_ar:displayLabel(item.name_en,s.lang);}
 function fillOptions(node,items,preferred){
   node.replaceChildren();
   for(const item of items){const o=el('option',localized(item));o.value=item.id;node.append(o);}
@@ -335,11 +338,14 @@ function renderSpatialControls(disabled){
   text('spatial-source',n.data.source.map_release+' · '+n.data.source.region+' · ODbL-1.0');
   const key=s.scenario.zones.map(z=>z.id).join('|')+'|'+s.scenario.phases.map(p=>p.name+':'+p.duration_seconds).join('|');
   if(key!==corridorKey){
-    const names=s.scenario.zones.map(z=>z.name),phases=s.scenario.phases.map((p,i)=>String(i+1)+' · '+p.name);
+    const names=s.scenario.zones.map(zoneName),phases=s.scenario.phases.map((p,i)=>String(i+1)+' · '+displayLabel(p.name,s.lang));
     optionList($('corridor-from'),names,0);optionList($('corridor-to'),names,2);
     optionList($('corridor-start'),phases,6);optionList($('corridor-end'),phases,9);
     corridorKey=key;
   }
+  // Labels can change without resetting the user's selected endpoints or periods.
+  for(const id of ['corridor-from','corridor-to'])Array.from($(id).options).forEach((o,i)=>o.textContent=zoneName(s.scenario.zones[i]));
+  for(const id of ['corridor-start','corridor-end'])Array.from($(id).options).forEach((o,i)=>o.textContent=String(i+1)+' · '+displayLabel(s.scenario.phases[i].name,s.lang));
 }
 function renderControls(){
   const disabled=!!s.pending||formLoad||s.generating||!s.token;
@@ -637,7 +643,7 @@ function renderTwin(r,d){
   const keys=[...twinStates,'airport_idle'];tableHead('timeline-head',[tr('virtualSecond'),...keys.map(twinStateLabel)]);
   const timeline=$('timeline-body');timeline.replaceChildren();for(const q of p.snapshots)tableRow(timeline,[fmt(q.second),...keys.map(k=>fmt(q.fleet[k]))]);
   tableHead('trace-head',['virtualSecond','vehicleID','requestID','zone','transition','reason'].map(tr));
-  const trace=$('trace-body');trace.replaceChildren();for(const e of p.trace.slice(0,30))tableRow(trace,[fmt(e.second),fmt(e.vehicle_id),fmt(e.request_id),d.scenario.zones[e.zone].name,twinStateLabel(e.from)+' → '+twinStateLabel(e.to),tr(e.reason)]);
+  const trace=$('trace-body');trace.replaceChildren();for(const e of p.trace.slice(0,30))tableRow(trace,[fmt(e.second),fmt(e.vehicle_id),fmt(e.request_id),zoneName(d.scenario.zones[e.zone]),twinStateLabel(e.from)+' → '+twinStateLabel(e.to),tr(e.reason)]);
   text('trace-caption',tr('traceExplain')+': '+fmt(p.event_count)+' · SHA-256: '+p.event_sha256);
 }
 function change(v){return Number.isFinite(v)?(v>0?'+':'')+fmt(v):'—';}
@@ -646,9 +652,10 @@ function renderSpatialReport(r,d){
   const e=r.route_evidence,n=e.network.data,scenario=d.scenario,p=e.plan,c=p.corridor;
   const key=d.run_id+'|'+e.plan_sha256;
   if(key!==spatialReportKey){
-    optionList($('spatial-phase'),scenario.phases.map((p,i)=>String(i+1)+' · '+p.name),c?.start_phase??0);
+    optionList($('spatial-phase'),scenario.phases.map((p,i)=>String(i+1)+' · '+displayLabel(p.name,s.lang)),c?.start_phase??0);
     spatialReportKey=key;
   }
+  Array.from($('spatial-phase').options).forEach((o,i)=>o.textContent=String(i+1)+' · '+displayLabel(scenario.phases[i].name,s.lang));
   const phase=e.phase_traffic[Number($('spatial-phase').value)]||e.phase_traffic[0],kind=$('spatial-matrix').value==='passenger'?'passenger':'pickup';
   const matrix=n[kind],seconds=phase[kind+'_seconds'],names=scenario.zones.map(z=>z.id);
   text('spatial-reachable',fmt(matrix.flat().filter(x=>x.status==='reachable').length)+' / '+fmt(names.length**2));
@@ -707,7 +714,7 @@ function renderReport(){
   const proof=[['sourceClass',spatial?tr('spatialSource'):generated?tr('genReady'):tr('genManual')]];
   if(spatial){const e=r.route_evidence,n=e.network.data;proof.push(['mapRelease',n.source.map_release],['mapHash',n.graph_sha256],['networkHash',e.network.network_sha256],['spatialHash',e.plan_sha256],['mapLicense',n.source.license+' · '+n.source.attribution]);}
   if(twin)proof.push(['mode',tr('twinMode')],['twinHash',r.twin_sha256],['odHash',r.od_workload_sha256],['baselineTrace',r.baseline.event_sha256],['spectorTrace',r.spector.event_sha256]);
-  if(generated)proof.push(['generatorVersion',generated.reference.generator_version],['catalogHash',generated.reference.catalog_sha256],['dataset',generated.dataset_id],['region',generated.reference.input.region],['profile',generated.reference.input.profile],['modelLicense',generated.license],['modelAssumptions',generated.assumptions.join(' • ')]);
+  if(generated)proof.push(['generatorVersion',generated.reference.generator_version],['catalogHash',generated.reference.catalog_sha256],['dataset',generated.dataset_id],['region',generated.reference.input.region],['profile',generated.reference.input.profile],['modelLicense',generated.license],['modelAssumptions',generated.assumptions.map(v=>displayLabel(v,s.lang)).join(' • ')]);
   for(const [k,v] of [...proof,['runId',d.run_id],['dataMode',tr('synthetic')+' · '+tr(spatial?'pinnedMode':'assumed')],['engine',r.engine_version],['submitted',d.submitted_build],['build',d.execution_build],['seed',fmt(r.seed)],['timeZone',r.time_zone],['scenarioHash',r.scenario_sha256],['workloadHash',r.workload_sha256]]){
     p.append(el('dt',tr(k)),el('dd',v??'—'));
   }
@@ -740,7 +747,7 @@ $('spatial-phase').addEventListener('change',renderReport);
 $('spatial-matrix').addEventListener('change',renderReport);
 $('twin-policy').addEventListener('change',renderReport);
 $('lock').addEventListener('click',()=>disconnect());
-$('language').addEventListener('click',()=>{s.lang=s.lang==='en'?'ar':'en';translate();});
+$('language').addEventListener('change',()=>{const lang=$('language').value;if(!validLanguage(lang)||lang===s.lang)return;s.lang=lang;rememberLanguage(lang);$('feedback').hidden=true;translate();});
 $('generate').addEventListener('click',generateScenario);
 $('gen-region').addEventListener('change',()=>{renderGeneratorOptions();genChanged();});
 $('gen-profile').addEventListener('change',genChanged);
@@ -765,7 +772,7 @@ const armLabel=a=>tr({base:'benchBase',demand:'benchDemandArm',traffic:'benchTra
 const metricLabel=m=>tr(({offered_or_assigned:'benchOffered',completed:'benchCompleted',completed_bps:'benchCompletionRate',no_supply:'benchNoSupply',p95_pickup_seconds:'benchPickup',busy_bps:'benchBusy'})[m]);
 const scaleMetric=(m,n)=>n===null?null:n/(['completed_bps','busy_bps'].includes(m)?100:1);
 const statValue=(m,n)=>n===null?null:scaleMetric(m,n/1000);
-const benchFmt=n=>Number.isFinite(n)?new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:5}).format(n):'—';
+const benchFmt=n=>Number.isFinite(n)?new Intl.NumberFormat(numberLocale(s.lang),{maximumFractionDigits:5}).format(n):'—';
 const benchChange=n=>Number.isFinite(n)?(n>0?'+':'')+benchFmt(n):'—';
 function benchTable(head,body,labels,rows){
   const h=el('tr');for(const label of labels){const th=el('th',label);th.scope='col';h.append(th);}$(head).replaceChildren(h);
@@ -885,7 +892,7 @@ function applyAppearance(dark) {
   mapImage.src=dark?'/assets/riyadh-dark.webp':'/assets/riyadh-light.webp';
 }
 function localizeShell() {
-  $('language').lang=s.lang==='en'?'ar':'en';
+  $('language').setAttribute('aria-label',tr('languageLabel'));
   for(const [id,key] of [['refresh','refresh'],['close-metric','dismissMessage'],['theme','darkTheme'],['lock','lock'],['dismiss','dismissMessage'],['navigation','workspace'],['cc-progress','processed'],['progress','processed'],['twin-policy','comparison']]) {
     $(id).setAttribute('aria-label',tr(key));
     if(id==='theme'||id==='lock') $(id).title=tr(key);
@@ -899,8 +906,7 @@ function refreshSelection(id) {
   if(s.runs.find(r=>r.run_id===id)?.status==='completed') void loadDetail(id);
 }
 function zoneName(zone) {
-  const split=zone.name.split(' / ');
-  return s.lang==='ar'&&split.length===2 ? split[1] : split[0];
+  return displayZone(zone.name,s.lang);
 }
 function drawAllocation() {
   if ($('cc-map').hidden || $('overview-view').hidden || $('cc-ready').hidden || !s.detail || !mapImage.naturalWidth) return;
@@ -975,7 +981,7 @@ function renderAllocation(zones,fleet) {
 function showMetric(metric) {
   const {key,baseline,spector,delta,n,ci}=metric;
   const scale=Math.max(baseline??0,spector??0,1);
-  const format=new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:key==='rate'?5:3});
+  const format=new Intl.NumberFormat(numberLocale(s.lang),{maximumFractionDigits:key==='rate'?5:3});
   const units=unitKeys[key]?' '+tr(unitKeys[key]):'';
   text('metric-title',tr(key));
   text('metric-context',s.detail.scenario_name+' · '+tr('synthetic'));
@@ -1008,7 +1014,7 @@ function metricCard(metric) {
   if(unitKeys[key]&&spector!==null)value.append(el('small',' '+tr(unitKeys[key])));
   const line=el('div',undefined,'cc-delta');
   const changeText=delta===null?'—':(delta===0?tr('noChange'):
-    (delta>0?'+':'')+new Intl.NumberFormat(s.lang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:key==='rate'?5:3}).format(delta)+(key==='rate'?' '+tr('points'):''));
+    (delta>0?'+':'')+new Intl.NumberFormat(numberLocale(s.lang),{maximumFractionDigits:key==='rate'?5:3}).format(delta)+(key==='rate'?' '+tr('points'):''));
   const badge=el('bdi',changeText);
   if(delta!==null && delta!==0)badge.className=(['trips','rate'].includes(key)===(delta>0))?'positive':'negative';
   line.append(badge,el('span',tr('vsBase')+' '+fmt(baseline)));

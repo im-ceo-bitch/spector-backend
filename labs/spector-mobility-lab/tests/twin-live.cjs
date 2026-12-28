@@ -183,7 +183,7 @@ const useWebKit=env.LAB_WEBKIT==='1';
     for(const width of [1440,1024,768,390,320]){
       await page.setViewportSize({width,height:900});
       for(const lang of ['ar','en']){
-        if(await page.locator('html').getAttribute('lang')!==lang)await click('language');
+        await page.locator('#language').selectOption(lang);
         assert.equal(await page.locator('html').getAttribute('dir'),lang==='ar'?'rtl':'ltr');
         await verifyFrame('spector',boundary);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width+' '+lang);
@@ -191,7 +191,7 @@ const useWebKit=env.LAB_WEBKIT==='1';
         if(width===390)await capture('mobile-'+lang);
       }
     }
-    await click('language');
+    await page.locator('#language').selectOption('ar');
     await page.locator('[data-view=overview]').click();
     await visible('cc-ready');
     assert.equal(await el('cc-run').inputValue(),target.run_id);
