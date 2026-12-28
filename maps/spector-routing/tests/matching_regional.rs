@@ -1,6 +1,10 @@
 //! Reproduce from the backend root, with CITIES pointing to a trusted
 //! MAPS-18 release containing uz-tashkent/ and sa-riyadh-ruh/.
 //!
+//! To prepare a new directory from the pinned release, run
+//! `python3 maps/scripts/maps18_ci.py /path/to/cities`. Hosted CI does this
+//! in a temporary directory when CITIES is unset.
+//!
 //! CITIES=/path/to/cities cargo test --release --locked -p spector-routing \
 //!   --test matching_regional -- --ignored --nocapture
 //!
@@ -142,19 +146,16 @@ fn compare_nearest_and_causal_matching() {
     } else if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
         scratch = tempfile::tempdir().unwrap();
         let cities = scratch.path().join("cities");
-        let executable = std::env::current_exe().unwrap();
-        let bins = executable.parent().unwrap().parent().unwrap();
         let script =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/maps18_ci.py");
         assert!(
             std::process::Command::new("python3")
                 .arg(script)
                 .arg(&cities)
-                .arg(bins)
                 .status()
                 .expect("start MAPS-18 fixture preparation")
                 .success(),
-            "could not reproduce the pinned MAPS-18 regional inputs"
+            "could not download and verify the pinned MAPS-18 regional inputs"
         );
         cities
     } else {

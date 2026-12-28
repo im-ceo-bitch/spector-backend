@@ -1,56 +1,44 @@
 #!/usr/bin/env python3
-"""Prepare the two MAPS-18 matching fixtures on a fresh GitHub-hosted Linux runner."""
-import json
-import os
+"""Download the four pinned matching fixtures into a new CITIES directory."""
+import argparse
+import hashlib
 from pathlib import Path
 import subprocess
-import sys
+import tempfile
 
-import maps18_city as city
+BASE = ("https://github.com/im-ceo-bitch/spector-backend/releases/download/"
+        "maps18-matching-2026-12-27-r1")
+FILES = [
+    ("uz-tashkent", "city.json", 1869,
+     "f55fff7d44f6415cc2bb8626460234f39352e8e726614ce8d380920b4830b4d5"),
+    ("uz-tashkent", "objects/graph.zst", 14319914,
+     "d91930bf1e0262b9b1ccb2939059d1696c53781546e6227e5be049fbd04fb962"),
+    ("sa-riyadh-ruh", "city.json", 1870,
+     "8c388f7a671b931a879a66736603acf05a028ebf4f74abd8c319ed49978517a0"),
+    ("sa-riyadh-ruh", "objects/graph.zst", 22120317,
+     "9e7c55676475012071cdd92da392983c876e1e5ed336f8d32106b7e6ce06613b"),
+]
 
-HERE = Path(__file__).resolve().parent
-RELEASE = "2026-12-27-m18r1"
 
-
-def main(dest, bins):
-    # Read only the regional build tools from the checkout. All inputs and
-    # generated catalog files are disposable, outside the working tree.
-    work = dest.parent
-    subprocess.run([
-        "docker", "run", "--rm", "--mount", f"type=bind,src={HERE},dst=/scripts,readonly",
-        "--mount", f"type=bind,src={work},dst=/work", "debian:trixie-slim",
-        "sh", "-ec", """
-            apt-get -qq update
-            apt-get -qq install -y --no-install-recommends ca-certificates python3 osmium-tool=1.18.0-1
-            for region in uz-tashkent sa-riyadh-ruh; do
-                python3 /scripts/maps18_osm.py --region "$region" --output-dir /work/osm
-            done
-            chown -R "$1:$2" /work/osm
-        """, "sh", str(os.getuid()), str(os.getgid()),
-    ], check=True)
-    subprocess.run([sys.executable, "-m", "venv", work / "venv"], check=True)
-    python = work / "venv/bin/python"
-    subprocess.run([python, "-m", "pip", "install", "--only-binary=:all:", "pyarrow==25.0.1"], check=True)
-    subprocess.run([python, HERE / "maps18_overture.py", "--places-only",
-                    "--output-dir", work / "places"], check=True)
-    for region in city.CITIES:
-        folder = dest / region
-        inputs = folder / "inputs"
-        manifest = city.prepare(region, work / "osm", work / "places", RELEASE, inputs)
-        catalog = work / "catalog"
-        subprocess.run([bins / "spector-map-data", "--root", catalog,
-                        "sync", inputs / "manifest.json"], check=True)
-        graph = folder / "objects/graph.zst"
-        graph.parent.mkdir()
-        result = subprocess.check_output([
-            bins / "spector-road-graph", "build", "--map-root", catalog, "--region", region,
-            "--release", RELEASE, "--dataset", manifest["inputs"][0]["dataset"],
-            "--region-policy", inputs / "policy.json", "--output", graph,
-        ])
-        # The test independently checks the canonical graph digest against
-        # the reference release, including the embedded source manifest.
-        (folder / "city.json").write_text(json.dumps({"pin": {"graph_sha256": json.loads(result)["sha256"]}}))
+def prepare(dest):
+    if dest.exists():
+        raise SystemExit(f"Choose a new CITIES directory: {dest}")
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        stage = Path(tmp) / "cities"
+        for region, name, size, expected in FILES:
+            path = stage / region / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            url = f"{BASE}/{region}.{path.name}"
+            subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
+                            "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
+                            "--max-time", "120", "--max-filesize", str(size),
+                            "--output", path, url], check=True)
+            if path.stat().st_size != size or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise SystemExit(f"MAPS-18 fixture mismatch: {region}/{name}")
+        stage.rename(dest)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cities", type=Path)
+    prepare(parser.parse_args().cities)
