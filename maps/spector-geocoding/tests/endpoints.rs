@@ -14,6 +14,9 @@ use spector_road_graph::{
 };
 use std::{path::Path, process::Command};
 
+#[path = "../../examples/journey/fixture.rs"]
+mod journey_fixture;
+
 fn c(lon: f64, lat: f64) -> Coordinate {
     Coordinate::new(lon, lat).unwrap()
 }
@@ -620,8 +623,9 @@ fn operator_journey_runs_from_osm_via_two_entrances_and_preserves_a_via_way_ban(
         );
         Ok(serde_json::from_slice(&out.stdout)?)
     };
-    let mut q: serde_json::Value =
-        serde_json::from_str(include_str!("../../examples/journey/request.json"))?;
+    let layer = access::load(&file("access.json"), &sha, &a, &g)?;
+    let engine = Engine::new(a, &g)?.with_access(layer)?;
+    let mut q = journey_fixture::request(&engine, g.fingerprint())?;
     let output = run(&q)?;
     assert_eq!(output["status"], "routed");
     assert_eq!(output["operator_stop_policy_checked"], false);
@@ -668,7 +672,10 @@ fn operator_journey_runs_from_osm_via_two_entrances_and_preserves_a_via_way_ban(
         run(&q)?,
         serde_json::json!({"status":"reselect","role":"dropoff"})
     );
-    q["graph_sha256"] = "other".into();
-    assert!(run(&q).is_err());
+    q["graph_sha256"] = "0".repeat(64).into();
+    assert!(run(&q)
+        .unwrap_err()
+        .to_string()
+        .contains("journey graph mismatch"));
     Ok(())
 }

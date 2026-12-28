@@ -1,7 +1,7 @@
 //! Single-process consumer of the public Maps libraries. All inputs are
 //! synthetic. The acceptance criteria run before emitting a JSON report.
 use anyhow::{ensure, Context, Result};
-use serde_json::{json, Value};
+use serde_json::json;
 use spector_core::TenantId;
 use spector_eta::{
     fleet::Status,
@@ -22,6 +22,9 @@ use spector_telemetry::{classify, Coordinate, Disposition, Fix, Location};
 use spector_traffic::{SnapshotSlice, TrafficGraph};
 use std::{path::Path, sync::Arc};
 use uuid::Uuid;
+
+#[path = "../examples/journey/fixture.rs"]
+mod fixture;
 
 const T: i64 = 1_800_000_000_000;
 const DIR: &str = "maps/examples/journey";
@@ -71,15 +74,9 @@ fn main() -> Result<()> {
     let geo = Engine::new(gaz, &road)?.with_access(index)?;
     let traffic = Arc::new(TrafficGraph::from_shared(road.clone())?);
     let eta = EtaEngine::new(traffic.clone())?;
-    let req: Value = serde_json::from_slice(&std::fs::read(Path::new(DIR).join("request.json"))?)?;
-    ensure!(req["graph_sha256"] == eta.graph_sha());
+    let req = fixture::request(&geo, eta.graph_sha())?;
     let a: StopSelection = serde_json::from_value(req["pickup"].clone())?;
     let b: StopSelection = serde_json::from_value(req["dropoff"].clone())?;
-    for stop in [&a, &b] {
-        let response = geo.resolve_endpoint(stop.request.clone())?;
-        let choice = response.candidates().first().context("no entrance")?;
-        ensure!(choice.selection_id == stop.selection_id && choice.fallback_reasons.is_empty());
-    }
     // Declare a synthetic no-stop strip containing the projected curb but
     // neither original pin. An earlier selection must become unusable.
     let denied = geo.validate_stops(a.clone(), b.clone(), |role, pin, c| {

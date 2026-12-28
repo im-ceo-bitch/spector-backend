@@ -14,7 +14,7 @@ fn example() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../examples/journey")
 }
 
-fn fixture() -> Result<(RoadGraph, FleetRequest)> {
+fn fixture() -> Result<(RoadGraph, Value)> {
     let tmp = tempfile::tempdir()?;
     let catalog = Catalog::new(tmp.path().join("maps"));
     catalog.sync(&example().join("manifest.json"), true)?;
@@ -23,18 +23,22 @@ fn fixture() -> Result<(RoadGraph, FleetRequest)> {
         "osm",
         BuildLimits::default(),
     )?)?;
-    let request: FleetRequest = serde_json::from_slice(&fs::read(example().join("fleet.json"))?)?;
-    assert_eq!(graph.fingerprint(), request.graph_sha256);
+    // The fixture's directed edge IDs must still describe the same roads.
+    let ways: Vec<_> = graph.artifact().edges.iter().map(|e| e.osm_way).collect();
+    assert_eq!(ways, [100, 101, 102, 103, 104, 104]);
+    let mut request: Value = serde_json::from_slice(&fs::read(example().join("fleet.json"))?)?;
+    request["graph_sha256"] = graph.fingerprint().into();
     Ok((graph, request))
 }
 
 #[test]
 fn cli_keeps_identifiers_and_reports_only_static_road_evidence() -> Result<()> {
-    let (graph, _) = fixture()?;
+    let (graph, fleet) = fixture()?;
     let tmp = tempfile::tempdir()?;
     let artifact = tmp.path().join("graph.zst");
     storage::save(graph.artifact(), &artifact)?;
-    let request = example().join("fleet.json");
+    let request = tmp.path().join("fleet.json");
+    fs::write(&request, serde_json::to_vec(&fleet)?)?;
     let cli = |flags: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_spector-route-matrix"))
             .arg(&artifact)
@@ -119,7 +123,8 @@ fn cli_keeps_identifiers_and_reports_only_static_road_evidence() -> Result<()> {
 
 #[test]
 fn reject_ambiguous_identities_and_oversized_inputs() -> Result<()> {
-    let (graph, request) = fixture()?;
+    let (graph, input) = fixture()?;
+    let request: FleetRequest = serde_json::from_value(input)?;
     let engine = MatrixEngine::new(&graph)?;
     let invalid = |r: &FleetRequest| {
         assert!(matches!(
@@ -165,7 +170,8 @@ fn reject_ambiguous_identities_and_oversized_inputs() -> Result<()> {
 
 #[test]
 fn empty_rows_and_off_edge_observations_preserve_input_slots() -> Result<()> {
-    let (graph, mut request) = fixture()?;
+    let (graph, input) = fixture()?;
+    let mut request: FleetRequest = serde_json::from_value(input)?;
     request.orders[0].drivers.clear();
     request.orders[1].drivers[0].point.coordinate.lat += 0.0005;
     let report = MatrixEngine::new(&graph)?.fleet_matrix(&request, MatrixLimits::default())?;
